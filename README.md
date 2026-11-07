@@ -28,12 +28,23 @@ Discord is configured — see [Authentication](#authentication-discord-guild-and
 Four paths are mounted from the host, because the app writes to all of them and
 they must outlive the container:
 
-| Path                  | Holds                                       |
-| --------------------- | ------------------------------------------- |
-| `content/`            | the pages                                   |
-| `docs.config.json`    | site settings, written by **Settings**      |
-| `public/docs-assets/` | uploaded images                             |
+| Path                  | Holds                                        |
+| --------------------- | -------------------------------------------- |
+| `content/`            | the pages                                    |
+| `config/`             | site settings, written by **Settings**       |
+| `public/docs-assets/` | uploaded images                              |
 | `.data/`              | sessions, the generated secret, page history |
+
+All four are directories, never single files. Docker creates a missing host
+path as a directory, so bind-mounting `docs.config.json` itself fails to start
+with *"not a directory"* the moment the file is absent -- which is every first
+deploy on a platform that pre-creates volume paths. The settings file lives
+inside `config/` instead, named by `FUMAWEB_CONFIG_FILE`.
+
+An empty mount is seeded from the copy baked into the image on first start, so
+a fresh volume serves the pages and settings that shipped rather than an empty
+site. After that the volume is the source of truth and is never written over.
+See `docker-entrypoint.sh`.
 
 Put Discord credentials and `BETTER_AUTH_URL` in a `.env` beside
 `compose.yaml`; it is picked up if present and ignored if not. `FUMAWEB_PORT`

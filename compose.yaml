@@ -4,12 +4,20 @@ name: fumaweb
 # ones, so whichever you run, the pages, settings, uploads and history live on
 # the host and survive the container.
 #
-# `docs.config.json` is a single-file mount, which only works because the app
-# rewrites it in place rather than replacing it -- a write-and-rename would
-# leave the container holding the old file.
+# Directories only -- never a single file. Docker creates a missing host path
+# as a directory, so a bind mount of `docs.config.json` dies on start with
+# "not a directory: Are you trying to mount a directory onto a file?" the
+# moment the host file is absent. A platform that pre-creates volume paths
+# (Coolify) makes that the normal first deploy. The settings file therefore
+# lives inside a mounted directory, named by `FUMAWEB_CONFIG_FILE` below.
+#
+# On first start each of these is seeded from the copy baked into the image,
+# so an empty volume serves the pages and settings that shipped rather than an
+# empty site -- see `docker-entrypoint.sh`. Once a path has anything in it, it
+# is the source of truth and a rebuild never writes over it.
 x-site-data: &site-data
   - ./content:/app/content
-  - ./docs.config.json:/app/docs.config.json
+  - ./config:/app/config
   - ./public/docs-assets:/app/public/docs-assets
   - ./.data:/app/.data
 
@@ -36,6 +44,7 @@ services:
     env_file: *env
     environment:
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:${FUMAWEB_PORT:-3000}}
+      FUMAWEB_CONFIG_FILE: /app/config/docs.config.json
     volumes: *site-data
     restart: unless-stopped
     healthcheck:
@@ -75,10 +84,15 @@ services:
     env_file: *env
     environment:
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:${FUMAWEB_EDIT_PORT:-3001}}
+      FUMAWEB_CONFIG_FILE: /app/config/docs.config.json
     volumes: *site-data
     restart: unless-stopped
 
-# On a Linux host the mounted directories must be writable by uid 1000, the
-# image's `node` user. If yours differs, add to the service:
+# The mounted directories must be writable by the user the server runs as.
+# The container starts as root purely so `docker-entrypoint.sh` can hand them
+# to uid 1000 -- the image's `node` user -- before dropping to it; a host
+# directory owned by root, which is what a platform creates, then still works.
+# To run as yourself instead, add to the service:
 #   user: "${UID}:${GID}"
-# and run with `UID=$(id -u) GID=$(id -g) docker compose up -d`.
+# and run with `UID=$(id -u) GID=$(id -g) docker compose up -d`. The entrypoint
+# sees it is not root, skips the chown, and the paths must already be yours.

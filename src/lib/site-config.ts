@@ -16,7 +16,25 @@ import path from 'node:path';
  * module cannot run.
  */
 
-export const CONFIG_FILE = path.join(process.cwd(), 'docs.config.json');
+/** The copy committed to the repository, and baked into the image. */
+export const SEED_CONFIG_FILE = path.join(process.cwd(), 'docs.config.json');
+
+/**
+ * Where settings are read from and written to.
+ *
+ * Overridable because the alternative -- bind-mounting `docs.config.json`
+ * itself -- is a trap. Docker creates a missing host path as a *directory*,
+ * and a platform that pre-creates volume paths (Coolify does) makes that the
+ * normal case, so the container dies on start with "not a directory". Point
+ * this at a file inside a mounted directory and the problem cannot arise.
+ *
+ * Until that file exists the seed is read instead, so a fresh volume serves
+ * the committed settings rather than the generic defaults. The first save in
+ * the editor writes the real one.
+ */
+export const CONFIG_FILE = process.env.FUMAWEB_CONFIG_FILE
+  ? path.resolve(process.env.FUMAWEB_CONFIG_FILE)
+  : SEED_CONFIG_FILE;
 
 export interface SiteConfig {
   site: {
@@ -135,34 +153,51 @@ export const DEFAULT_CONFIG: SiteConfig = {
 /*  Reading                                                                   */
 /* -------------------------------------------------------------------------- */
 
-let cache: { mtimeMs: number; value: SiteConfig } | null = null;
+let cache: { file: string; mtimeMs: number; value: SiteConfig } | null = null;
 
-export function readSiteConfig(): SiteConfig {
-  let stats: fs.Stats;
-  try {
-    stats = fs.statSync(CONFIG_FILE);
-  } catch {
-    return DEFAULT_CONFIG;
+/** The settings file in use: the writable one, or the seed until it is written. */
+function resolveConfigFile(): { file: string; stats: fs.Stats } | null {
+  const candidates =
+    CONFIG_FILE === SEED_CONFIG_FILE ? [CONFIG_FILE] : [CONFIG_FILE, SEED_CONFIG_FILE];
+
+  for (const file of candidates) {
+    try {
+      return { file, stats: fs.statSync(file) };
+    } catch {
+      // not there yet: fall through to the seed
+    }
   }
 
+  return null;
+}
+
+export function readSiteConfig(): SiteConfig {
+  const resolved = resolveConfigFile();
+  if (!resolved) return DEFAULT_CONFIG;
+
+  const { file, stats } = resolved;
+
   // A build renders many pages; re-parse only when the file actually changed.
-  if (cache && cache.mtimeMs === stats.mtimeMs) return cache.value;
+  if (cache && cache.file === file && cache.mtimeMs === stats.mtimeMs) return cache.value;
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
+    parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch (error) {
-    console.warn(`[site-config] ${CONFIG_FILE} is not valid JSON, using defaults.`, error);
+    console.warn(`[site-config] ${file} is not valid JSON, using defaults.`, error);
     return DEFAULT_CONFIG;
   }
 
   const value = normalise(parsed);
-  cache = { mtimeMs: stats.mtimeMs, value };
+  cache = { file, mtimeMs: stats.mtimeMs, value };
   return value;
 }
 
 export function writeSiteConfig(input: unknown): SiteConfig {
   const value = normalise(input);
+  // the first save on a fresh volume creates the file, and may be creating
+  // the directory that holds it
+  fs.mkdirSync(path.dirname(CONFIG_FILE), { recursive: true });
   fs.writeFileSync(CONFIG_FILE, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
   cache = null;
   return value;

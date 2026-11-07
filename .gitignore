@@ -31,6 +31,9 @@ next-env.d.ts
 # editor auth database and generated secret
 .data/
 
+# settings written by the editor when running in a container
+/config/
+
 # browser smoke-test screenshots
 .smoke/
 .history/

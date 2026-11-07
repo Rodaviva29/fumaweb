@@ -16,7 +16,9 @@
 # database server to run.
 FROM node:22-alpine AS base
 # Next's SWC binaries are built against glibc symbols that musl lacks.
-RUN apk add --no-cache libc6-compat
+# `su-exec` lets the entrypoint fix a root-owned bind mount and then run
+# the server as `node` anyway.
+RUN apk add --no-cache libc6-compat su-exec
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 # Pinned rather than whatever corepack defaults to, so the lockfile is read by
@@ -53,9 +55,20 @@ FROM base AS dev
 ENV NODE_ENV=development
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN mkdir -p .data public/docs-assets && chown -R node:node /app
-USER node
+RUN mkdir -p .data public/docs-assets
+# Pristine copies of every path a volume can cover. An empty mount is filled
+# from these on first start -- see `docker-entrypoint.sh`.
+RUN mkdir -p .seed
+RUN cp -R content .seed/content
+RUN cp docs.config.json .seed/docs.config.json
+RUN cp -R public/docs-assets .seed/docs-assets
+RUN chown -R node:node /app
+COPY --chown=node:node docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+# Started as root so the entrypoint can chown a mount the host made for root;
+# it drops to `node` before the server runs.
 EXPOSE 3000
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 # Next directly, not through pnpm: `pnpm exec` re-checks the dependency tree
 # against the registry before running, which fails in a container that has
 # the modules already installed and no business reaching the network.
@@ -80,6 +93,19 @@ COPY --from=builder --chown=node:node /app/content ./content
 COPY --from=builder --chown=node:node /app/docs.config.json ./docs.config.json
 RUN mkdir -p .data public/docs-assets && chown -R node:node .data public
 
-USER node
+# Pristine copies of every path a volume can cover. An empty mount is filled
+# from these on first start -- see `docker-entrypoint.sh`.
+RUN mkdir -p .seed
+RUN cp -R content .seed/content
+RUN cp docs.config.json .seed/docs.config.json
+RUN cp -R public/docs-assets .seed/docs-assets
+RUN chown -R node:node .seed
+
+COPY --chown=node:node docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
+# Started as root so the entrypoint can chown a mount the host made for root;
+# it drops to `node` before the server runs.
 EXPOSE 3000
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD ["node", "server.js"]
