@@ -17,6 +17,10 @@ import {
   type WikiSection,
 } from '@/lib/wiki';
 
+// Built from the same files the editor writes, so it is rendered per request
+// like the docs pages rather than frozen at build time.
+export const dynamic = 'force-dynamic';
+
 export default async function HomePage(props: PageProps<'/[lang]'>) {
   // during maintenance the layout shows a notice instead; returning nothing
   // keeps this page's content out of the payload as well as off the screen
@@ -24,9 +28,12 @@ export default async function HomePage(props: PageProps<'/[lang]'>) {
 
   const t = strings(resolveLocale((await props.params).lang));
   const config = readSiteConfig();
-  const sections = getWikiSections();
-  const recent = getRecentPages(5);
-  const popular = getPopularPages(4);
+  // one await, not three: they each read the same loader output
+  const [sections, recent, popular] = await Promise.all([
+    getWikiSections(),
+    getRecentPages(5),
+    getPopularPages(4),
+  ]);
 
   return (
     <>

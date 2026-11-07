@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import type * as PageTree from 'fumadocs-core/page-tree';
 import { fileUpdatedAt } from './page-meta';
 import { docsRoute } from './shared';
-import { source } from './source';
+import { getSource } from './source';
 
 /**
  * The data behind the wiki home page.
@@ -105,7 +105,8 @@ function toCard(node: PageTree.Node): WikiCard | null {
  * pages at the root are collected into a leading section named after the root
  * meta title, so a flat `content/docs` still produces a usable hub.
  */
-export function getWikiSections(): WikiSection[] {
+export async function getWikiSections(): Promise<WikiSection[]> {
+  const source = await getSource();
   const tree = source.getPageTree();
   const sections: WikiSection[] = [];
 
@@ -148,9 +149,7 @@ export function getWikiSections(): WikiSection[] {
 }
 
 /** Which top-level section a page URL falls under, for the "recent" list. */
-function sectionOf(url: string): ReactNode | undefined {
-  const tree = source.getPageTree();
-
+function sectionOf(tree: PageTree.Root, url: string): ReactNode | undefined {
   for (const node of tree.children) {
     if (!isFolder(node)) continue;
     if (node.index?.url === url) return node.name;
@@ -170,14 +169,17 @@ function sectionOf(url: string): ReactNode | undefined {
 }
 
 /** Pages ordered by when their file last changed. See `fileUpdatedAt`. */
-export function getRecentPages(limit = 5): RecentPage[] {
+export async function getRecentPages(limit = 5): Promise<RecentPage[]> {
+  const source = await getSource();
+  const tree = source.getPageTree();
+
   return source
     .getPages()
     .map((page) => {
       return {
         title: page.data.title,
         url: page.url,
-        section: sectionOf(page.url),
+        section: sectionOf(tree, page.url),
         updatedAt: fileUpdatedAt(page),
       };
     })
@@ -186,7 +188,9 @@ export function getRecentPages(limit = 5): RecentPage[] {
 }
 
 /** A handful of pages to offer as shortcuts under the hero search. */
-export function getPopularPages(limit = 4): { title: ReactNode; url: string }[] {
+export async function getPopularPages(limit = 4): Promise<{ title: ReactNode; url: string }[]> {
+  const source = await getSource();
+
   return source
     .getPages()
     .filter((page) => page.url !== docsRoute)
@@ -194,6 +198,6 @@ export function getPopularPages(limit = 4): { title: ReactNode; url: string }[] 
     .map((page) => ({ title: page.data.title, url: page.url }));
 }
 
-export function totalPages(): number {
-  return source.getPages().length;
+export async function totalPages(): Promise<number> {
+  return (await getSource()).getPages().length;
 }

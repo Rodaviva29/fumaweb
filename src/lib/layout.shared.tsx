@@ -16,11 +16,11 @@ import { getWikiSections } from './wiki';
  * `content/docs` is what readers see up there -- the same list the home page
  * and the footer are built from.
  */
-export function baseOptions(): BaseLayoutProps {
+export async function baseOptions(): Promise<BaseLayoutProps> {
   const config = readSiteConfig();
 
   const sectionLinks: LinkItemType[] = config.navigation.showSectionLinks
-    ? getWikiSections()
+    ? (await getWikiSections())
         .filter((section) => section.url)
         .slice(0, 4)
         .map((section) => ({

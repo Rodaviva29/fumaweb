@@ -2,6 +2,7 @@ import { constants } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { stringify as stringifyYaml } from 'yaml';
+import { invalidateContent } from '../source';
 import { ContentError } from './errors';
 import { moveHistory, snapshot } from './history';
 
@@ -12,6 +13,21 @@ import { moveHistory, snapshot } from './history';
  * which confines it to `content/docs` and to the file types a docs tree is
  * made of. Nothing else in the repository is reachable from the editor.
  */
+
+/**
+ * Tell the published site that what it read from disk is out of date.
+ *
+ * Called at the end of every mutation here, which is the one place all of
+ * them pass through. This is what makes an edit appear on the site without a
+ * rebuild: the loader re-reads the directory on the next request. It is also
+ * why there is no file watcher -- the writer already knows, and a watcher
+ * would have to be told by the filesystem, which a Docker bind mount on
+ * Windows or macOS never does.
+ */
+async function contentChanged<T>(result: T): Promise<T> {
+  await invalidateContent();
+  return result;
+}
 
 export const CONTENT_DIR = path.join(process.cwd(), 'content', 'docs');
 export const PUBLIC_DIR = path.join(process.cwd(), 'public');
@@ -274,7 +290,7 @@ export async function writePage(
   await fs.mkdir(path.dirname(absolute), { recursive: true });
   await fs.writeFile(absolute, next, 'utf8');
 
-  return { path: toRelative(absolute) };
+  return contentChanged({ path: toRelative(absolute) });
 }
 
 async function exists(absolute: string): Promise<boolean> {
@@ -306,7 +322,7 @@ export async function createPage(options: {
   await fs.mkdir(dirAbsolute, { recursive: true });
   await fs.writeFile(absolute, body, 'utf8');
 
-  return { path: toRelative(absolute) };
+  return contentChanged({ path: toRelative(absolute) });
 }
 
 export async function createFolder(options: {
@@ -331,7 +347,7 @@ export async function createFolder(options: {
     'utf8',
   );
 
-  return { path: toRelative(absolute) };
+  return contentChanged({ path: toRelative(absolute) });
 }
 
 /**
@@ -357,7 +373,7 @@ export async function duplicatePage(relative: string): Promise<{ path: string }>
   }
 
   await fs.writeFile(target, withSuffixedTitle(mdx, ' (copy)'), 'utf8');
-  return { path: toRelative(target) };
+  return contentChanged({ path: toRelative(target) });
 }
 
 /**
@@ -389,6 +405,7 @@ export async function removeEntry(relative: string): Promise<void> {
 
   if (stats.isDirectory()) {
     await fs.rm(absolute, { recursive: true, force: true });
+    await contentChanged(null);
     return;
   }
 
@@ -403,6 +420,7 @@ export async function removeEntry(relative: string): Promise<void> {
   }
 
   await fs.rm(absolute, { force: true });
+  await contentChanged(null);
 }
 
 export async function moveEntry(from: string, to: string): Promise<{ path: string }> {
@@ -424,7 +442,7 @@ export async function moveEntry(from: string, to: string): Promise<{ path: strin
     });
   }
 
-  return { path: toRelative(target) };
+  return contentChanged({ path: toRelative(target) });
 }
 
 export async function readMetaFile(relativeDir: string): Promise<MetaFile> {
@@ -436,6 +454,7 @@ export async function writeMetaFile(relativeDir: string, meta: MetaFile): Promis
   const dir = resolveContentPath(relativeDir || '.', { allowRoot: true });
   await fs.mkdir(dir, { recursive: true });
   await fs.writeFile(path.join(dir, 'meta.json'), `${JSON.stringify(meta, null, 2)}\n`, 'utf8');
+  await contentChanged(null);
 }
 
 /**

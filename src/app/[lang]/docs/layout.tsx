@@ -3,7 +3,7 @@ import { MaintenanceGate } from '@/components/site/maintenance';
 import { SiteFooter } from '@/components/site/site-footer';
 import { baseOptions } from '@/lib/layout.shared';
 import { resolveLocale, sourceLocale } from '@/lib/locale';
-import { source } from '@/lib/source';
+import { getSource } from '@/lib/source';
 
 /**
  * The notebook layout rather than the default docs one: it puts the navbar
@@ -14,7 +14,7 @@ import { source } from '@/lib/source';
 export default async function Layout({ children, params }: LayoutProps<'/[lang]/docs'>) {
   const locale = resolveLocale((await params).lang);
   const lang = sourceLocale(locale);
-  const base = baseOptions();
+  const [source, base] = await Promise.all([getSource(), baseOptions()]);
 
   return (
     <MaintenanceGate>

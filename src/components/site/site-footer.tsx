@@ -21,7 +21,7 @@ interface Column {
  * `content/docs` the same way the home page does; everything else is a
  * setting, including whether the footer appears at all.
  */
-export function SiteFooter({ locale }: { locale?: string | null }) {
+export async function SiteFooter({ locale }: { locale?: string | null }) {
   const t = strings(locale);
   const config = readSiteConfig();
   const { footer } = config;
@@ -31,7 +31,7 @@ export function SiteFooter({ locale }: { locale?: string | null }) {
   const columns: Column[] = [];
 
   if (footer.showSectionColumns) {
-    for (const section of getWikiSections().slice(0, 3)) {
+    for (const section of (await getWikiSections()).slice(0, 3)) {
       columns.push({
         key: section.id,
         title: section.title,

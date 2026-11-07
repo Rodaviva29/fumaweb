@@ -1,15 +1,11 @@
 # syntax=docker/dockerfile:1
 
-# Two ways to run this app, from one file.
+# One way to run this app: `runner`, the production build.
 #
-#   `runner` serves a production build: fast, but the pages were compiled at
-#            image build time, so edits made in the editor appear only after a
-#            rebuild.
-#   `dev`    runs the dev server: the editor's changes show up immediately,
-#            which is what makes the editor worth having.
-#
-# `compose.yaml` wires both to the same four writable paths, so they are two
-# views of one site rather than two sites.
+# There used to be a second stage running the dev server, because the
+# production build compiled the pages into itself and could not show an edit
+# until it was rebuilt. It reads them from disk as it serves now, so the dev
+# server has nothing left to offer a deployment.
 
 # Node 22 for `node:sqlite`, which the editor's session store uses -- it is
 # built into the runtime, so there is no native module to compile and no
@@ -45,34 +41,6 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # `content/` is compiled into the build here -- see the note at the top.
 RUN pnpm build
-
-
-# --- dev server ------------------------------------------------------------
-# The source is baked in; only the writable paths are mounted. That keeps the
-# bind mounts small, which matters on macOS and Windows, and means the image
-# still runs with no mounts at all.
-FROM base AS dev
-ENV NODE_ENV=development
-COPY --from=deps /app/node_modules ./node_modules
-COPY . .
-RUN mkdir -p .data public/docs-assets
-# Pristine copies of every path a volume can cover. An empty mount is filled
-# from these on first start -- see `docker-entrypoint.sh`.
-RUN mkdir -p .seed
-RUN cp -R content .seed/content
-RUN cp docs.config.json .seed/docs.config.json
-RUN cp -R public/docs-assets .seed/docs-assets
-RUN chown -R node:node /app
-COPY --chown=node:node docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN chmod +x /usr/local/bin/docker-entrypoint.sh
-# Started as root so the entrypoint can chown a mount the host made for root;
-# it drops to `node` before the server runs.
-EXPOSE 3000
-ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
-# Next directly, not through pnpm: `pnpm exec` re-checks the dependency tree
-# against the registry before running, which fails in a container that has
-# the modules already installed and no business reaching the network.
-CMD ["./node_modules/.bin/next", "dev", "--hostname", "0.0.0.0"]
 
 
 # --- production ------------------------------------------------------------

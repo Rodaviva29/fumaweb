@@ -1,4 +1,4 @@
-import { source } from '@/lib/source';
+import { getSource } from '@/lib/source';
 import {
   DocsBody,
   DocsDescription,
@@ -15,16 +15,26 @@ import { createRelativeLink } from 'fumadocs-ui/mdx';
 import { maintenanceHidesContent } from '@/components/site/maintenance';
 import { fileUpdatedAt, updatedAtFormat } from '@/lib/page-meta';
 import { countWords, readingMinutes } from '@/lib/reading-time';
-import { MAIN_LOCALE_SEGMENT, getPageImageUrl, getPageMarkdownUrl } from '@/lib/shared';
+import { getPageImageUrl, getPageMarkdownUrl } from '@/lib/shared';
 import { editUrlFor, readSiteConfig } from '@/lib/site-config';
 import { resolveLocale, sourceLocale } from '@/lib/locale';
 import { strings } from '@/lib/strings';
+
+/**
+ * Rendered per request, from the files on disk.
+ *
+ * There is no `generateStaticParams` any more, and that is the point: the
+ * list of pages is no longer known at build time, because the editor can add
+ * one while the server is running.
+ */
+export const dynamic = 'force-dynamic';
 
 export default async function Page(props: PageProps<'/[lang]/docs/[[...slug]]'>) {
   const params = await props.params;
   const lang = resolveLocale(params.lang);
   if (!lang) notFound();
 
+  const source = await getSource();
   const page = source.getPage(params.slug, sourceLocale(lang));
   if (!page) notFound();
 
@@ -32,7 +42,6 @@ export default async function Page(props: PageProps<'/[lang]/docs/[[...slug]]'>)
   // from being rendered into the payload at all
   if (await maintenanceHidesContent()) return null;
 
-  const MDX = page.data.body;
   const markdownUrl = getPageMarkdownUrl(page).url;
   const config = readSiteConfig();
   // the repository is configured in `docs.config.json`; omit the link until it is set
@@ -40,13 +49,21 @@ export default async function Page(props: PageProps<'/[lang]/docs/[[...slug]]'>)
   const { copyMarkdown, viewOptions } = config.pageActions;
   const t = strings(lang);
 
-  // The processed markdown, not the MDX source: counting the source would
-  // bill the reader for import statements and component attributes.
-  const minutes = readingMinutes(countWords(await page.data.getText('processed')));
+  // Compiled on demand and cached until the file is invalidated, so a page
+  // that nobody edits is compiled once however often it is read.
+  const { render } = await page.data.load();
+  const { body, toc } = await render(
+    getMDXComponents({
+      // this allows you to link to other pages with relative file paths
+      a: createRelativeLink(source, page),
+    }),
+  );
+
+  const minutes = readingMinutes(countWords(page.data.content));
   const updatedAt = fileUpdatedAt(page);
 
   return (
-    <DocsPage toc={page.data.toc} full={page.data.full}>
+    <DocsPage toc={toc} full={page.data.frontmatter.full}>
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription className="mb-0">{page.data.description}</DocsDescription>
       <div className="flex flex-row flex-wrap gap-x-3 gap-y-2 items-center border-b pb-6">
@@ -70,37 +87,9 @@ export default async function Page(props: PageProps<'/[lang]/docs/[[...slug]]'>)
           ) : null}
         </p>
       </div>
-      <DocsBody>
-        <MDX
-          components={getMDXComponents({
-            // this allows you to link to other pages with relative file paths
-            a: createRelativeLink(source, page),
-          })}
-        />
-      </DocsBody>
+      <DocsBody>{body}</DocsBody>
     </DocsPage>
   );
-}
-
-export async function generateStaticParams() {
-  const params = source.generateParams();
-  const { enabled, defaultLocale } = readSiteConfig().i18n;
-
-  // The bare URLs are served through the stand-in segment, so the main
-  // language is prerendered under it as well as under its own prefix --
-  // otherwise `/docs/intro`, which the proxy rewrites onto `/_/docs/intro`,
-  // has nothing prerendered behind it.
-  const main = params
-    .filter((entry) => !enabled || !('lang' in entry) || entry.lang === defaultLocale)
-    .map((entry) => ({ ...entry, lang: MAIN_LOCALE_SEGMENT }));
-
-  return [
-    ...params.map((entry) => ({
-      ...entry,
-      lang: 'lang' in entry && entry.lang ? entry.lang : MAIN_LOCALE_SEGMENT,
-    })),
-    ...main,
-  ];
 }
 
 export async function generateMetadata(
@@ -110,6 +99,7 @@ export async function generateMetadata(
   const lang = resolveLocale(params.lang);
   if (!lang) notFound();
 
+  const source = await getSource();
   const page = source.getPage(params.slug, sourceLocale(lang));
   if (!page) notFound();
 

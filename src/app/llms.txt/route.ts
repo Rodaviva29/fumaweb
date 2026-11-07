@@ -1,7 +1,9 @@
-import { docsLlms } from '@/lib/source';
+import { getDocsLlms } from '@/lib/source';
 
-export const revalidate = false;
+// The content is read at request time, so a prerender would freeze the
+// build's pages into this file.
+export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  return new Response(await docsLlms.index());
+  return new Response(await (await getDocsLlms()).index());
 }

@@ -52,32 +52,15 @@ changes the published port.
 
 ### Publishing an edit
 
-Pages are compiled into the image at build time, so a production container
-serves the content it was built from. After editing, rebuild:
+Nothing to do: the content is read from `content/docs` when a page is
+requested, so a page saved in the editor is on the site at the next request.
+No rebuild, no restart, no redeploy.
 
-```bash
-docker compose up -d --build
-```
-
-Uploaded images are the exception — `public/` is read from disk, so they appear
-at once.
-
-### Editing without rebuilding each time
-
-```bash
-docker compose --profile edit up -d   # http://localhost:3001
-```
-
-`edit` runs the dev server against the same mounted paths, so it compiles pages
-as it goes. Write there, then rebuild `site` to publish.
-
-One caveat, and it depends on your host. The page watcher needs filesystem
-events, and a Docker Desktop bind mount on Windows or macOS does not deliver
-them: a page saved through the editor is on disk but still 404s until
-`docker compose restart edit` (a few seconds). The same image with no bind
-mount serves it immediately, so this is the mount rather than the watcher — on
-a Linux host it is live. Run `edit` instead of `site` rather than alongside it:
-they share one SQLite session file.
+What this costs is that the content is executed rather than bundled.
+Everything under `content/docs` runs as JavaScript in the server process, so
+write access to that directory — which is what the editor grants — is
+equivalent to write access to the server. Give editor access to the same
+people you would give deploy access.
 
 ## Editing
 
@@ -263,9 +246,8 @@ Two things make it safe to use:
 The page bails out as well as the layout, so the content is not merely hidden:
 it is never rendered, and does not appear in the page source.
 
-The setting is read when a page renders, so the dev server picks it up at
-once. A production build bakes it in, so a deployed site needs rebuilding --
-the same caveat as `publishing.includeDrafts`.
+The setting is read when a page renders, so it takes effect at once in
+development and in production alike.
 
 ### The accent colour
 
@@ -516,6 +498,8 @@ src/
   open in the editor, saving overwrites it.
 - Sessions live in a local SQLite file, so a multi-instance deployment needs a
   shared database instead (`src/lib/auth/server.ts`).
-- A production build compiles `content/` into itself, so an edit reaches the
-  site only after a rebuild. In Docker that is `docker compose up -d --build`;
-  the `edit` profile is the way around it while writing.
+- Content is compiled on demand and cached until the editor says otherwise,
+  so a file changed on disk by something that is not the editor — a `git
+  pull`, an `scp` — is not noticed until the next editor write or a restart.
+- Because pages are rendered per request rather than prerendered, a cold page
+  costs a compile. It is cached afterwards, per page, until that page changes.
