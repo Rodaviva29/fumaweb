@@ -1,0 +1,199 @@
+import 'server-only';
+
+import type { ReactNode } from 'react';
+import type * as PageTree from 'fumadocs-core/page-tree';
+import { fileUpdatedAt } from './page-meta';
+import { docsRoute } from './shared';
+import { source } from './source';
+
+/**
+ * The data behind the wiki home page.
+ *
+ * Everything here is derived from the same page tree the docs sidebar uses, so
+ * the hub follows the content: add a folder under `content/docs` and it shows
+ * up as a section, with its pages as cards and a live article count. Nothing
+ * on the home page is a hand-maintained list.
+ */
+
+export interface WikiCard {
+  title: ReactNode;
+  description?: ReactNode;
+  icon?: ReactNode;
+  url: string;
+  /** Pages underneath, for the "N articles" line. `1` for a single page. */
+  articles: number;
+}
+
+export interface WikiSection {
+  id: string;
+  title: ReactNode;
+  description?: ReactNode;
+  /** Where "Browse all" points, when the section has a landing page. */
+  url?: string;
+  cards: WikiCard[];
+}
+
+export interface RecentPage {
+  title: ReactNode;
+  url: string;
+  /** The section it belongs to, shown under the title. */
+  section?: ReactNode;
+  updatedAt: number | null;
+}
+
+function isPage(node: PageTree.Node): node is PageTree.Item {
+  return node.type === 'page';
+}
+
+function isFolder(node: PageTree.Node): node is PageTree.Folder {
+  return node.type === 'folder';
+}
+
+/** Pages beneath a node, counting a folder's own index page once. */
+function countPages(node: PageTree.Node): number {
+  if (isPage(node)) return 1;
+  if (!isFolder(node)) return 0;
+
+  const own = node.index ? 1 : 0;
+  return own + node.children.reduce((total, child) => total + countPages(child), 0);
+}
+
+/** The first thing a reader can open inside a folder. */
+function entryUrl(folder: PageTree.Folder): string | undefined {
+  if (folder.index) return folder.index.url;
+
+  for (const child of folder.children) {
+    if (isPage(child)) return child.url;
+    if (isFolder(child)) {
+      const nested = entryUrl(child);
+      if (nested) return nested;
+    }
+  }
+
+  return undefined;
+}
+
+function toCard(node: PageTree.Node): WikiCard | null {
+  if (isPage(node)) {
+    return {
+      title: node.name,
+      description: node.description,
+      icon: node.icon,
+      url: node.url,
+      articles: 1,
+    };
+  }
+
+  if (!isFolder(node)) return null;
+
+  const url = entryUrl(node);
+  if (!url) return null;
+
+  return {
+    title: node.name,
+    description: node.description ?? node.index?.description,
+    icon: node.icon ?? node.index?.icon,
+    url,
+    articles: countPages(node),
+  };
+}
+
+/**
+ * Sections for the home page.
+ *
+ * Each top-level folder is a section and its children are the cards. Loose
+ * pages at the root are collected into a leading section named after the root
+ * meta title, so a flat `content/docs` still produces a usable hub.
+ */
+export function getWikiSections(): WikiSection[] {
+  const tree = source.getPageTree();
+  const sections: WikiSection[] = [];
+
+  const rootCards = tree.children
+    .filter(isPage)
+    // the docs index is the section's own landing page, not a card in it
+    .filter((node) => node.url !== docsRoute)
+    .map(toCard)
+    .filter((card): card is WikiCard => card !== null);
+
+  if (rootCards.length > 0) {
+    sections.push({
+      id: 'root',
+      title: tree.name,
+      description: tree.description,
+      url: docsRoute,
+      cards: rootCards,
+    });
+  }
+
+  for (const node of tree.children) {
+    if (!isFolder(node)) continue;
+
+    const cards = node.children
+      .map(toCard)
+      .filter((card): card is WikiCard => card !== null);
+
+    if (cards.length === 0) continue;
+
+    sections.push({
+      id: typeof node.$id === 'string' ? node.$id : String(sections.length),
+      title: node.name,
+      description: node.description ?? node.index?.description,
+      url: entryUrl(node),
+      cards,
+    });
+  }
+
+  return sections;
+}
+
+/** Which top-level section a page URL falls under, for the "recent" list. */
+function sectionOf(url: string): ReactNode | undefined {
+  const tree = source.getPageTree();
+
+  for (const node of tree.children) {
+    if (!isFolder(node)) continue;
+    if (node.index?.url === url) return node.name;
+
+    const found = (function search(children: PageTree.Node[]): boolean {
+      return children.some((child) => {
+        if (isPage(child)) return child.url === url;
+        if (isFolder(child)) return child.index?.url === url || search(child.children);
+        return false;
+      });
+    })(node.children);
+
+    if (found) return node.name;
+  }
+
+  return tree.name;
+}
+
+/** Pages ordered by when their file last changed. See `fileUpdatedAt`. */
+export function getRecentPages(limit = 5): RecentPage[] {
+  return source
+    .getPages()
+    .map((page) => {
+      return {
+        title: page.data.title,
+        url: page.url,
+        section: sectionOf(page.url),
+        updatedAt: fileUpdatedAt(page),
+      };
+    })
+    .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
+    .slice(0, limit);
+}
+
+/** A handful of pages to offer as shortcuts under the hero search. */
+export function getPopularPages(limit = 4): { title: ReactNode; url: string }[] {
+  return source
+    .getPages()
+    .filter((page) => page.url !== docsRoute)
+    .slice(0, limit)
+    .map((page) => ({ title: page.data.title, url: page.url }));
+}
+
+export function totalPages(): number {
+  return source.getPages().length;
+}

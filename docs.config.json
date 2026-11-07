@@ -1,0 +1,53 @@
+{
+  "site": {
+    "name": "Fumadocs Editor",
+    "description": "A visual editor for Fumadocs, in the spirit of GitBook and Mintlify.",
+    "title": "",
+    "url": "http://localhost:3000",
+    "favicon": ""
+  },
+  "theme": {
+    "accentColor": "#f59e0b"
+  },
+  "navigation": {
+    "githubUrl": "",
+    "links": [],
+    "showSectionLinks": true,
+    "showEditorLink": false,
+    "showSearch": true,
+    "showThemeToggle": true
+  },
+  "footer": {
+    "enabled": true,
+    "tagline": "",
+    "showSectionColumns": true,
+    "showResources": true,
+    "linksTitle": "Links",
+    "links": [],
+    "copyright": ""
+  },
+  "pageActions": {
+    "copyMarkdown": true,
+    "viewOptions": true
+  },
+  "i18n": {
+    "enabled": false,
+    "defaultLocale": "pt-br",
+    "locales": [
+      "pt-br"
+    ]
+  },
+  "maintenance": {
+    "enabled": false,
+    "title": "We will be right back",
+    "message": "The documentation is briefly offline for maintenance. Please check back shortly."
+  },
+  "publishing": {
+    "includeDrafts": false,
+    "repository": {
+      "owner": "",
+      "name": "",
+      "branch": "main"
+    }
+  }
+}

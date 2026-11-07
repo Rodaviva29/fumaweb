@@ -1,0 +1,84 @@
+name: fumaweb
+
+# The four paths the app writes to at run time. Both services mount the same
+# ones, so whichever you run, the pages, settings, uploads and history live on
+# the host and survive the container.
+#
+# `docs.config.json` is a single-file mount, which only works because the app
+# rewrites it in place rather than replacing it -- a write-and-rename would
+# leave the container holding the old file.
+x-site-data: &site-data
+  - ./content:/app/content
+  - ./docs.config.json:/app/docs.config.json
+  - ./public/docs-assets:/app/public/docs-assets
+  - ./.data:/app/.data
+
+x-env: &env
+  # Optional: without it the editor runs unprotected, which is only safe if
+  # something else is guarding the port. See `.env.example`.
+  - path: .env
+    required: false
+
+services:
+  # docker compose up -d
+  #
+  # The production build. Pages were compiled into the image, so content
+  # edited here appears on the site after `docker compose up -d --build`,
+  # which rebuilds from the host's `content/`. Uploads are the exception:
+  # `public/` is read from disk, so an uploaded image shows at once.
+  site:
+    build:
+      context: .
+      target: runner
+    image: fumaweb:latest
+    ports:
+      - '${FUMAWEB_PORT:-3000}:3000'
+    env_file: *env
+    environment:
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:${FUMAWEB_PORT:-3000}}
+    volumes: *site-data
+    restart: unless-stopped
+    healthcheck:
+      # node is already here; curl and wget may not be
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  # docker compose --profile edit up -d
+  #
+  # The dev server instead. Slower to serve and not meant to face the open
+  # internet, but it compiles pages from `content/` as it runs, so what the
+  # editor saves can show up without a rebuild. Write here, then rebuild
+  # `site` to publish.
+  #
+  # Whether "without a rebuild" also means "without a restart" depends on the
+  # host. The page watcher is chokidar, which needs file events, and a Docker
+  # Desktop bind mount on Windows or macOS does not deliver them: measured
+  # here, a page saved through the editor was on disk but still 404ing, and
+  # appeared after `docker compose restart edit` (~3s). The same image with
+  # no bind mount served it instantly, so it is the mount, not the watcher --
+  # on a Linux host, where a bind mount is an ordinary mount, it is live.
+  edit:
+    profiles: [edit]
+    build:
+      context: .
+      target: dev
+    image: fumaweb:dev
+    ports:
+      - '${FUMAWEB_EDIT_PORT:-3001}:3000'
+    env_file: *env
+    environment:
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:${FUMAWEB_EDIT_PORT:-3001}}
+    volumes: *site-data
+    restart: unless-stopped
+
+# On a Linux host the mounted directories must be writable by uid 1000, the
+# image's `node` user. If yours differs, add to the service:
+#   user: "${UID}:${GID}"
+# and run with `UID=$(id -u) GID=$(id -g) docker compose up -d`.

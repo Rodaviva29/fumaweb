@@ -2,6 +2,43 @@
 @import 'fumadocs-ui/css/neutral.css';
 @import 'fumadocs-ui/css/preset.css';
 
+/* ==========================================================================
+   Surfaces
+   The neutral preset puts cards (#f1f1f1) *darker* than the page (#f5f5f5),
+   so a bordered card sinks instead of lifting. These reset the surfaces to a
+   white page with white cards and a hairline rule, which is what the card and
+   section bands of the wiki layout are built on.
+
+   The accent colour is deliberately not set here: it comes from
+   `docs.config.json`, so the editor's Settings panel stays in charge of it.
+   ========================================================================== */
+
+:root {
+  --color-fd-background: #ffffff;
+  --color-fd-card: #ffffff;
+  --color-fd-popover: #ffffff;
+  --color-fd-muted: #f6f6f9;
+  --color-fd-secondary: #f6f6f9;
+  --color-fd-border: #e8e8ef;
+  --color-fd-foreground: #18181f;
+  --color-fd-muted-foreground: #6b6b7b;
+  --color-fd-accent: #f2f2f7;
+  --color-fd-accent-foreground: #18181f;
+}
+
+.dark {
+  --color-fd-background: #111111;
+  --color-fd-card: #161616;
+  --color-fd-popover: #161616;
+  --color-fd-muted: #171717;
+  --color-fd-secondary: #171717;
+  --color-fd-border: #272727;
+  --color-fd-foreground: #f4f4f4;
+  --color-fd-muted-foreground: #a1a1a1;
+  --color-fd-accent: #1f1f1f;
+  --color-fd-accent-foreground: #f4f4f4;
+}
+
 html {
   scrollbar-gutter: stable;
 }
@@ -9,4 +46,363 @@ html {
 html > body[data-scroll-locked] {
   margin-right: 0px !important;
   --removed-body-scroll-bar-size: 0px !important;
+}
+
+/* ==========================================================================
+   Visual editor
+   The canvas reuses Fumadocs' `prose` styles so a block looks the way it
+   will once published. Everything below is editor-only chrome.
+   ========================================================================== */
+
+.fd-ed-canvas .ProseMirror {
+  outline: none;
+}
+
+/* Placeholder text on the empty line the cursor is on. */
+.fd-ed-canvas .ProseMirror .is-empty::before {
+  content: attr(data-placeholder);
+  color: var(--color-fd-muted-foreground);
+  opacity: 0.5;
+  float: inline-start;
+  height: 0;
+  pointer-events: none;
+}
+
+/* Nested editable regions (inside a callout, card, step, tab...) should not
+   inherit the big top/bottom margins that top-level prose blocks get.
+
+   Tiptap's React node views insert an unstyled wrapper between the content
+   element and the first block, so the child selector alone never matched
+   anything and a step's first paragraph kept a 20px top margin -- which is
+   what pushed its text a line below its own number. */
+.fd-ed-content > :first-child,
+.fd-ed-content > :first-child > :first-child {
+  margin-top: 0;
+}
+
+.fd-ed-content > :last-child,
+.fd-ed-content > :last-child > :last-child {
+  margin-bottom: 0;
+}
+
+/* The tabs block hides inactive panels with the `hidden` attribute. A class
+   rule would outrank the UA stylesheet, so state it explicitly. */
+.fd-ed-tabpanel[hidden] {
+  display: none;
+}
+
+/* Block chrome.
+   Only the innermost block under the pointer shows its controls. Tailwind's
+   `group-hover` is a descendant selector, so hovering a single Step lit up
+   the Steps chrome and all three Step chromes together; `:not(:has(...))`
+   makes a block yield to whichever block is actually under the cursor.
+   The chrome stays `pointer-events: none` while hidden, so an invisible
+   delete button can never swallow a click meant for the text behind it. */
+.fd-ed-block:hover:not(:has(.fd-ed-block:hover)) > .fd-ed-chrome {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* A container keeps its pill while the pointer is anywhere inside it, so
+   "add step" stays reachable from a step; it only yields to a nested
+   container. The pill sits above the block's top-right corner and a child's
+   button inside its own row, so the two never land on top of each other. */
+.fd-ed-block:hover:not(:has(.fd-ed-block:hover > .fd-ed-chrome-pill)) > .fd-ed-chrome-pill {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* File tree rows have the same ancestor-group problem: hovering a nested file
+   lit up every parent folder's buttons at once. Only the row actually under
+   the pointer shows its actions. */
+.fd-ed-entry:hover:not(:has(.fd-ed-entry:hover)) > * > .fd-ed-entry-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Fumadocs numbers a step with an absolutely positioned `::before` that
+   resolves against `.fd-steps`. Here the step wrapper is itself positioned --
+   it anchors the hover chrome -- so the number resolves against the step and
+   lands on the first word instead of in the gutter. Pull it back out by the
+   container's own inline padding (`fd-steps` is `ps-6 sm:ps-7`). */
+.fd-ed-canvas .fd-step::before {
+  inset-inline-start: calc(-1rem - 1.5rem);
+}
+
+@media (width >= 40rem) {
+  .fd-ed-canvas .fd-step::before {
+    inset-inline-start: calc(-1rem - 1.75rem);
+  }
+}
+
+/* Block chrome.
+   A container names itself in one pill above its top-right corner, so the
+   buttons inside it drop their own border and let the pill read as a single
+   object. `:not(:hover)` keeps each button's hover state visible. */
+.fd-ed-chrome-pill button:not(:hover) {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+/* A selected atom block (type table, raw MDX, file row). */
+.fd-ed-canvas .ProseMirror-selectednode {
+  outline: 2px solid color-mix(in oklab, var(--color-fd-primary) 60%, transparent);
+  outline-offset: 2px;
+  border-radius: 0.75rem;
+}
+
+/* Blocks keep room for the floating label that sits above their top edge. */
+.fd-ed-block {
+  scroll-margin-top: 4rem;
+}
+
+/* --- Task lists ---------------------------------------------------------- */
+
+/* The same list, written two ways. Tiptap produces
+   `ul[data-type="taskList"]` with the text in a wrapper element and the
+   checkbox in a label; remark-gfm produces `ul.contains-task-list` with the
+   text loose in the item and the checkbox disabled, because on the page it is
+   content rather than a control.
+   A checkbox that changed shape between the editor and the published page
+   would make the editor a liar, so the box is drawn once and each markup is
+   laid out to carry it. */
+
+.fd-ed-canvas ul[data-type='taskList'],
+.contains-task-list {
+  list-style: none;
+  padding-inline-start: 0;
+}
+
+.fd-ed-canvas ul[data-type='taskList'] li,
+.contains-task-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.fd-ed-canvas ul[data-type='taskList'] li > label {
+  margin-top: 0.2em;
+  user-select: none;
+}
+
+.fd-ed-canvas ul[data-type='taskList'] li > div {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+/* Without this the prose paragraph margin pushes the text a line below its
+   own checkbox. */
+.fd-ed-canvas ul[data-type='taskList'] li > div > p {
+  margin-block: 0;
+}
+
+/* The task list's checkbox lives inside the document, so it cannot be a React
+   component the way the ones in the panels are -- but it should not be the
+   platform's either. Same box, drawn in CSS. */
+.fd-ed-canvas ul[data-type='taskList'] input[type='checkbox'],
+.contains-task-list input[type='checkbox'] {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 0.3rem;
+  background-color: var(--color-fd-background);
+  cursor: pointer;
+  transition: background-color 120ms, border-color 120ms;
+}
+
+/* On the page there is no label to align the box against, so it aligns
+   itself to the first line of the text beside it. Set after the box, whose
+   `margin: 0` clears the platform's own. */
+.contains-task-list input[type='checkbox'] {
+  margin-block-start: 0.2em;
+}
+
+/* Rendered disabled, so neither the pointer nor the platform's grey applies:
+   it is there to be read, not pressed. */
+.contains-task-list input[type='checkbox']:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.fd-ed-canvas ul[data-type='taskList'] input[type='checkbox']:hover:not(:disabled),
+.contains-task-list input[type='checkbox']:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--color-fd-primary) 60%, transparent);
+}
+
+.fd-ed-canvas ul[data-type='taskList'] input[type='checkbox']:checked,
+.contains-task-list input[type='checkbox']:checked {
+  border-color: var(--color-fd-primary);
+  background-color: var(--color-fd-primary);
+}
+
+/* the tick: two borders of an empty box, rotated */
+.fd-ed-canvas ul[data-type='taskList'] input[type='checkbox']:checked::after,
+.contains-task-list input[type='checkbox']:checked::after {
+  content: '';
+  width: 0.3rem;
+  height: 0.55rem;
+  margin-top: -0.12rem;
+  border: solid var(--color-fd-primary-foreground);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.fd-ed-canvas ul[data-type='taskList'] input[type='checkbox']:focus-visible,
+.contains-task-list input[type='checkbox']:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--color-fd-primary) 60%, transparent);
+  outline-offset: 2px;
+}
+
+/* --- Tables -------------------------------------------------------------- */
+
+.fd-ed-canvas .ProseMirror table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  overflow: hidden;
+}
+
+.fd-ed-canvas .ProseMirror :is(th, td) {
+  border: 1px solid var(--color-fd-border);
+  padding: 0.375rem 0.625rem;
+  vertical-align: top;
+  position: relative;
+}
+
+.fd-ed-canvas .ProseMirror th {
+  background-color: color-mix(in oklab, var(--color-fd-muted) 60%, transparent);
+  text-align: start;
+  font-weight: 500;
+}
+
+.fd-ed-canvas .ProseMirror :is(th, td) > p {
+  margin: 0;
+}
+
+/* The cell range you have selected, as ProseMirror's table plugin marks it. */
+.fd-ed-canvas .ProseMirror .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: color-mix(in oklab, var(--color-fd-primary) 12%, transparent);
+  pointer-events: none;
+}
+
+/* --- Gap cursor ---------------------------------------------------------- */
+
+.fd-ed-canvas .ProseMirror-gapcursor::after {
+  border-top-color: var(--color-fd-foreground);
+}
+
+/* --- Floating menus ------------------------------------------------------ */
+
+/* The suggestion plugin appends its menu to <body> and positions it, but sets
+   no z-index. Block chrome is z-20 and a positive z-index always paints above
+   an auto one, so the badges and buttons bled through the slash menu. Sits
+   below the command palette and settings dialog, which are z-50. */
+.fd-ed-suggestion {
+  z-index: 40;
+}
+
+/* ==========================================================================
+   Wiki chrome
+   The site navbar, hero and call-to-action panel. Every colour is a Fumadocs
+   token, so the dark theme and the accent colour from `docs.config.json`
+   both still apply.
+   ========================================================================== */
+
+/* A solid, slightly taller navbar with a hairline rule, in place of the
+   default translucent blur. The inner row is the first child of the
+   navigation menu root; the root itself keeps its automatic height so the
+   mobile menu can still expand below it. */
+#nd-nav,
+#nd-subnav {
+  height: 4rem;
+  /* above the docs sidebar, which sits at z-20 and would otherwise scroll
+     over the bar instead of under it */
+  z-index: 30;
+}
+
+/* Everything the docs layout positions -- where the sticky columns pin, how
+   tall they are -- is derived from this. Leaving it at the default 3.5rem
+   while the bar is 4rem puts the columns 8px under it and makes them a touch
+   too tall to pin, so they drift upwards as the article scrolls. */
+:root,
+#nd-notebook-layout,
+#nd-docs-layout {
+  --fd-header-height: 4rem;
+}
+
+/* `#nd-nav` is the home layout's bar and `#nd-subnav` the docs one. They are
+   separate elements with different defaults -- the docs bar came 56px tall
+   and translucent -- so both are named here or the two pages disagree. */
+#nd-nav,
+#nd-nav > *,
+#nd-subnav,
+#nd-subnav > * {
+  background-color: var(--color-fd-background);
+  backdrop-filter: none;
+}
+
+#nd-nav > * > :first-child,
+#nd-subnav > :first-child {
+  height: 4rem;
+}
+
+/* The docs columns stay put.
+   They are navigation, not part of the article, so scrolling the article
+   should not carry them off the screen. Fumadocs makes them sticky already,
+   but sizes them from `--fd-docs-height` (100dvh) while pinning them below
+   the bar -- taller than the space they have, so they drift up as you
+   scroll. Pinning them to exactly the space below the bar makes them stay,
+   and each one scrolls on its own when its contents are long. */
+#nd-notebook-layout > *:has(> #nd-sidebar),
+#nd-toc {
+  position: sticky;
+  top: 4rem;
+  height: calc(100dvh - 4rem);
+  max-height: calc(100dvh - 4rem);
+}
+
+#nd-sidebar,
+#nd-toc {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Hero.
+   The band is plain. It used to carry a dot grid and a radial wash in the
+   accent colour, which put the richest thing on the page behind the content
+   instead of in it -- and the wash tinted the page orange on a site whose
+   accent is configurable, so a blue or green one came out looking broken.
+   What is left does the separating: the hairline under the band, and the one
+   raised surface on it, the search field. */
+.wiki-hero {
+  background-color: var(--color-fd-background);
+}
+
+/* One curve and one duration for everything in the hero that reacts, with
+   the properties named rather than `all`, so nothing animates layout. */
+.wiki-hero a,
+.wiki-hero button {
+  transition-property: color, background-color, border-color;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* The closing panel, tinted just enough to read as a distinct surface. */
+.wiki-cta {
+  background-color: var(--color-fd-card);
+  background-image: linear-gradient(
+    110deg,
+    color-mix(in oklab, var(--color-fd-primary) 11%, transparent),
+    transparent 42%,
+    color-mix(in oklab, var(--color-fd-primary) 8%, transparent)
+  );
 }

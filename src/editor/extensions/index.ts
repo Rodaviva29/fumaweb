@@ -1,0 +1,76 @@
+import { Image } from '@tiptap/extension-image';
+import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { Placeholder } from '@tiptap/extension-placeholder';
+import { TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
+import StarterKit from '@tiptap/starter-kit';
+import { editorStrings } from '../strings';
+import { AccordionNode, AccordionsNode } from './accordions';
+import { CalloutNode } from './callout';
+import { CardNode, CardsNode } from './cards';
+import { CodeBlockNode } from './code-block';
+import { FileNode, FilesNode, FolderNode } from './files';
+import { MdxBlockNode, MdxInlineNode } from './raw-mdx';
+import { SlashMenu } from './slash-menu';
+import { StepNode, StepsNode } from './steps';
+import { TableNode } from './table';
+import { TabItemNode, TabsNode } from './tabs';
+import { TypeTableNode } from './type-table';
+
+/**
+ * The editor schema. Every node here has a counterpart in the MDX bridge
+ * (`src/editor/mdx`), and `mdxBlock` / `mdxInline` catch everything else.
+ */
+export function createExtensions() {
+  return [
+    StarterKit.configure({
+      // replaced below with a version that understands the fence meta
+      codeBlock: false,
+      heading: { levels: [1, 2, 3, 4, 5, 6] },
+      link: {
+        openOnClick: false,
+        autolink: true,
+        HTMLAttributes: { rel: null, target: null },
+      },
+    }),
+
+    CodeBlockNode,
+    TaskList,
+    TaskItem.configure({ nested: true }),
+
+    Image.configure({ inline: true, allowBase64: false }),
+
+    TableNode.configure({ resizable: false }),
+    TableRow,
+    TableHeader,
+    TableCell,
+
+    // Fumadocs components
+    CalloutNode,
+    CardsNode,
+    CardNode,
+    TabsNode,
+    TabItemNode,
+    StepsNode,
+    StepNode,
+    AccordionsNode,
+    AccordionNode,
+    FilesNode,
+    FolderNode,
+    FileNode,
+    TypeTableNode,
+
+    // escape hatches
+    MdxBlockNode,
+    MdxInlineNode,
+
+    SlashMenu,
+    Placeholder.configure({
+      // read per render, so the words follow the editor's language
+      placeholder: ({ node }) =>
+        node.type.name === 'heading'
+          ? editorStrings().editor.headingPlaceholder
+          : editorStrings().editor.writePlaceholder,
+      includeChildren: false,
+    }),
+  ];
+}

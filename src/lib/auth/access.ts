@@ -1,0 +1,121 @@
+import 'server-only';
+
+import { DiscordLookupError, fetchGuildMembership } from './discord';
+import { authConfig, describePolicy, unauthenticatedAccessAllowed } from './options';
+import { evaluateMembership } from './policy';
+import { auth, ensureAuthSchema } from './server';
+
+export interface EditorUser {
+  id: string;
+  name: string;
+  email: string | null;
+  image: string | null;
+}
+
+export type EditorAccess =
+  /** Signed in and authorised, or running locally with no Discord app set up. */
+  | { status: 'allowed'; user: EditorUser | null; roles: string[]; unprotected: boolean }
+  /** No session: show the sign-in screen. */
+  | { status: 'anonymous'; policy: string }
+  /** Signed in, but not a member or missing the required role. */
+  | { status: 'forbidden'; user: EditorUser; roles: string[]; reason: string; policy: string }
+  /** Editing is switched off entirely (production without a Discord app). */
+  | { status: 'disabled'; reason: string };
+
+/**
+ * The single authority on who may use the editor. The `/editor` page and every
+ * `/api/editor/*` route call this, so the UI and the API can never disagree
+ * about who is allowed in.
+ */
+export async function getEditorAccess(headers: Headers): Promise<EditorAccess> {
+  if (!authConfig.configured) {
+    if (!unauthenticatedAccessAllowed) {
+      return {
+        status: 'disabled',
+        reason:
+          'The editor is disabled: no Discord app is configured and this is a production build.',
+      };
+    }
+
+    // Local convenience: the editor works before you set Discord up, and says so.
+    return { status: 'allowed', user: null, roles: [], unprotected: true };
+  }
+
+  await ensureAuthSchema();
+
+  const session = await auth.api.getSession({ headers });
+  if (!session) return { status: 'anonymous', policy: describePolicy() };
+
+  const user: EditorUser = {
+    id: session.user.id,
+    name: session.user.name,
+    email: session.user.email ?? null,
+    image: session.user.image ?? null,
+  };
+
+  // No guild configured: any Discord account that signs in may edit.
+  if (!authConfig.guildId) {
+    return { status: 'allowed', user, roles: [], unprotected: false };
+  }
+
+  const forbidden = (reason: string, roles: string[] = []): EditorAccess => ({
+    status: 'forbidden',
+    user,
+    roles,
+    reason,
+    policy: describePolicy(),
+  });
+
+  let accessToken: string | undefined;
+  try {
+    const accounts = await auth.api.listUserAccounts({ headers });
+    const discord = accounts.find((account) => account.providerId === 'discord');
+    if (!discord) return forbidden('No Discord account is linked to this session.');
+
+    // Better Auth refreshes the token first when it has expired. The account
+    // row id is the selector here, not the provider name.
+    const token = await auth.api.getAccessToken({
+      body: { accountId: discord.id },
+      headers,
+    });
+    accessToken = token.accessToken;
+  } catch {
+    return forbidden(
+      'Could not read your Discord token. Sign out and sign in again to re-grant access.',
+    );
+  }
+
+  if (!accessToken) {
+    return forbidden('No Discord access token is stored for this session. Sign in again.');
+  }
+
+  let membership;
+  try {
+    membership = await fetchGuildMembership(user.id, accessToken, authConfig.guildId);
+  } catch (error) {
+    if (error instanceof DiscordLookupError) return forbidden(error.message);
+    throw error;
+  }
+
+  const decision = evaluateMembership(membership, authConfig.roleIds);
+  if (!decision.allowed) return forbidden(decision.reason, membership.roles);
+
+  return { status: 'allowed', user, roles: membership.roles, unprotected: false };
+}
+
+/** What the editor UI is allowed to know about the signed-in user. */
+export interface EditorIdentity {
+  name: string;
+  image: string | null;
+  unprotected: boolean;
+}
+
+export function toIdentity(access: EditorAccess): EditorIdentity | null {
+  if (access.status !== 'allowed') return null;
+
+  return {
+    name: access.user?.name ?? 'Local editor',
+    image: access.user?.image ?? null,
+    unprotected: access.unprotected,
+  };
+}

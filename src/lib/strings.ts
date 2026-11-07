@@ -1,0 +1,1141 @@
+import { FALLBACK_LOCALE, type Locale } from './shared';
+
+/**
+ * Interface text, in each published language.
+ *
+ * English is the source of truth: its shape is the type every other language
+ * has to satisfy, so a missing or misspelt key is a build error rather than a
+ * word that silently stays in English. Content is translated by writing
+ * `page.pt-br.mdx`; this is the chrome around it -- and the editor.
+ *
+ * Plain objects rather than a translation library: there are a hundred-odd
+ * strings, they are all static, and a library would add a provider, a
+ * loading state and a bundle for no gain at this size.
+ */
+const en = {
+  home: {
+    // No hero heading here on purpose: the hero puts the site's own name in
+    // the <h1>, so the biggest words on the page are always this site's
+    // rather than a stock question that would suit any other.
+    searchPlaceholder: 'Search',
+    popular: 'Popular pages',
+    browseAll: 'Browse all',
+    articles: (count: number) => `${count} ${count === 1 ? 'article' : 'articles'}`,
+    recentHeading: 'Recently updated',
+    recentHint: 'The latest changes across every section.',
+    ctaHeading: 'Can’t find what you need?',
+    // No `ctaEditor`: the editor is not offered to readers from the home
+    // page, so this panel no longer points at it and the body cannot either.
+    ctaBody: 'Start from the documentation index, where every section and page is listed.',
+    ctaIssue: 'Open an issue',
+    ctaStart: 'Start here',
+  },
+
+  footer: {
+    resources: 'Resources',
+    editor: 'Editor',
+    builtWith: 'Built with',
+  },
+
+  page: {
+    readingTime: (minutes: number) => `${minutes} min read`,
+    updated: 'Updated',
+  },
+
+  maintenance: {
+    barNotice:
+      'Maintenance mode is on. Visitors see a notice instead of the site; you see it because you can edit.',
+    barAction: 'Turn it off in Settings',
+  },
+
+  editor: {
+    pages: 'Pages',
+    newPage: 'New page',
+    newFolder: 'New folder',
+    reorderHint: 'Drag to reorder (order is written to meta.json).',
+    noPages: 'No pages yet.',
+    search: 'Search or run a command',
+    save: 'Save',
+    saving: 'Saving…',
+    saved: 'Saved',
+    unsaved: 'Unsaved',
+    publish: 'Publish',
+    unpublish: 'Unpublish',
+    view: 'View',
+    mdx: 'MDX',
+    history: 'Page history',
+    settings: 'Publication settings',
+    autosaveOn: 'Autosave on',
+    autosaveOff: 'Autosave off',
+    words: (count: number) => `${count.toLocaleString()} words`,
+    minRead: (minutes: number) => `${minutes} min read`,
+    rename: 'Rename',
+    duplicate: 'Duplicate',
+    delete: 'Delete',
+    cancel: 'Cancel',
+    close: 'Close',
+    create: 'Create',
+    restore: 'Restore',
+    name: 'Name',
+    pressKey: 'Press',
+    blocksHint: 'for blocks',
+    headingPlaceholder: 'Heading',
+    writePlaceholder: "Write, or press '/' for blocks",
+    draft: 'Draft',
+    draftBadgeHint: 'Draft: excluded from the published site',
+    publishHint: 'Remove the draft flag so this page appears on the site',
+    unpublishHint: 'Mark as a draft and hide it from the site',
+    viewHint: 'Open the published page',
+    showMdx: 'Show MDX output',
+    hideMdx: 'Hide MDX output',
+    local: 'Local',
+    signOut: 'Sign out',
+    starting: 'Starting the editor…',
+    pickPage: 'Select a page on the left, or create a new one.',
+    dismiss: 'Dismiss',
+    loading: 'Loading…',
+    noPagesHint: 'No pages yet. Create one above.',
+    autosaveOnHint: 'Autosave is on: changes are written 1.5s after you stop typing',
+    autosaveOffHint: 'Autosave is off: save with Ctrl/Cmd + S',
+    newPageRoot: 'New page at the root',
+    newFolderRoot: 'New folder at the root',
+    newPageHere: 'New page here',
+    newFolderHere: 'New folder here',
+    nameInside: (folder: string) => `Name, inside ${folder}`,
+    collapse: 'Collapse',
+    expand: 'Expand',
+    deleteFolder: (name: string) => `the folder “${name}” and everything in it`,
+    deletePage: (title: string) => `“${title}”`,
+    deleteMessage: (what: string) => `Delete ${what}? This cannot be undone.`,
+    unsavedTitle: 'Unsaved changes',
+    unsavedMessage: 'This page has changes that have not been saved. Discard them?',
+    discard: 'Discard',
+    confirm: 'Confirm',
+    ok: 'OK',
+    somethingWrong: 'Something went wrong.',
+    iconsFailed: 'Could not load icons.',
+    /** The env names are identifiers, so they read the same in every language. */
+    unprotected: (clientId: string, clientSecret: string) =>
+      `No Discord app is configured, so anyone who can reach this page can edit the docs. Set ${clientId} and ${clientSecret} to require sign-in.`,
+    pickIcon: 'Pick an icon',
+    searchIcons: 'Search icons...',
+    removeIcon: 'Remove icon',
+    noIconMatch: (query: string) => `No icon matches “${query}”.`,
+    iconsShown: (shown: number, total: number) =>
+      `${shown} of ${total.toLocaleString('en')} — keep typing to narrow it down.`,
+
+    /** The title, description and YAML keys above the canvas. The key names
+        themselves -- `icon`, `full`, `draft` -- are what gets written into
+        the file, so they stay as they are in every language, and so does the
+        word Frontmatter: it names the MDX construct, like `meta.json`. */
+    frontmatter: {
+      titlePlaceholder: 'Page title',
+      descriptionPlaceholder: 'Short description, shown under the title and in search',
+      iconHint: 'Shown beside the page in the sidebar',
+      fullHint: 'Hide the table of contents and use the full width',
+      draftHint: 'Keep this page out of the published site',
+      otherKeys: 'Other keys, preserved exactly as written:',
+    },
+  },
+
+  /**
+   * The Page history dialog.
+   *
+   * Top-level rather than under `editor` for the same reason `settings` is:
+   * `editor.history` names the toolbar button that opens it, this names what
+   * is inside. How long ago a version was saved is not here -- that is
+   * `Intl.RelativeTimeFormat`, which already knows every language's plurals.
+   */
+  history: {
+    justNow: 'just now',
+    reasonSave: 'before a save',
+    reasonRestore: 'before a restore',
+    reasonDelete: 'before deletion',
+    empty: 'No versions yet. One is kept each time this page is saved with changes.',
+    pick: 'Pick a version.',
+    noChange: 'Restoring this version would change nothing.',
+    would: 'Restoring this version would:',
+    bringBack: (lines: number) => `bring back ${lines} line${lines === 1 ? '' : 's'}`,
+    drop: (lines: number) => `drop ${lines} line${lines === 1 ? '' : 's'}`,
+    unchanged: (lines: number) => `${lines} unchanged line${lines === 1 ? '' : 's'}`,
+    undoNote: 'Restoring keeps the current version, so it can be undone.',
+    confirmTitle: 'Restore this version',
+    confirmMessage: (when: string) =>
+      `The page will go back to how it was ${when}. The current version is kept, so you can come back.`,
+    confirmFallback: 'then',
+    loadFailed: 'Could not load history.',
+    restoreFailed: 'Could not restore.',
+  },
+
+  /**
+   * The Publishing panel: every page in the tree, the state it is in, and a
+   * way to change a batch of them in one go.
+   *
+   * Top-level like `history` and `settings`: `editor.publish` is the word on
+   * the button that publishes the open page, this names the panel that does
+   * it wholesale.
+   */
+  publish: {
+    title: 'Publishing',
+    subtitle: 'Every page, and whether the site shows it.',
+    search: 'Filter by title or path',
+    all: 'All',
+    publishedOnly: 'Published',
+    draftsOnly: 'Drafts',
+    counts: (published: number, drafts: number) =>
+      `${published} published · ${drafts} ${drafts === 1 ? 'draft' : 'drafts'}`,
+    statusPublished: 'Published',
+    statusDraft: 'Draft',
+    selectShown: 'Select every page shown',
+    selectRow: (title: string) => `Select ${title}`,
+    selected: (count: number) => `${count} selected`,
+    pickSome: 'Tick the pages to publish or unpublish.',
+    publishSelected: 'Publish',
+    unpublishSelected: 'Unpublish',
+    openPage: 'Open in the editor',
+    empty: 'No page matches that.',
+    noPages: 'No pages yet. Create one in the sidebar.',
+    confirmPublishTitle: 'Publish these pages',
+    confirmPublish: (count: number) =>
+      `${count} ${count === 1 ? 'page' : 'pages'} will appear on the site, in its search and in its sitemap.`,
+    confirmUnpublishTitle: 'Unpublish these pages',
+    confirmUnpublish: (count: number) =>
+      `${count} ${count === 1 ? 'page' : 'pages'} will be kept off the site. Nothing is deleted: they stay here, editable, marked as drafts.`,
+    done: (count: number) => `${count} ${count === 1 ? 'page' : 'pages'} changed.`,
+    noChange: 'Those pages were already in that state.',
+    someFailed: (count: number) =>
+      `${count} ${count === 1 ? 'page' : 'pages'} could not be changed.`,
+    draftsIncludedNote:
+      'Drafts are currently built into the site, so unpublishing will not hide anything until that is turned off under Publishing in the settings.',
+  },
+
+  /** The formatting bar above the canvas, and the bubble menu in it. */
+  toolbar: {
+    blockType: 'Block type',
+    paragraph: 'Paragraph',
+    heading: (level: number) => `Heading ${level}`,
+    bold: 'Bold',
+    italic: 'Italic',
+    strikethrough: 'Strikethrough',
+    /** Worth saying: this one writes HTML, since Markdown has no underline. */
+    underline: 'Underline (writes <u>)',
+    inlineCode: 'Inline code',
+    link: 'Link',
+    linkTarget: 'Target',
+    bulletList: 'Bullet list',
+    numberedList: 'Numbered list',
+    taskList: 'Task list',
+    quote: 'Quote',
+    divider: 'Divider',
+    image: 'Insert image',
+    uploading: 'Uploading…',
+    uploadFailed: 'Upload failed',
+    uploadFailedBody: 'The image could not be uploaded.',
+  },
+
+  /**
+   * The `/` menu.
+   *
+   * Titles that name an MDX component -- Callout, Cards, Tabs, Steps,
+   * Accordions -- stay as they are in every language, for the same reason
+   * `draft` and `meta.json` do: they are what gets written into the file.
+   * The hints, which describe rather than name, are translated.
+   */
+  blocks: {
+    basic: 'Basic',
+    components: 'Components',
+    noMatch: 'No blocks match.',
+    items: {
+      text: { title: 'Text', hint: 'Plain paragraph' },
+      h1: { title: 'Heading 1', hint: '# Section title' },
+      h2: { title: 'Heading 2', hint: '## Subsection' },
+      h3: { title: 'Heading 3', hint: '### Minor heading' },
+      bulletList: { title: 'Bullet list', hint: 'Unordered list' },
+      numberedList: { title: 'Numbered list', hint: 'Ordered list' },
+      taskList: { title: 'Task list', hint: 'Checkboxes' },
+      quote: { title: 'Quote', hint: 'Blockquote' },
+      codeBlock: { title: 'Code block', hint: 'Fenced code with a filename' },
+      divider: { title: 'Divider', hint: 'Horizontal rule' },
+      table: { title: 'Table', hint: '3x3 with a header row' },
+      image: { title: 'Image', hint: 'Markdown image' },
+      callout: { title: 'Callout', hint: 'Info, warning, error, success' },
+      cards: { title: 'Cards', hint: 'Grid of linked cards' },
+      tabs: { title: 'Tabs', hint: 'Switchable panels' },
+      steps: { title: 'Steps', hint: 'Numbered walkthrough' },
+      accordions: { title: 'Accordions', hint: 'Collapsible FAQ' },
+      files: { title: 'File tree', hint: 'Project structure' },
+      typeTable: { title: 'Type table', hint: 'API property reference' },
+      rawMdx: { title: 'Raw MDX', hint: 'Escape hatch for any JSX' },
+    },
+
+    /** Text a freshly inserted block starts with, which the author replaces. */
+    seeds: {
+      firstCard: 'First card',
+      secondCard: 'Second card',
+      firstQuestion: 'First question',
+      newQuestion: 'New question',
+      newCard: 'New card',
+    },
+  },
+
+  /** The MDX output panel. */
+  mdx: {
+    title: 'MDX output',
+    lines: (count: number) => `${count} lines`,
+    copy: 'Copy MDX',
+    failed: 'Could not serialise this document',
+  },
+
+  /** Ctrl/Cmd+K. */
+  palette: {
+    label: 'Command palette',
+    placeholder: 'Jump to a page, or run a command…',
+    empty: 'Nothing matches that.',
+    pages: 'Pages',
+    actions: 'Actions',
+    save: 'Save page',
+    saveHint: 'Ctrl/Cmd + S',
+    publish: 'Publish this page',
+    publishHint: 'Remove draft and save',
+    unpublish: 'Mark this page as a draft',
+    unpublishHint: 'Hide it from the published site',
+    duplicate: 'Duplicate this page',
+    newPage: 'New page',
+    autosaveOn: 'Turn autosave on',
+    autosaveOff: 'Turn autosave off',
+    settings: 'Publication settings',
+    settingsHint: 'Site name, navigation, drafts',
+    publishing: 'Publishing: every page',
+    publishingHint: 'See what is published, and change pages in bulk',
+    view: 'Open the published page',
+    signOut: 'Sign out',
+  },
+
+  /**
+   * The chrome around a block on the canvas: the small buttons that appear
+   * on hover, and the placeholders inside a component's own fields.
+   *
+   * Placeholders that stand for a value rather than describe one -- `lang`,
+   * `file.ts`, `/docs/target`, `string` -- are not here: they are examples of
+   * what gets typed, and translating them would be translating the answer.
+   */
+  nodes: {
+    addItem: 'Add item',
+    removeItem: 'Remove item',
+    removeAccordions: 'Remove accordions',
+    question: 'Question',
+    removeCallout: 'Remove callout',
+    calloutTitle: 'Title (optional)',
+    addCard: 'Add card',
+    removeCards: 'Remove cards',
+    removeCard: 'Remove card',
+    cardTitle: 'Card title',
+    cardDescription: 'Description (optional)',
+    filename: 'filename (optional)',
+    fenceMeta: 'Extra code fence meta, preserved on save',
+    removeCodeBlock: 'Remove code block',
+    addFile: 'Add file',
+    addFolder: 'Add folder',
+    addFileHere: 'Add file here',
+    addFolderHere: 'Add folder here',
+    removeFiles: 'Remove file tree',
+    removeFolder: 'Remove folder',
+    removeFile: 'Remove file',
+    removeBlock: 'Remove block',
+    inlineMdx: 'Inline MDX -- click to edit',
+    addStep: 'Add step',
+    removeSteps: 'Remove steps',
+    removeStep: 'Remove step',
+    addTab: 'Add tab',
+    removeTabs: 'Remove tabs',
+    removeTab: 'Remove this tab',
+    addProperty: 'Add property',
+    removeProperty: 'Remove property',
+    removeTypeTable: 'Remove type table',
+    propertyDescription: 'What it does',
+  },
+
+  /** The sign-in, no-access and editor-off screens. */
+  auth: {
+    signInTitle: 'Sign in to edit',
+    continueWithDiscord: 'Continue with Discord',
+    signInFailed: 'Could not start the Discord sign-in.',
+    scope:
+      'The editor reads your membership and roles in one Discord server. It cannot see your other servers, your messages, or anything else.',
+    backToDocs: 'Back to the docs',
+    deniedTitle: 'You do not have editor access',
+    roles: (count: number) => `Your roles in that server (${count})`,
+    signOut: 'Sign out',
+    disabledTitle: 'The editor is turned off',
+    disabledHint: (clientId: string, clientSecret: string) =>
+      `Set ${clientId} and ${clientSecret} to enable sign-in, or run the site locally with pnpm dev.`,
+  },
+
+  /** The Publication settings panel, grouped by the tab each string is on. */
+  settings: {
+    title: 'Publication settings',
+    sections: 'Settings sections',
+    close: 'Close',
+    save: 'Save settings',
+    saved: 'Saved',
+
+    tabs: {
+      site: 'Site',
+      navbar: 'Navbar',
+      footer: 'Footer',
+      pages: 'Pages',
+      languages: 'Languages',
+      maintenance: 'Maintenance',
+      publishing: 'Publishing',
+    },
+
+    site: {
+      title: 'Site',
+      hint: 'Shown in the navbar, the tab title and search engines.',
+      name: 'Name',
+      namePlaceholder: 'My Docs',
+      description: 'Description',
+      descriptionPlaceholder: 'What these docs cover',
+      browserTitle: 'Browser tab',
+      browserTitleHint: 'Shown in the tab and on bookmarks. Empty uses the name.',
+      url: 'URL',
+      urlHint: 'Used for canonical links and social previews.',
+      favicon: 'Favicon',
+      faviconHint: 'SVG, PNG or ICO. Empty uses the bundled mark.',
+      faviconUpload: 'Upload',
+      faviconUploading: 'Uploading…',
+      faviconRemove: 'Use the default',
+      faviconFailed: 'That icon could not be uploaded.',
+      theme: 'Theme',
+      accent: 'Accent',
+      accentHint: 'Any CSS colour. The text drawn on it is paired automatically for contrast.',
+    },
+
+    navbar: {
+      title: 'Navbar',
+      hint: 'The bar across the top of every page.',
+      sectionLinks: 'Section links',
+      sectionLinksHint: 'A link per top-level folder in content/docs, up to four.',
+      search: 'Search',
+      searchHint: 'The search field and its Ctrl/Cmd + K shortcut.',
+      themeToggle: 'Theme toggle',
+      editorLink: 'Editor link',
+      editorLinkHint:
+        'Links to /editor in the navbar and the footer. The route stays reachable either way.',
+      github: 'GitHub',
+      repositoryUrl: 'Repository URL',
+      repositoryUrlHint: 'Shown as a button at the end of the navbar.',
+      customLinks: 'Custom links',
+      customLinksHint: 'Added after the section links.',
+    },
+
+    footer: {
+      title: 'Footer',
+      show: 'Show the footer',
+      tagline: 'Tagline',
+      taglineHint: 'Under the logo. Empty uses the site description.',
+      copyright: 'Copyright',
+      copyrightHint: (fallback: string) => `Empty uses "${fallback}"`,
+      columns: 'Columns',
+      docsSections: 'Docs sections',
+      docsSectionsHint: 'A column per top-level folder, with its pages.',
+      resources: 'Resources',
+      resourcesHint: 'Editor, llms.txt and llms-full.txt.',
+      customColumn: 'Custom column',
+      customColumnHint: 'Only appears once it has a link.',
+      heading: 'Heading',
+    },
+
+    pages: {
+      title: 'Page actions',
+      hint: 'The buttons under the title of every docs page.',
+      copyMarkdown: 'Copy Markdown',
+      copyMarkdownHint: "Copies the page's source for pasting into a chat or an issue.",
+      openWith: 'Open with',
+      openWithHint:
+        'View as Markdown, open in an AI chat, and Edit on GitHub when a repository is set.',
+      note: 'Reading time and the last-updated date stay on the page either way.',
+    },
+
+    languages: {
+      title: 'Languages',
+      hint: 'A page is translated by saving it beside the original: guides/intro.pt-br.mdx next to guides/intro.mdx.',
+      publishMore: 'Publish more than one language',
+      publishMoreHint:
+        'Off, the site is served in the main language only and every URL stays as it is.',
+      main: 'Main language',
+      mainHint: 'The one served without a URL prefix, so /docs/intro is this language.',
+      alsoPublished: 'Also published',
+      alwaysOn: 'the main language, always on',
+      howItWorks: 'How it works',
+      fallbackNote:
+        'A page with no translation falls back to the main language rather than 404ing, so turning a language on never breaks a link.',
+      mainNote:
+        'Changing the main language moves which pages answer on the bare URLs. The other language keeps its prefix.',
+      restartNote: 'Restart the dev server after changing this: the source is built once at startup.',
+    },
+
+    maintenance: {
+      title: 'Maintenance mode',
+      replace: 'Replace the site with a notice',
+      replaceHint: 'Anyone who may use the editor still sees the real pages, with a reminder bar.',
+      heading: 'Heading',
+      headingPlaceholder: 'We will be right back',
+      message: 'Message',
+      messagePlaceholder: 'The documentation is briefly offline for maintenance.',
+      warning:
+        'Maintenance is on. The pages are also marked noindex while it lasts. In a production build the setting is read at build time, so a deployed site needs rebuilding; the dev server picks it up at once.',
+    },
+
+    publishing: {
+      drafts: 'Drafts',
+      publishDrafts: 'Publish drafts',
+      publishDraftsHint:
+        'Off: drafts are excluded from the site, its search index and its sitemap. Restart the dev server after changing this.',
+      repository: 'Repository',
+      repositoryHint: 'Powers the Edit on GitHub link on each page.',
+    },
+
+    links: {
+      label: 'Label',
+      remove: 'Remove link',
+      add: 'Add link',
+      note: 'A link with an empty label or URL is dropped when saved.',
+    },
+  },
+} as const;
+
+/**
+ * The shape every language has to provide.
+ *
+ * `as const` above gives each English string its own literal type, which
+ * would make "Criar" an error rather than a translation. This widens the
+ * values back to `string` while keeping the keys exact, so a missing key is
+ * still caught and a different word is not.
+ *
+ * It recurses, so an area can be grouped further -- `settings` is grouped by
+ * the tab each string appears on, which is the only way seventy-odd of them
+ * stay findable.
+ */
+type Widen<T> = T extends (...args: infer Args) => string
+  ? (...args: Args) => string
+  : T extends string
+    ? string
+    : { [Key in keyof T]: Widen<T[Key]> };
+
+type Strings = Widen<typeof en>;
+
+const ptBr: Strings = {
+  home: {
+    searchPlaceholder: 'Buscar',
+    popular: 'Páginas populares',
+    browseAll: 'Ver tudo',
+    articles: (count: number) => `${count} ${count === 1 ? 'artigo' : 'artigos'}`,
+    recentHeading: 'Atualizado recentemente',
+    recentHint: 'As últimas mudanças em todas as seções.',
+    ctaHeading: 'Não encontrou o que procurava?',
+    ctaBody: 'Comece pelo índice da documentação, onde todas as seções e páginas estão listadas.',
+    ctaIssue: 'Abrir uma issue',
+    ctaStart: 'Começar aqui',
+  },
+
+  footer: {
+    resources: 'Recursos',
+    editor: 'Editor',
+    builtWith: 'Feito com',
+  },
+
+  page: {
+    readingTime: (minutes: number) => `${minutes} min de leitura`,
+    updated: 'Atualizado em',
+  },
+
+  maintenance: {
+    barNotice:
+      'O modo de manutenção está ligado. Os visitantes veem um aviso no lugar do site; você vê o site porque pode editar.',
+    barAction: 'Desligue em Configurações',
+  },
+
+  editor: {
+    pages: 'Páginas',
+    newPage: 'Nova página',
+    newFolder: 'Nova pasta',
+    reorderHint: 'Arraste para reordenar (gravada em meta.json).',
+    noPages: 'Nenhuma página ainda.',
+    search: 'Buscar ou executar um comando',
+    save: 'Salvar',
+    saving: 'Salvando…',
+    saved: 'Salvo',
+    unsaved: 'Não salvo',
+    publish: 'Publicar',
+    unpublish: 'Despublicar',
+    view: 'Ver',
+    mdx: 'MDX',
+    history: 'Histórico da página',
+    settings: 'Configurações de publicação',
+    autosaveOn: 'Salvamento automático ligado',
+    autosaveOff: 'Salvamento automático desligado',
+    words: (count: number) => `${count.toLocaleString('pt-BR')} palavras`,
+    minRead: (minutes: number) => `${minutes} min de leitura`,
+    rename: 'Renomear',
+    duplicate: 'Duplicar',
+    delete: 'Excluir',
+    cancel: 'Cancelar',
+    close: 'Fechar',
+    create: 'Criar',
+    restore: 'Restaurar',
+    name: 'Nome',
+    pressKey: 'Pressione',
+    blocksHint: 'para blocos',
+    headingPlaceholder: 'Título',
+    writePlaceholder: "Escreva, ou pressione '/' para blocos",
+    draft: 'Rascunho',
+    draftBadgeHint: 'Rascunho: fica fora do site publicado',
+    publishHint: 'Tirar a marca de rascunho para esta página aparecer no site',
+    unpublishHint: 'Marcar como rascunho e esconder do site',
+    viewHint: 'Abrir a página publicada',
+    showMdx: 'Mostrar a saída MDX',
+    hideMdx: 'Esconder a saída MDX',
+    local: 'Local',
+    signOut: 'Sair',
+    starting: 'Iniciando o editor…',
+    pickPage: 'Escolha uma página à esquerda, ou crie uma nova.',
+    dismiss: 'Dispensar',
+    loading: 'Carregando…',
+    noPagesHint: 'Nenhuma página ainda. Crie uma acima.',
+    autosaveOnHint:
+      'O salvamento automático está ligado: as mudanças são gravadas 1,5s depois que você para de digitar',
+    autosaveOffHint: 'O salvamento automático está desligado: salve com Ctrl/Cmd + S',
+    newPageRoot: 'Nova página na raiz',
+    newFolderRoot: 'Nova pasta na raiz',
+    newPageHere: 'Nova página aqui',
+    newFolderHere: 'Nova pasta aqui',
+    nameInside: (folder: string) => `Nome, dentro de ${folder}`,
+    collapse: 'Recolher',
+    expand: 'Expandir',
+    deleteFolder: (name: string) => `a pasta “${name}” e tudo que há nela`,
+    deletePage: (title: string) => `“${title}”`,
+    deleteMessage: (what: string) => `Excluir ${what}? Isso não pode ser desfeito.`,
+    unsavedTitle: 'Mudanças não salvas',
+    unsavedMessage: 'Esta página tem mudanças que não foram salvas. Descartar?',
+    discard: 'Descartar',
+    confirm: 'Confirmar',
+    ok: 'OK',
+    somethingWrong: 'Algo deu errado.',
+    iconsFailed: 'Não foi possível carregar os ícones.',
+    unprotected: (clientId: string, clientSecret: string) =>
+      `Nenhum app do Discord está configurado, então qualquer pessoa que chegar a esta página pode editar a documentação. Defina ${clientId} e ${clientSecret} para exigir login.`,
+    pickIcon: 'Escolher um ícone',
+    searchIcons: 'Buscar ícones...',
+    removeIcon: 'Remover ícone',
+    noIconMatch: (query: string) => `Nenhum ícone corresponde a “${query}”.`,
+    iconsShown: (shown: number, total: number) =>
+      `${shown} de ${total.toLocaleString('pt-BR')} — continue digitando para afinar a busca.`,
+
+    frontmatter: {
+      titlePlaceholder: 'Título da página',
+      descriptionPlaceholder: 'Descrição curta, mostrada sob o título e na busca',
+      iconHint: 'Aparece ao lado da página na barra lateral',
+      fullHint: 'Esconder o índice e usar a largura toda',
+      draftHint: 'Manter esta página fora do site publicado',
+      otherKeys: 'Outras chaves, preservadas exatamente como foram escritas:',
+    },
+  },
+
+  history: {
+    justNow: 'agora mesmo',
+    reasonSave: 'antes de salvar',
+    reasonRestore: 'antes de restaurar',
+    reasonDelete: 'antes de excluir',
+    empty: 'Nenhuma versão ainda. Uma é guardada cada vez que a página é salva com mudanças.',
+    pick: 'Escolha uma versão.',
+    noChange: 'Restaurar esta versão não mudaria nada.',
+    would: 'Restaurar esta versão iria:',
+    bringBack: (lines: number) => `trazer de volta ${lines} linha${lines === 1 ? '' : 's'}`,
+    drop: (lines: number) => `descartar ${lines} linha${lines === 1 ? '' : 's'}`,
+    unchanged: (lines: number) => `${lines} linha${lines === 1 ? '' : 's'} sem mudança`,
+    undoNote: 'Restaurar mantém a versão atual, então dá para voltar atrás.',
+    confirmTitle: 'Restaurar esta versão',
+    confirmMessage: (when: string) =>
+      `A página volta a como estava ${when}. A versão atual é guardada, então dá para voltar.`,
+    confirmFallback: 'naquele momento',
+    loadFailed: 'Não foi possível carregar o histórico.',
+    restoreFailed: 'Não foi possível restaurar.',
+  },
+
+  publish: {
+    title: 'Publicação',
+    subtitle: 'Todas as páginas, e se o site as mostra.',
+    search: 'Filtrar por título ou caminho',
+    all: 'Todas',
+    publishedOnly: 'Publicadas',
+    draftsOnly: 'Rascunhos',
+    counts: (published: number, drafts: number) =>
+      `${published} ${published === 1 ? 'publicada' : 'publicadas'} · ${drafts} ${drafts === 1 ? 'rascunho' : 'rascunhos'}`,
+    statusPublished: 'Publicada',
+    statusDraft: 'Rascunho',
+    selectShown: 'Selecionar todas as páginas mostradas',
+    selectRow: (title: string) => `Selecionar ${title}`,
+    selected: (count: number) => `${count} ${count === 1 ? 'selecionada' : 'selecionadas'}`,
+    pickSome: 'Marque as páginas para publicar ou despublicar.',
+    publishSelected: 'Publicar',
+    unpublishSelected: 'Despublicar',
+    openPage: 'Abrir no editor',
+    empty: 'Nenhuma página corresponde a isso.',
+    noPages: 'Nenhuma página ainda. Crie uma na barra lateral.',
+    confirmPublishTitle: 'Publicar estas páginas',
+    confirmPublish: (count: number) =>
+      `${count} ${count === 1 ? 'página vai aparecer' : 'páginas vão aparecer'} no site, na busca e no sitemap.`,
+    confirmUnpublishTitle: 'Despublicar estas páginas',
+    confirmUnpublish: (count: number) =>
+      `${count} ${count === 1 ? 'página fica' : 'páginas ficam'} fora do site. Nada é excluído: continuam aqui, editáveis, marcadas como rascunho.`,
+    done: (count: number) =>
+      `${count} ${count === 1 ? 'página alterada' : 'páginas alteradas'}.`,
+    noChange: 'Essas páginas já estavam nesse estado.',
+    someFailed: (count: number) =>
+      `Não foi possível alterar ${count} ${count === 1 ? 'página' : 'páginas'}.`,
+    draftsIncludedNote:
+      'Os rascunhos estão sendo incluídos no site, então despublicar não vai esconder nada enquanto isso não for desligado em Publicação, nas configurações.',
+  },
+
+  toolbar: {
+    blockType: 'Tipo de bloco',
+    paragraph: 'Parágrafo',
+    heading: (level: number) => `Título ${level}`,
+    bold: 'Negrito',
+    italic: 'Itálico',
+    strikethrough: 'Tachado',
+    underline: 'Sublinhado (escreve <u>)',
+    inlineCode: 'Código em linha',
+    link: 'Link',
+    linkTarget: 'Destino',
+    bulletList: 'Lista com marcadores',
+    numberedList: 'Lista numerada',
+    taskList: 'Lista de tarefas',
+    quote: 'Citação',
+    divider: 'Divisória',
+    image: 'Inserir imagem',
+    uploading: 'Enviando…',
+    uploadFailed: 'Falha no envio',
+    uploadFailedBody: 'Não foi possível enviar a imagem.',
+  },
+
+  blocks: {
+    basic: 'Básico',
+    components: 'Componentes',
+    noMatch: 'Nenhum bloco corresponde.',
+    items: {
+      text: { title: 'Texto', hint: 'Parágrafo simples' },
+      h1: { title: 'Título 1', hint: '# Título de seção' },
+      h2: { title: 'Título 2', hint: '## Subseção' },
+      h3: { title: 'Título 3', hint: '### Título menor' },
+      bulletList: { title: 'Lista com marcadores', hint: 'Lista não ordenada' },
+      numberedList: { title: 'Lista numerada', hint: 'Lista ordenada' },
+      taskList: { title: 'Lista de tarefas', hint: 'Caixas de seleção' },
+      quote: { title: 'Citação', hint: 'Bloco de citação' },
+      codeBlock: { title: 'Bloco de código', hint: 'Código cercado, com nome de arquivo' },
+      divider: { title: 'Divisória', hint: 'Linha horizontal' },
+      table: { title: 'Tabela', hint: '3x3 com linha de cabeçalho' },
+      image: { title: 'Imagem', hint: 'Imagem em Markdown' },
+      callout: { title: 'Callout', hint: 'Informação, aviso, erro, sucesso' },
+      cards: { title: 'Cards', hint: 'Grade de cards com link' },
+      tabs: { title: 'Tabs', hint: 'Painéis alternáveis' },
+      steps: { title: 'Steps', hint: 'Passo a passo numerado' },
+      accordions: { title: 'Accordions', hint: 'FAQ recolhível' },
+      files: { title: 'Árvore de arquivos', hint: 'Estrutura do projeto' },
+      typeTable: { title: 'Tabela de tipos', hint: 'Referência de propriedades da API' },
+      rawMdx: { title: 'MDX bruto', hint: 'Saída de emergência para qualquer JSX' },
+    },
+
+    seeds: {
+      firstCard: 'Primeiro card',
+      secondCard: 'Segundo card',
+      firstQuestion: 'Primeira pergunta',
+      newQuestion: 'Nova pergunta',
+      newCard: 'Novo card',
+    },
+  },
+
+  mdx: {
+    title: 'Saída MDX',
+    lines: (count: number) => `${count} ${count === 1 ? 'linha' : 'linhas'}`,
+    copy: 'Copiar MDX',
+    failed: 'Não foi possível serializar este documento',
+  },
+
+  palette: {
+    label: 'Paleta de comandos',
+    placeholder: 'Ir para uma página, ou executar um comando…',
+    empty: 'Nada corresponde a isso.',
+    pages: 'Páginas',
+    actions: 'Ações',
+    save: 'Salvar página',
+    saveHint: 'Ctrl/Cmd + S',
+    publish: 'Publicar esta página',
+    publishHint: 'Tirar o rascunho e salvar',
+    unpublish: 'Marcar esta página como rascunho',
+    unpublishHint: 'Esconder do site publicado',
+    duplicate: 'Duplicar esta página',
+    newPage: 'Nova página',
+    autosaveOn: 'Ligar o salvamento automático',
+    autosaveOff: 'Desligar o salvamento automático',
+    settings: 'Configurações de publicação',
+    settingsHint: 'Nome do site, navegação, rascunhos',
+    publishing: 'Publicação: todas as páginas',
+    publishingHint: 'Ver o que está publicado e mudar páginas em lote',
+    view: 'Abrir a página publicada',
+    signOut: 'Sair',
+  },
+
+  nodes: {
+    addItem: 'Adicionar item',
+    removeItem: 'Remover item',
+    removeAccordions: 'Remover accordions',
+    question: 'Pergunta',
+    removeCallout: 'Remover callout',
+    calloutTitle: 'Título (opcional)',
+    addCard: 'Adicionar card',
+    removeCards: 'Remover cards',
+    removeCard: 'Remover card',
+    cardTitle: 'Título do card',
+    cardDescription: 'Descrição (opcional)',
+    filename: 'nome do arquivo (opcional)',
+    fenceMeta: 'Meta extra da cerca de código, preservada ao salvar',
+    removeCodeBlock: 'Remover bloco de código',
+    addFile: 'Adicionar arquivo',
+    addFolder: 'Adicionar pasta',
+    addFileHere: 'Adicionar arquivo aqui',
+    addFolderHere: 'Adicionar pasta aqui',
+    removeFiles: 'Remover árvore de arquivos',
+    removeFolder: 'Remover pasta',
+    removeFile: 'Remover arquivo',
+    removeBlock: 'Remover bloco',
+    inlineMdx: 'MDX em linha -- clique para editar',
+    addStep: 'Adicionar passo',
+    removeSteps: 'Remover steps',
+    removeStep: 'Remover passo',
+    addTab: 'Adicionar aba',
+    removeTabs: 'Remover tabs',
+    removeTab: 'Remover esta aba',
+    addProperty: 'Adicionar propriedade',
+    removeProperty: 'Remover propriedade',
+    removeTypeTable: 'Remover tabela de tipos',
+    propertyDescription: 'O que ela faz',
+  },
+
+  auth: {
+    signInTitle: 'Entre para editar',
+    continueWithDiscord: 'Continuar com o Discord',
+    signInFailed: 'Não foi possível iniciar o login com o Discord.',
+    scope:
+      'O editor lê sua participação e seus cargos em um servidor do Discord. Ele não vê seus outros servidores, suas mensagens, nem qualquer outra coisa.',
+    backToDocs: 'Voltar para a documentação',
+    deniedTitle: 'Você não tem acesso de edição',
+    roles: (count: number) => `Seus cargos naquele servidor (${count})`,
+    signOut: 'Sair',
+    disabledTitle: 'O editor está desligado',
+    disabledHint: (clientId: string, clientSecret: string) =>
+      `Defina ${clientId} e ${clientSecret} para habilitar o login, ou rode o site localmente com pnpm dev.`,
+  },
+
+  settings: {
+    title: 'Configurações de publicação',
+    sections: 'Seções das configurações',
+    close: 'Fechar',
+    save: 'Salvar configurações',
+    saved: 'Salvo',
+
+    tabs: {
+      site: 'Site',
+      navbar: 'Navbar',
+      footer: 'Rodapé',
+      pages: 'Páginas',
+      languages: 'Idiomas',
+      maintenance: 'Manutenção',
+      publishing: 'Publicação',
+    },
+
+    site: {
+      title: 'Site',
+      hint: 'Aparece na navbar, no título da aba e nos buscadores.',
+      name: 'Nome',
+      namePlaceholder: 'Minha documentação',
+      description: 'Descrição',
+      descriptionPlaceholder: 'O que esta documentação cobre',
+      browserTitle: 'Aba do navegador',
+      browserTitleHint: 'Aparece na aba e nos favoritos. Vazio usa o nome.',
+      url: 'URL',
+      urlHint: 'Usada nos links canônicos e nas prévias para redes sociais.',
+      favicon: 'Favicon',
+      faviconHint: 'SVG, PNG ou ICO. Vazio usa o ícone padrão.',
+      faviconUpload: 'Enviar',
+      faviconUploading: 'Enviando…',
+      faviconRemove: 'Usar o padrão',
+      faviconFailed: 'Não foi possível enviar esse ícone.',
+      theme: 'Tema',
+      accent: 'Cor de destaque',
+      accentHint:
+        'Qualquer cor CSS. O texto desenhado sobre ela é escolhido automaticamente para dar contraste.',
+    },
+
+    navbar: {
+      title: 'Navbar',
+      hint: 'A barra no topo de todas as páginas.',
+      sectionLinks: 'Links das seções',
+      sectionLinksHint: 'Um link por pasta de primeiro nível em content/docs, até quatro.',
+      search: 'Busca',
+      searchHint: 'O campo de busca e o atalho Ctrl/Cmd + K.',
+      themeToggle: 'Alternador de tema',
+      editorLink: 'Link do editor',
+      editorLinkHint:
+        'Links para /editor na navbar e no rodapé. A rota continua acessível de qualquer forma.',
+      github: 'GitHub',
+      repositoryUrl: 'URL do repositório',
+      repositoryUrlHint: 'Aparece como um botão no fim da navbar.',
+      customLinks: 'Links personalizados',
+      customLinksHint: 'Adicionados depois dos links das seções.',
+    },
+
+    footer: {
+      title: 'Rodapé',
+      show: 'Mostrar o rodapé',
+      tagline: 'Slogan',
+      taglineHint: 'Abaixo do logo. Vazio usa a descrição do site.',
+      copyright: 'Direitos autorais',
+      copyrightHint: (fallback: string) => `Vazio usa "${fallback}"`,
+      columns: 'Colunas',
+      docsSections: 'Seções da documentação',
+      docsSectionsHint: 'Uma coluna por pasta de primeiro nível, com as páginas dela.',
+      resources: 'Recursos',
+      resourcesHint: 'Editor, llms.txt e llms-full.txt.',
+      customColumn: 'Coluna personalizada',
+      customColumnHint: 'Só aparece depois que tiver um link.',
+      heading: 'Título',
+    },
+
+    pages: {
+      title: 'Ações da página',
+      hint: 'Os botões abaixo do título de cada página da documentação.',
+      copyMarkdown: 'Copiar Markdown',
+      copyMarkdownHint: 'Copia o código-fonte da página para colar num chat ou numa issue.',
+      openWith: 'Abrir com',
+      openWithHint:
+        'Ver como Markdown, abrir num chat de IA e Editar no GitHub quando houver um repositório configurado.',
+      note: 'O tempo de leitura e a data de atualização continuam na página de qualquer forma.',
+    },
+
+    languages: {
+      title: 'Idiomas',
+      hint: 'Uma página é traduzida salvando-a ao lado da original: guides/intro.pt-br.mdx junto de guides/intro.mdx.',
+      publishMore: 'Publicar em mais de um idioma',
+      publishMoreHint:
+        'Desligado, o site é servido só no idioma principal e todas as URLs continuam como estão.',
+      main: 'Idioma principal',
+      mainHint: 'O servido sem prefixo na URL, então /docs/intro é neste idioma.',
+      alsoPublished: 'Também publicados',
+      alwaysOn: 'o idioma principal, sempre ligado',
+      howItWorks: 'Como funciona',
+      fallbackNote:
+        'Uma página sem tradução cai no idioma principal em vez de dar 404, então ligar um idioma nunca quebra um link.',
+      mainNote:
+        'Trocar o idioma principal muda quais páginas respondem nas URLs sem prefixo. O outro idioma mantém o prefixo dele.',
+      restartNote:
+        'Reinicie o servidor de desenvolvimento depois de mudar isto: a fonte é montada uma vez, na inicialização.',
+    },
+
+    maintenance: {
+      title: 'Modo de manutenção',
+      replace: 'Substituir o site por um aviso',
+      replaceHint: 'Quem pode usar o editor continua vendo as páginas reais, com uma barra de aviso.',
+      heading: 'Título',
+      headingPlaceholder: 'Já voltamos',
+      message: 'Mensagem',
+      messagePlaceholder: 'A documentação está brevemente fora do ar para manutenção.',
+      warning:
+        'A manutenção está ligada. As páginas também ficam marcadas como noindex enquanto durar. Num build de produção a configuração é lida na hora do build, então um site publicado precisa ser reconstruído; o servidor de desenvolvimento já pega na hora.',
+    },
+
+    publishing: {
+      drafts: 'Rascunhos',
+      publishDrafts: 'Publicar rascunhos',
+      publishDraftsHint:
+        'Desligado: os rascunhos ficam fora do site, do índice de busca e do sitemap. Reinicie o servidor de desenvolvimento depois de mudar isto.',
+      repository: 'Repositório',
+      repositoryHint: 'Alimenta o link Editar no GitHub em cada página.',
+    },
+
+    links: {
+      label: 'Rótulo',
+      remove: 'Remover o link',
+      add: 'Adicionar link',
+      note: 'Um link com rótulo ou URL vazio é descartado ao salvar.',
+    },
+  },
+};
+
+/**
+ * Fumadocs' own interface text: its search dialog, table of contents,
+ * sidebar toggles, page actions and 404 page.
+ *
+ * Fumadocs translates through `@fuma-translate/react`, which keys a string by
+ * **the English text plus the context note of the call site**: the search
+ * dialog asks for `Search` with `note: 'search dialog'`, so its key is
+ * `Search(search dialog)` and a plain `Search` entry here would never match.
+ * Two notes stack in order -- the one on the hook, then the one on the call --
+ * giving keys like `Close Search(search dialog)(aria-label)`.
+ *
+ * So these keys are not free text: they are an exact copy of what the
+ * installed Fumadocs asks for. A key that no longer matches silently falls
+ * back to English rather than failing, which is why `strings.test.ts` reads
+ * them back out of the package and fails -- naming the key -- if an upgrade
+ * moves one.
+ *
+ * Keys Fumadocs asks for but we leave out stay in English, so this is a plain
+ * map rather than a checked shape -- the set of keys belongs to the library.
+ *
+ * English has no entries: it is what the library already ships. `fumadocsText`
+ * fills them in, because a map that only *adds* translations cannot take them
+ * away again -- see there.
+ */
+const FUMADOCS_TEXT: Record<Locale, Record<string, string>> = {
+  en: {},
+  'pt-br': {
+    // Ctrl+K dialog
+    'Search(search dialog)': 'Buscar',
+    'Close Search(search dialog)(aria-label)': 'Fechar a busca',
+    'No results found(search dialog)': 'Nenhum resultado',
+    'Search failed(search dialog)': 'A busca falhou',
+    'Search failed, showing results for {query}(search dialog)':
+      'A busca falhou; mostrando resultados para {query}',
+
+    // the navbar button that opens it
+    'Search(search trigger)': 'Buscar',
+    'Open Search(search trigger)(aria-label)': 'Abrir a busca',
+
+    // table of contents
+    'On this page(table of contents)': 'Nesta página',
+    'No Headings(table of contents)': 'Sem títulos',
+    'Table of Contents(inline table of contents)': 'Índice',
+
+    // below the article
+    'Last updated on(page footer)': 'Atualizado em',
+    'Edit on GitHub(edit page)': 'Editar no GitHub',
+    'Previous Page(pagination)': 'Página anterior',
+    'Next Page(pagination)': 'Próxima página',
+
+    // page actions
+    'Copy Markdown(page actions)': 'Copiar Markdown',
+    'Copied Markdown(page actions)': 'Markdown copiado',
+    'View as Markdown(page actions)': 'Ver como Markdown',
+    'Open(page actions)': 'Abrir',
+    'Open in ChatGPT(page actions)': 'Abrir no ChatGPT',
+    'Open in Claude(page actions)': 'Abrir no Claude',
+    'Open in Cursor(page actions)': 'Abrir no Cursor',
+    'Open in GitHub(page actions)': 'Abrir no GitHub',
+    'Open in Scira AI(page actions)': 'Abrir no Scira AI',
+    'Read {url}, I want to ask questions about it.(page actions)':
+      'Leia {url}, quero fazer perguntas sobre essa página.',
+
+    // sidebar
+    'Open Sidebar(sidebar)(aria-label)': 'Abrir a barra lateral',
+    'Close Sidebar(sidebar)(aria-label)': 'Fechar a barra lateral',
+    'Collapse Sidebar(sidebar)(aria-label)': 'Recolher a barra lateral',
+    'Open Sidebar(aria-label)': 'Abrir a barra lateral',
+    'Close Sidebar(aria-label)': 'Fechar a barra lateral',
+    'Show Sidebar(sidebar)': 'Mostrar a barra lateral',
+    'Hide Sidebar(sidebar)': 'Ocultar a barra lateral',
+
+    // theme and the menu it sits in
+    'Toggle Theme(theme switcher)(aria-label)': 'Alternar o tema',
+    'Light(theme switcher)(aria-label)': 'Claro',
+    'Dark(theme switcher)(aria-label)': 'Escuro',
+    'System(theme switcher)(aria-label)': 'Sistema',
+    'Theme(site menu)': 'Tema',
+    'Options(aria-label)': 'Opções',
+
+    // Fumadocs' own language select (this site uses its own switcher, but the
+    // strings are here so turning it on is not a half-translated menu)
+    'Language(language switcher)': 'Idioma',
+    'Choose a language(language switcher)': 'Escolha um idioma',
+    'Choose a language(language switcher)(aria-label)': 'Escolha um idioma',
+
+    // header and shell
+    'Toggle Menu(home layout header)(aria-label)': 'Alternar o menu',
+    'Skip to Content(skip link)': 'Pular para o conteúdo',
+    'Layout Tab(layout tab trigger)': 'Aba de layout',
+    'Close Banner(banner)(aria-label)': 'Fechar o aviso',
+    'Ask AI(AI chat button)': 'Perguntar à IA',
+
+    // 404
+    'Page Not Found(404 not found page)': 'Página não encontrada',
+    'Back to Home(404 not found page)': 'Voltar ao início',
+    'The page you are looking for might have been removed, had its name changed, or is temporarily unavailable.(404 not found page)':
+      'A página que você procura pode ter sido removida, renomeada ou estar temporariamente indisponível.',
+
+    // content components
+    'Copy Text(code block)(aria-label)': 'Copiar o texto',
+    'Copied Text(code block)(aria-label)': 'Texto copiado',
+    'Copy Anchor Link(heading anchor)(aria-label)': 'Copiar o link da seção',
+    'Copied Anchor Link(heading anchor)(aria-label)': 'Link da seção copiado',
+    'Copy Link(accordion)(aria-label)': 'Copiar o link',
+    'Copied Link(accordion)(aria-label)': 'Link copiado',
+    'Image Viewer(image zoom)(aria-label)': 'Visualizador de imagem',
+    'Close(image zoom)(aria-label)': 'Fechar',
+    'Previous Image(image zoom)(aria-label)': 'Imagem anterior',
+    'Next Image(image zoom)(aria-label)': 'Próxima imagem',
+    'Prop(type table)': 'Propriedade',
+    'Type(type table)': 'Tipo',
+    'Default(type table)': 'Padrão',
+    'Parameters(type table)': 'Parâmetros',
+    'Returns(type table)': 'Retorna',
+  },
+};
+
+/**
+ * The English text a key encodes, without its context notes.
+ *
+ * A key is exactly what Fumadocs passed to `t()` plus the notes appended to
+ * it, so dropping the trailing `(...)` groups gives the original string back.
+ */
+function withoutNotes(key: string): string {
+  return key.replace(/(?:\([^()]*\))+$/, '');
+}
+
+/**
+ * Every key, in every language, so that one language can replace another.
+ *
+ * These maps are stacked -- the site's main language at the root, the URL's
+ * language under `[lang]` -- and stacking merges, so a language that listed
+ * only its own translations could add to the one underneath but never undo
+ * it: on `/en/docs` the English map would be empty and the Portuguese navbar
+ * would show through. Filling each language out over the whole key set makes
+ * the inner one win outright.
+ */
+const FUMADOCS_KEYS = [...new Set(Object.values(FUMADOCS_TEXT).flatMap(Object.keys))];
+
+const FUMADOCS_DICTIONARIES = Object.fromEntries(
+  Object.entries(FUMADOCS_TEXT).map(([locale, translated]) => [
+    locale,
+    Object.fromEntries(FUMADOCS_KEYS.map((key) => [key, translated[key] ?? withoutNotes(key)])),
+  ]),
+) as Record<Locale, Record<string, string>>;
+
+/** Fumadocs' own interface text for a language. */
+export function fumadocsText(locale: string | null | undefined): Record<string, string> {
+  return (
+    FUMADOCS_DICTIONARIES[(locale ?? FALLBACK_LOCALE) as Locale] ??
+    FUMADOCS_DICTIONARIES[FALLBACK_LOCALE]
+  );
+}
+
+const DICTIONARIES: Record<Locale, Strings> = {
+  en,
+  'pt-br': ptBr,
+};
+
+/** Interface text for a language, falling back rather than showing a key. */
+export function strings(locale: string | null | undefined): Strings {
+  return DICTIONARIES[(locale ?? FALLBACK_LOCALE) as Locale] ?? DICTIONARIES[FALLBACK_LOCALE];
+}
+
+export type { Strings };

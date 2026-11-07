@@ -1,0 +1,285 @@
+import Link from 'next/link';
+import { ArrowRight, ArrowUpRight, BookOpen, FileText, LifeBuoy } from 'lucide-react';
+import { HeroSearch } from '@/components/site/hero-search';
+import { maintenanceHidesContent } from '@/components/site/maintenance';
+import { resolveLocale } from '@/lib/locale';
+import { strings } from '@/lib/strings';
+import { cn } from '@/lib/cn';
+import { readSiteConfig } from '@/lib/site-config';
+import { updatedAtFormat } from '@/lib/page-meta';
+import type { Strings } from '@/lib/strings';
+import { MAIN_LOCALE_SEGMENT, docsRoute } from '@/lib/shared';
+import {
+  getPopularPages,
+  getRecentPages,
+  getWikiSections,
+  type WikiCard,
+  type WikiSection,
+} from '@/lib/wiki';
+
+export default async function HomePage(props: PageProps<'/[lang]'>) {
+  // during maintenance the layout shows a notice instead; returning nothing
+  // keeps this page's content out of the payload as well as off the screen
+  if (await maintenanceHidesContent()) return null;
+
+  const t = strings(resolveLocale((await props.params).lang));
+  const config = readSiteConfig();
+  const sections = getWikiSections();
+  const recent = getRecentPages(5);
+  const popular = getPopularPages(4);
+
+  return (
+    <>
+      <Hero
+        name={config.site.name}
+        description={config.site.description}
+        popular={popular}
+        t={t}
+      />
+
+      <div className="mx-auto w-full max-w-6xl px-6">
+        {sections.map((section) => (
+          <Section key={section.id} section={section} t={t} />
+        ))}
+
+        {recent.length > 0 ? (
+          <section className="py-14">
+            <h2 className="text-[1.75rem] font-bold tracking-[-0.03em]">{t.home.recentHeading}</h2>
+            <p className="mt-2 text-fd-muted-foreground">
+              {t.home.recentHint}
+            </p>
+
+            <ul className="mt-8 overflow-hidden rounded-xl border border-fd-border bg-fd-card">
+              {recent.map((page) => (
+                <li
+                  key={page.url}
+                  className="border-b border-fd-border last:border-b-0"
+                >
+                  <Link
+                    href={page.url}
+                    className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-fd-accent/40"
+                  >
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-fd-primary/10 text-fd-primary">
+                      <FileText className="size-4" />
+                    </span>
+
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{page.title}</span>
+                      <span className="block truncate text-sm text-fd-muted-foreground">
+                        {page.section}
+                      </span>
+                    </span>
+
+                    {page.updatedAt ? (
+                      <time
+                        dateTime={new Date(page.updatedAt).toISOString()}
+                        className="hidden shrink-0 text-sm text-fd-muted-foreground sm:block"
+                      >
+                        {updatedAtFormat.format(page.updatedAt)}
+                      </time>
+                    ) : null}
+
+                    <ArrowRight className="size-4 shrink-0 text-fd-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        <HelpCta githubUrl={config.navigation.githubUrl} t={t} />
+      </div>
+    </>
+  );
+}
+
+function Hero({
+  name,
+  description,
+  popular,
+  t,
+}: {
+  name: string;
+  description: string;
+  popular: { title: React.ReactNode; url: string }[];
+  t: Strings;
+}) {
+  return (
+    // The title page of a manual: the site's own name, the one line it uses
+    // to describe itself, and the instrument for finding a page. The name is
+    // the heading rather than a stock question, so the largest words on the
+    // page are always this site's and never a line that would fit any other.
+    <section className="wiki-hero relative border-b border-fd-border">
+      {/* The ruled column. Two hairlines at the content's own edges, running
+          the full height behind everything, so the page reads as drawn on a
+          sheet rather than floating in white. Decoration that measures
+          something is still structure; it marks where the column is. */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex justify-center">
+        <div className="h-full w-full max-w-6xl border-x border-fd-border" />
+      </div>
+
+      <div className="relative mx-auto w-full max-w-6xl px-6 py-16 text-center lg:py-24">
+        <h1 className="mx-auto max-w-3xl text-4xl leading-[1.08] font-semibold tracking-[-0.03em] text-balance sm:text-5xl lg:text-[3.5rem]">
+          {name}
+        </h1>
+
+        <p className="mx-auto mt-5 max-w-lg leading-7 text-fd-muted-foreground text-balance">
+          {description}
+        </p>
+
+        {/* One primary action and one secondary, which is all a hero gets. */}
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <Link
+            href={docsRoute}
+            className="inline-flex h-11 items-center gap-2 rounded-full bg-fd-foreground px-5 text-sm font-medium text-fd-background transition-opacity hover:opacity-90"
+          >
+            {t.home.ctaStart}
+            <ArrowRight className="size-4" />
+          </Link>
+
+          <HeroSearch placeholder={t.home.searchPlaceholder} />
+        </div>
+
+        {popular.length > 0 ? (
+          <nav
+            aria-label={t.home.popular}
+            className="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm"
+          >
+            {popular.map((page) => (
+              <Link
+                key={page.url}
+                href={page.url}
+                className="text-fd-muted-foreground underline-offset-4 hover:text-fd-foreground hover:underline"
+              >
+                {page.title}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function Section({ section, t }: { section: WikiSection; t: Strings }) {
+  return (
+    <section className="border-b border-fd-border py-14 last-of-type:border-b-0">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 className="text-[1.75rem] font-bold tracking-[-0.03em]">{section.title}</h2>
+          {section.description ? (
+            <p className="mt-2 max-w-2xl text-fd-muted-foreground">{section.description}</p>
+          ) : null}
+        </div>
+
+        {section.url ? (
+          <Link
+            href={section.url}
+            className="group inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-fd-primary"
+          >
+            {t.home.browseAll}
+            <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+          </Link>
+        ) : null}
+      </div>
+
+      {/* a section with one or two cards should not leave a third of the row
+          empty, so the third column only appears once there is content for it */}
+      <div
+        className={cn(
+          'mt-8 grid gap-4 sm:grid-cols-2',
+          section.cards.length >= 3 && 'lg:grid-cols-3',
+        )}
+      >
+        {section.cards.map((card) => (
+          <Card key={card.url} card={card} t={t} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Card({ card, t }: { card: WikiCard; t: Strings }) {
+  return (
+    <Link
+      href={card.url}
+      className="group flex flex-col rounded-xl border border-fd-border bg-fd-card p-6 transition-colors hover:border-fd-primary/40 hover:bg-fd-accent/30"
+    >
+      <div className="flex items-start justify-between">
+        <span className="grid size-10 place-items-center rounded-xl bg-fd-primary/10 text-fd-primary [&_svg]:size-5">
+          {card.icon ?? <BookOpen className="size-5" />}
+        </span>
+        <ArrowUpRight className="size-4 text-fd-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+      </div>
+
+      <h3 className="mt-5 text-lg font-semibold tracking-[-0.01em]">{card.title}</h3>
+      {card.description ? (
+        <p className="mt-2 text-sm leading-6 text-fd-muted-foreground">{card.description}</p>
+      ) : null}
+
+      <span className="mt-5 inline-flex items-center gap-2 text-sm text-fd-muted-foreground">
+        <FileText className="size-4" />
+        {t.home.articles(card.articles)}
+      </span>
+    </Link>
+  );
+}
+
+function HelpCta({ githubUrl, t }: { githubUrl: string; t: Strings }) {
+  return (
+    <section className="py-14">
+      <div className="wiki-cta flex flex-col gap-6 rounded-2xl border border-fd-border p-8 md:flex-row md:items-center md:gap-8">
+        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-fd-primary/10 text-fd-primary">
+          <LifeBuoy className="size-5" />
+        </span>
+
+        <div className="flex-1">
+          <h2 className="text-xl font-bold tracking-[-0.02em]">{t.home.ctaHeading}</h2>
+          <p className="mt-1.5 text-fd-muted-foreground">
+            {t.home.ctaBody}
+          </p>
+        </div>
+
+        <div className="flex shrink-0 flex-wrap gap-3">
+          {githubUrl ? (
+            <a
+              href={githubUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-fd-primary px-4 py-2.5 text-sm font-medium text-fd-primary-foreground transition-opacity hover:opacity-90"
+            >
+              {t.home.ctaIssue}
+              <ArrowUpRight className="size-4" />
+            </a>
+          ) : null}
+
+          {/* The editor is a tool for whoever maintains the wiki, not an
+              action to offer a reader, so it is reached from the navbar and
+              the footer rather than from here. With no repository set this
+              is the panel's only button, so it takes the filled treatment
+              instead of leaving the panel without a primary action. */}
+          <Link
+            href={docsRoute}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-medium',
+              githubUrl
+                ? 'border border-fd-border bg-fd-card transition-colors hover:bg-fd-accent'
+                : 'bg-fd-primary text-fd-primary-foreground transition-opacity hover:opacity-90',
+            )}
+          >
+            {t.home.ctaStart}
+            <ArrowRight className="size-4" />
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function generateStaticParams() {
+  // plus the stand-in segment the proxy rewrites `/` onto
+  return [
+    { lang: MAIN_LOCALE_SEGMENT },
+    ...readSiteConfig().i18n.locales.map((lang) => ({ lang })),
+  ];
+}

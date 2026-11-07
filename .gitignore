@@ -24,3 +24,14 @@ yarn-error.log*
 .env*.local
 .vercel
 next-env.d.ts
+
+# local environment
+.env
+
+# editor auth database and generated secret
+.data/
+
+# browser smoke-test screenshots
+.smoke/
+.history/
+.vscode/

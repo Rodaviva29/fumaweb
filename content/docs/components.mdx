@@ -1,0 +1,129 @@
+---
+title: Components
+description: Every block the visual editor understands
+---
+
+Open this page in [the editor](/editor) to see each of these as an editable
+block, then check the MDX panel to confirm nothing changed on the way out.
+
+## Text
+
+Regular paragraph text with **bold**, _italic_, `inline code`, ~~strikethrough~~
+and a [link to the docs](/docs).
+
+- A bullet list
+- With a second item
+  - And a nested one
+
+1. An ordered list
+2. With a second item
+
+- [ ] An open task
+- [x] A finished task
+
+> A blockquote, for an aside that is not a callout.
+
+---
+
+## Callouts
+
+<Callout title="Information">
+  The default callout.
+</Callout>
+
+<Callout type="warn" title="Careful">
+  Something to watch out for.
+</Callout>
+
+<Callout type="error" title="Breaking">
+  Something that will fail.
+</Callout>
+
+<Callout type="success" title="Done">
+  Something that worked.
+</Callout>
+
+## Code
+
+```ts title="source.config.ts"
+import { defineDocs } from 'fumadocs-mdx/macro';
+
+export const docs = defineDocs({
+  dir: 'content/docs',
+});
+```
+
+## Tabs
+
+<Tabs items={['npm', 'pnpm', 'bun']}>
+  <Tab value="npm">
+    ```bash
+    npm install fumadocs-ui
+    ```
+  </Tab>
+
+  <Tab value="pnpm">
+    ```bash
+    pnpm add fumadocs-ui
+    ```
+  </Tab>
+
+  <Tab value="bun">
+    ```bash
+    bun add fumadocs-ui
+    ```
+  </Tab>
+</Tabs>
+
+## Accordions
+
+<Accordions type="single">
+  <Accordion title="Does it keep my formatting?">
+    Yes. Opening and saving a file you did not change produces no diff.
+  </Accordion>
+
+  <Accordion title="What about custom components?">
+    They are kept verbatim as a raw MDX block you can still edit as code.
+  </Accordion>
+</Accordions>
+
+## File tree
+
+<Files>
+  <Folder name="src" defaultOpen>
+    <Folder name="editor">
+      <File name="mdx" />
+      <File name="extensions" />
+    </Folder>
+
+    <File name="app" />
+  </Folder>
+
+  <File name="package.json" />
+</Files>
+
+## Type table
+
+<TypeTable
+  type={{
+    title: {
+      type: 'string',
+      description: 'The page title, written to frontmatter',
+      required: true,
+    },
+    description: { type: 'string', description: 'Shown under the title' },
+    full: {
+      type: 'boolean',
+      description: 'Use the full page width',
+      default: 'false',
+    },
+  }}
+/>
+
+## Tables
+
+| Block      | MDX output    | Editable inline |
+| ---------- | ------------- | --------------: |
+| Callout    | `<Callout>`   |             yes |
+| Cards      | `<Cards>`     |             yes |
+| Type table | `<TypeTable>` |             yes |

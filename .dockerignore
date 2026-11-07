@@ -1,0 +1,33 @@
+# Everything here is either rebuilt in the image, secret, or local noise.
+# `content/`, `public/` and `docs.config.json` are deliberately *not* listed:
+# the production image compiles the pages at build time and needs them.
+
+node_modules
+.next
+.source
+*.tsbuildinfo
+
+.git
+.gitignore
+.history
+.vscode
+
+# the editor's database, generated secret and page history -- runtime state,
+# mounted in rather than baked into the image
+.data
+
+# secrets: compose passes them at run time
+.env
+.env.*.local
+
+# test output
+.smoke
+coverage
+
+# not used by the build
+scripts
+README.md
+AGENTS.md
+Dockerfile
+compose.yaml
+.dockerignore

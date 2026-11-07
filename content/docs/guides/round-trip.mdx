@@ -1,0 +1,45 @@
+---
+title: Round-trip safety
+description: Why the editor can be trusted with an existing docs repository
+---
+
+import { Accordion, Accordions } from 'fumadocs-ui/components/accordion';
+
+The editor never treats MDX as a lossy format. Everything on this page is
+something the visual editor does **not** model as a block, and all of it
+survives an open-and-save untouched.
+
+{/* A JSX comment. The editor keeps it as a raw block. */}
+
+<Callout type="idea" title="Escape hatch">
+  The import above and the comment before this callout are both preserved
+  exactly as written, because the editor stores what it cannot model as raw
+  MDX source rather than discarding it.
+</Callout>
+
+## Imported components still work
+
+The `Accordions` above is imported explicitly rather than relying on the global
+MDX components, and the editor leaves that import alone:
+
+<Accordions type="single">
+  <Accordion title="What happens to an unknown component?">
+    It becomes a raw MDX block you can edit as code, and it is written back
+    character for character.
+  </Accordion>
+</Accordions>
+
+## Raw HTML passes through
+
+Press <kbd>Ctrl</kbd> + <kbd>S</kbd> to save. Inline HTML like those `kbd`
+elements is kept as inline MDX.
+
+<div className="rounded-lg border border-fd-border p-4 text-sm">
+  A raw `div` with a className, preserved as a block.
+</div>
+
+## The guarantee, as a test
+
+`src/editor/mdx/content-files.test.ts` round-trips every file in
+`content/docs` and fails if any of them comes back different. This page is part
+of that suite.

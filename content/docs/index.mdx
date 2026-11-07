@@ -1,13 +1,37 @@
 ---
-title: Hello World
-description: Your first document
+title: Fumadocs Editor
+description: A visual editor for Fumadocs, in the spirit of GitBook and Mintlify
 ---
 
-Welcome to the docs! You can start writing documents in `/content/docs`.
+This site is an ordinary Fumadocs project with one addition: a visual editor at
+[/editor](/editor) that reads and writes the MDX files in `content/docs`.
 
-## What is Next?
+<Callout title="How it works">
+  The editor parses MDX into a Tiptap document, lets you edit it as blocks, and
+  serialises it back. Anything it does not recognise is preserved verbatim.
+</Callout>
+
+## What you can do
 
 <Cards>
-  <Card title="Learn more about Next.js" href="https://nextjs.org/docs" />
-  <Card title="Learn more about Fumadocs" href="https://fumadocs.dev" />
+  <Card title="Edit visually" href="/editor" description="Blocks, slash menu, drag to reorder" />
+  <Card title="See the components" href="/docs/components" description="Every supported block" />
 </Cards>
+
+## Try it
+
+<Steps>
+  <Step>
+    Run `pnpm dev` and open [/editor](/editor).
+  </Step>
+
+  <Step>
+    Pick a page in the sidebar, then press `/` on an empty line to insert a block.
+  </Step>
+
+  <Step>
+    Press `Ctrl`/`Cmd` + `S`. The MDX file on disk is rewritten in place.
+  </Step>
+</Steps>
+
+d

@@ -1,0 +1,334 @@
+import { describe, expect, it } from 'vitest';
+import { mdxToDocument } from './from-mdx';
+import { parseLiteral, printLiteral } from './literal';
+import { documentToMdx } from './to-mdx';
+
+/** Parse MDX, convert back, and compare with the input. */
+function roundTrip(source: string): string {
+  const { frontmatter, doc } = mdxToDocument(source);
+  return documentToMdx(doc, frontmatter);
+}
+
+function expectStable(source: string) {
+  const once = roundTrip(source);
+  const twice = roundTrip(once);
+  // The second pass must be a fixed point: the editor has to be idempotent,
+  // otherwise merely opening and saving a file would keep churning the diff.
+  expect(twice).toBe(once);
+  return once;
+}
+
+describe('markdown primitives', () => {
+  it('keeps headings, emphasis, code and links intact', () => {
+    const source = [
+      '# Title',
+      '',
+      'Some _italic_, some **bold**, some `code` and a [link](/docs).',
+      '',
+      '## Second',
+      '',
+      '> A quote',
+      '',
+      '---',
+      '',
+      '![alt text](/img.png)',
+      '',
+    ].join('\n');
+
+    expect(expectStable(source)).toBe(source);
+  });
+
+  it('keeps bullet, ordered and task lists intact', () => {
+    const source = [
+      '- one',
+      '- two',
+      '',
+      '1. first',
+      '2. second',
+      '',
+      '- [ ] todo',
+      '- [x] done',
+      '',
+    ].join('\n');
+
+    expect(expectStable(source)).toBe(source);
+  });
+
+  it('keeps nested lists intact', () => {
+    const source = ['- outer', '  - inner', '  - inner two', '- outer two', ''].join('\n');
+
+    expect(expectStable(source)).toBe(source);
+  });
+
+  it('keeps a code fence with language and title', () => {
+    const source = ['```ts title="app.ts"', 'const a = 1;', '```', ''].join('\n');
+
+    expect(expectStable(source)).toBe(source);
+  });
+
+  it('preserves extra code fence meta alongside the title', () => {
+    const source = ['```ts title="app.ts" twoslash', 'const a = 1;', '```', ''].join('\n');
+
+    const result = expectStable(source);
+    expect(result).toContain('title="app.ts"');
+    expect(result).toContain('twoslash');
+  });
+
+  it('keeps a GFM table with alignment', () => {
+    const source = ['| a | b |', '| - | -: |', '| 1 | 2 |', ''].join('\n');
+
+    const result = expectStable(source);
+    expect(result).toContain('-:');
+    expect(result).toContain('| 1 |');
+  });
+});
+
+describe('frontmatter', () => {
+  it('round-trips title and description', () => {
+    const source = [
+      '---',
+      'title: Hello',
+      'description: A page',
+      '---',
+      '',
+      'Body.',
+      '',
+    ].join('\n');
+
+    expect(expectStable(source)).toBe(source);
+  });
+
+  it('preserves unknown frontmatter keys', () => {
+    const source = ['---', 'title: Hello', 'full: true', 'weight: 3', '---', '', 'Body.', ''].join(
+      '\n',
+    );
+
+    const result = expectStable(source);
+    expect(result).toContain('full: true');
+    expect(result).toContain('weight: 3');
+  });
+});
+
+describe('fumadocs components', () => {
+  it('round-trips a callout', () => {
+    const source = [
+      '<Callout type="warn" title="Careful">',
+      '  Body **here**.',
+      '</Callout>',
+      '',
+    ].join('\n');
+
+    expect(expectStable(source)).toBe(source);
+  });
+
+  it('drops a callout type that matches the default', () => {
+    const { frontmatter, doc } = mdxToDocument('<Callout type="info">\n  Hi.\n</Callout>\n');
+    expect(documentToMdx(doc, frontmatter)).toBe('<Callout>\n  Hi.\n</Callout>\n');
+  });
+
+  it('round-trips cards', () => {
+    const source = [
+      '<Cards>',
+      '  <Card title="A" href="/a" />',
+      '  <Card title="B" href="/b" />',
+      '</Cards>',
+      '',
+    ].join('\n');
+
+    expect(expectStable(source)).toBe(source);
+  });
+
+  it('normalises inline tabs into block form', () => {
+    const source = [
+      "<Tabs items={['npm', 'pnpm']}>",
+      '  <Tab value="npm">one</Tab>',
+      '  <Tab value="pnpm">two</Tab>',
+      '</Tabs>',
+      '',
+    ].join('\n');
+
+    const result = expectStable(source);
+    expect(result).toContain("items={['npm', 'pnpm']}");
+    expect(result).toContain('<Tab value="npm">');
+    expect(result).toContain('one');
+    expect(result).toContain('two');
+  });
+
+  it('round-trips steps', () => {
+    const source = [
+      '<Steps>',
+      '  <Step>',
+      '    First thing.',
+      '  </Step>',
+      '',
+      '  <Step>',
+      '    Second thing.',
+      '  </Step>',
+      '</Steps>',
+      '',
+    ].join('\n');
+
+    const result = expectStable(source);
+    expect(result).toContain('First thing.');
+    expect(result).toContain('Second thing.');
+    expect((result.match(/<Step>/g) ?? []).length).toBe(2);
+  });
+
+  it('round-trips accordions', () => {
+    const source = [
+      '<Accordions type="single">',
+      '  <Accordion title="Question">',
+      '    Answer.',
+      '  </Accordion>',
+      '</Accordions>',
+      '',
+    ].join('\n');
+
+    const result = expectStable(source);
+    expect(result).toContain('<Accordions type="single">');
+    expect(result).toContain('<Accordion title="Question">');
+  });
+
+  it('round-trips a file tree', () => {
+    const source = [
+      '<Files>',
+      '  <Folder name="app" defaultOpen>',
+      '    <File name="page.tsx" />',
+      '  </Folder>',
+      '',
+      '  <File name="package.json" />',
+      '</Files>',
+      '',
+    ].join('\n');
+
+    const result = expectStable(source);
+    expect(result).toContain('<Folder name="app" defaultOpen>');
+    expect(result).toContain('<File name="page.tsx" />');
+    expect(result).toContain('<File name="package.json" />');
+  });
+
+  it('round-trips a TypeTable object literal', () => {
+    const source = [
+      '<TypeTable',
+      '  type={{',
+      "    name: { type: 'string', required: true },",
+      '  }}',
+      '/>',
+      '',
+    ].join('\n');
+
+    const result = expectStable(source);
+    expect(result).toContain("name: { type: 'string', required: true }");
+  });
+});
+
+describe('lossless fallbacks', () => {
+  it('preserves import statements', () => {
+    const source = ["import { X } from './x';", '', 'Body.', ''].join('\n');
+
+    expect(expectStable(source)).toBe(source);
+  });
+
+  it('preserves an unknown component verbatim', () => {
+    const source = ['<MyWidget foo="bar" count={3}>', '  Inside.', '</MyWidget>', ''].join('\n');
+
+    const result = expectStable(source);
+    expect(result).toContain('<MyWidget foo="bar" count={3}>');
+    expect(result).toContain('Inside.');
+  });
+
+  it('preserves a known component that carries an unsupported prop', () => {
+    const source = ['<Callout type="info" data-x="1">', '  Hi.', '</Callout>', ''].join('\n');
+
+    const result = expectStable(source);
+    expect(result).toContain('data-x="1"');
+  });
+
+  it('preserves a known component with an attribute spread', () => {
+    const source = ['<Card title="A" {...rest} />', ''].join('\n');
+
+    expect(expectStable(source)).toContain('{...rest}');
+  });
+
+  it('preserves an expression attribute that is not a plain literal', () => {
+    const source = ['<Cards>', '  <Card title="A" icon={<Hat />} />', '</Cards>', ''].join('\n');
+
+    expect(expectStable(source)).toContain('icon={<Hat />}');
+  });
+
+  it('preserves JSX comments', () => {
+    const source = ['{/* a note */}', '', 'Body.', ''].join('\n');
+
+    expect(expectStable(source)).toContain('{/* a note */}');
+  });
+
+  it('preserves inline JSX inside a paragraph', () => {
+    const source = ['Text with <Badge>new</Badge> inside.', ''].join('\n');
+
+    expect(expectStable(source)).toBe(source);
+  });
+});
+
+describe('mark nesting', () => {
+  it('merges adjacent text that shares a mark', () => {
+    const source = ['**bold and _still bold_**', ''].join('\n');
+
+    // one strong run, not two adjacent ones
+    expect(expectStable(source)).toBe(source);
+  });
+
+  it('keeps a link that wraps formatted text', () => {
+    const source = ['See [the _docs_](/docs) now.', ''].join('\n');
+
+    expect(expectStable(source)).toBe(source);
+  });
+
+  it('keeps inline code inside bold', () => {
+    const source = ['Run **`pnpm dev`** now.', ''].join('\n');
+
+    expect(expectStable(source)).toBe(source);
+  });
+});
+
+describe('literal parser', () => {
+  it('parses arrays and objects', () => {
+    expect(parseLiteral("['a', 'b']")).toEqual(['a', 'b']);
+    expect(parseLiteral('{ a: 1, b: true }')).toEqual({ a: 1, b: true });
+    expect(parseLiteral('{ a: { b: [1, 2] } }')).toEqual({ a: { b: [1, 2] } });
+  });
+
+  it('tolerates trailing commas and comments', () => {
+    expect(parseLiteral("['a', 'b',]")).toEqual(['a', 'b']);
+    expect(parseLiteral('{ a: 1, /* x */ b: 2 }')).toEqual({ a: 1, b: 2 });
+  });
+
+  it('refuses anything that is not a literal', () => {
+    expect(parseLiteral('<Hat />')).toBeUndefined();
+    expect(parseLiteral('someVar')).toBeUndefined();
+    expect(parseLiteral('fn()')).toBeUndefined();
+    expect(parseLiteral('`a${b}c`')).toBeUndefined();
+  });
+
+  it('prints values back as JS literals', () => {
+    expect(printLiteral(['a', 'b'])).toBe("['a', 'b']");
+    expect(printLiteral({ a: 1 })).toBe('{ a: 1 }');
+    expect(printLiteral("it's")).toBe('"it\'s"');
+  });
+
+  it('survives a parse/print cycle', () => {
+    const value = { name: { type: 'string', required: true, default: "'x'" } };
+    expect(parseLiteral(printLiteral(value))).toEqual(value);
+  });
+});
+
+describe('document shape', () => {
+  it('always produces a non-empty doc', () => {
+    const { doc } = mdxToDocument('');
+    expect(doc.content?.length).toBeGreaterThan(0);
+  });
+
+  it('handles CRLF input', () => {
+    const { doc } = mdxToDocument('# Title\r\n\r\nBody.\r\n');
+    expect(documentToMdx(doc, {})).toBe('# Title\n\nBody.\n');
+  });
+});

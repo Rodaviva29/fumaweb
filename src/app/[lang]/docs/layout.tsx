@@ -1,0 +1,33 @@
+import { DocsLayout } from 'fumadocs-ui/layouts/notebook';
+import { MaintenanceGate } from '@/components/site/maintenance';
+import { SiteFooter } from '@/components/site/site-footer';
+import { baseOptions } from '@/lib/layout.shared';
+import { resolveLocale, sourceLocale } from '@/lib/locale';
+import { source } from '@/lib/source';
+
+/**
+ * The notebook layout rather than the default docs one: it puts the navbar
+ * across the top with the sidebar beneath, so a doc page carries the same
+ * chrome as the wiki home page instead of folding the navigation into the
+ * sidebar.
+ */
+export default async function Layout({ children, params }: LayoutProps<'/[lang]/docs'>) {
+  const locale = resolveLocale((await params).lang);
+  const lang = sourceLocale(locale);
+  const base = baseOptions();
+
+  return (
+    <MaintenanceGate>
+      <DocsLayout tree={source.getPageTree(lang)} {...base} nav={{ ...base.nav, mode: 'top' }}>
+        {children}
+      </DocsLayout>
+
+      {/* Full width, below the layout -- the footer spans the page rather
+          than the article column. The cost is that the two sticky columns
+          are pushed up over its height when it comes into view: they are
+          sticky within grid areas that end where the article ends, and
+          nothing outside those areas can extend them. */}
+      <SiteFooter locale={locale} />
+    </MaintenanceGate>
+  );
+}

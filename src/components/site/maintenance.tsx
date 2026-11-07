@@ -1,0 +1,93 @@
+import { headers } from 'next/headers';
+import Link from 'next/link';
+import { Wrench } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { getEditorAccess } from '@/lib/auth/access';
+import { readSiteConfig } from '@/lib/site-config';
+import { strings } from '@/lib/strings';
+import { Logo } from './logo';
+
+/**
+ * Maintenance mode.
+ *
+ * With it on, the site is replaced by a notice -- except for anyone who may
+ * use the editor, who keeps seeing the real pages with a reminder bar. That
+ * exception is the point: without it, turning maintenance on would hide the
+ * very site you are maintaining, and you could not check your work.
+ *
+ * `/editor` has its own layout and is never gated, so the switch can always
+ * be turned back off.
+ */
+export async function MaintenanceGate({ children }: { children: ReactNode }) {
+  const config = readSiteConfig();
+  if (!config.maintenance.enabled) return children;
+
+  const access = await getEditorAccess(await headers());
+
+  // Only a *verified* editor passes through. With no Discord app configured
+  // the editor is open to anyone on localhost, and treating that as "may
+  // edit" would mean the notice could never be seen -- not even by the person
+  // who just switched it on. `/editor` is reachable either way, so nobody is
+  // locked out by being shown the notice.
+  if (access.status === 'allowed' && !access.unprotected) {
+    return (
+      <>
+        <MaintenanceBar />
+        {children}
+      </>
+    );
+  }
+
+  return <MaintenanceScreen />;
+}
+
+/**
+ * Whether this visitor is being shown the notice instead of the site.
+ *
+ * A page calls this to return nothing at all. The gate above already keeps
+ * the content off the screen, but the page is still rendered and ships inside
+ * Next's RSC payload, so "hidden" content was readable in the page source.
+ * Bailing out here means it is never produced.
+ */
+export async function maintenanceHidesContent(): Promise<boolean> {
+  if (!readSiteConfig().maintenance.enabled) return false;
+
+  const access = await getEditorAccess(await headers());
+  return !(access.status === 'allowed' && !access.unprotected);
+}
+
+function MaintenanceBar() {
+  const t = strings(readSiteConfig().i18n.defaultLocale);
+
+  return (
+    <div className="border-b border-fd-warning/30 bg-fd-warning/10 px-4 py-2 text-center text-sm text-fd-warning">
+      {t.maintenance.barNotice}{' '}
+      <Link href="/editor" className="underline underline-offset-2">
+        {t.maintenance.barAction}
+      </Link>
+      .
+    </div>
+  );
+}
+
+function MaintenanceScreen() {
+  const config = readSiteConfig();
+  const { title, message } = config.maintenance;
+
+  return (
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 px-6 py-20 text-center">
+      <Link href="/" className="inline-flex">
+        <Logo name={config.site.name} />
+      </Link>
+
+      <span className="grid size-14 place-items-center rounded-2xl bg-fd-primary/10 text-fd-primary">
+        <Wrench className="size-6" />
+      </span>
+
+      <div className="space-y-3">
+        <h1 className="text-3xl font-bold tracking-[-0.03em] text-balance sm:text-4xl">{title}</h1>
+        <p className="mx-auto max-w-md text-fd-muted-foreground text-balance">{message}</p>
+      </div>
+    </main>
+  );
+}
