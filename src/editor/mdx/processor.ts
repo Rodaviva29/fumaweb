@@ -35,7 +35,13 @@ const TO_MARKDOWN_OPTIONS: ToMarkdownOptions = {
   rule: '-',
   listItemIndent: 'one',
   tightDefinitions: true,
-  resourceLink: false,
+  // Not a style choice: with the default, a link whose text is its own URL is
+  // shortened to the autolink `<https://example.com>` -- which Markdown reads
+  // as a link and MDX reads as the start of a JSX tag, failing the file with
+  // "Unexpected character `/` ... before local name". Tiptap's `autolink`
+  // produces exactly that node as soon as a URL is typed, so without this the
+  // editor saves pages neither it nor the site can parse back.
+  resourceLink: true,
   quote: '"',
 };
 

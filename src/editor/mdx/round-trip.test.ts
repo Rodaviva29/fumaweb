@@ -290,6 +290,67 @@ describe('mark nesting', () => {
   });
 });
 
+/**
+ * A link whose text is its own URL is the one place where valid Markdown is
+ * invalid MDX: the short `<https://example.com>` form is a JSX tag as far as
+ * an MDX parser is concerned. Tiptap's `autolink` writes exactly that node as
+ * soon as a URL is typed, so these guard the serialiser against saving a page
+ * that neither the editor nor the site can read back.
+ */
+describe('bare URLs', () => {
+  it('keeps a URL written as a resource link', () => {
+    const source = ['See [https://example.com](https://example.com) now.', ''].join('\n');
+
+    expect(expectStable(source)).toBe(source);
+  });
+
+  it('serialises a typed-out URL in a form MDX can parse', () => {
+    const doc = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            {
+              type: 'text',
+              text: 'https://example.com',
+              marks: [{ type: 'link', attrs: { href: 'https://example.com' } }],
+            },
+          ],
+        },
+      ],
+    };
+
+    const mdx = documentToMdx(doc, {});
+
+    expect(mdx).toBe('[https://example.com](https://example.com)\n');
+    expect(() => mdxToDocument(mdx)).not.toThrow();
+  });
+
+  it('serialises a typed-out email address in a form MDX can parse', () => {
+    const doc = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            {
+              type: 'text',
+              text: 'hi@example.com',
+              marks: [{ type: 'link', attrs: { href: 'mailto:hi@example.com' } }],
+            },
+          ],
+        },
+      ],
+    };
+
+    const mdx = documentToMdx(doc, {});
+
+    expect(mdx).toBe('[hi@example.com](mailto:hi@example.com)\n');
+    expect(() => mdxToDocument(mdx)).not.toThrow();
+  });
+});
+
 describe('literal parser', () => {
   it('parses arrays and objects', () => {
     expect(parseLiteral("['a', 'b']")).toEqual(['a', 'b']);
