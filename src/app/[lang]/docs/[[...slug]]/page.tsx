@@ -13,7 +13,7 @@ import { getMDXComponents } from '@/components/mdx';
 import type { Metadata } from 'next';
 import { createRelativeLink } from 'fumadocs-ui/mdx';
 import { maintenanceHidesContent } from '@/components/site/maintenance';
-import { fileUpdatedAt, updatedAtFormat } from '@/lib/page-meta';
+import { fileUpdatedAt, formatUpdatedAt } from '@/lib/page-meta';
 import { countWords, readingMinutes } from '@/lib/reading-time';
 import { getPageImageUrl, getPageMarkdownUrl } from '@/lib/shared';
 import { editUrlFor, readSiteConfig } from '@/lib/site-config';
@@ -80,7 +80,7 @@ export default async function Page(props: PageProps<'/[lang]/docs/[[...slug]]'>)
               <span>
                 {t.page.updated}{' '}
                 <time dateTime={new Date(updatedAt).toISOString()}>
-                  {updatedAtFormat.format(updatedAt)}
+                  {formatUpdatedAt(updatedAt, lang)}
                 </time>
               </span>
             </>

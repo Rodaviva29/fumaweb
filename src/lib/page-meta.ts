@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { FALLBACK_LOCALE } from './shared';
+
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -28,9 +30,34 @@ export function fileUpdatedAt(page: { absolutePath?: string; path: string }): nu
   }
 }
 
-/** One date format across the site, so the home page and a doc page agree. */
-export const updatedAtFormat = new Intl.DateTimeFormat('en', {
-  month: 'long',
-  day: 'numeric',
-  year: 'numeric',
-});
+/**
+ * One date format across the site, so the home page and a doc page agree --
+ * in the language the page is being read in.
+ *
+ * It used to be a single formatter pinned to `en`, which put "November 7,
+ * 2026" under a Portuguese article. The locale codes this site publishes are
+ * already valid BCP 47 tags, so `pt-br` reaches `Intl` as `pt-BR` with no
+ * mapping in between.
+ *
+ * Built once per language rather than per call: constructing an
+ * `Intl.DateTimeFormat` is the expensive part, and a page renders one of
+ * these for every entry in its "recently updated" list.
+ */
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+export function formatUpdatedAt(timestamp: number, locale?: string | null): string {
+  // never `undefined`, which would quietly pick up the server's own locale
+  const language = locale || FALLBACK_LOCALE;
+
+  let formatter = formatters.get(language);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(language, {
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+    });
+    formatters.set(language, formatter);
+  }
+
+  return formatter.format(timestamp);
+}

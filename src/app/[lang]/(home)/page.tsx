@@ -6,7 +6,7 @@ import { resolveLocale } from '@/lib/locale';
 import { strings } from '@/lib/strings';
 import { cn } from '@/lib/cn';
 import { readSiteConfig } from '@/lib/site-config';
-import { updatedAtFormat } from '@/lib/page-meta';
+import { formatUpdatedAt } from '@/lib/page-meta';
 import type { Strings } from '@/lib/strings';
 import { MAIN_LOCALE_SEGMENT, docsRoute } from '@/lib/shared';
 import {
@@ -26,7 +26,9 @@ export default async function HomePage(props: PageProps<'/[lang]'>) {
   // keeps this page's content out of the payload as well as off the screen
   if (await maintenanceHidesContent()) return null;
 
-  const t = strings(resolveLocale((await props.params).lang));
+  // kept, not just handed to `strings`: the dates below are formatted in it
+  const lang = resolveLocale((await props.params).lang);
+  const t = strings(lang);
   const config = readSiteConfig();
   // one await, not three: they each read the same loader output
   const [sections, recent, popular] = await Promise.all([
@@ -82,7 +84,7 @@ export default async function HomePage(props: PageProps<'/[lang]'>) {
                         dateTime={new Date(page.updatedAt).toISOString()}
                         className="hidden shrink-0 text-sm text-fd-muted-foreground sm:block"
                       >
-                        {updatedAtFormat.format(page.updatedAt)}
+                        {formatUpdatedAt(page.updatedAt, lang)}
                       </time>
                     ) : null}
 

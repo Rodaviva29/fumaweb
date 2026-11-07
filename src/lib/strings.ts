@@ -67,7 +67,7 @@ const en = {
     settings: 'Publication settings',
     autosaveOn: 'Autosave on',
     autosaveOff: 'Autosave off',
-    words: (count: number) => `${count.toLocaleString()} words`,
+    words: (count: number) => `${count.toLocaleString('en')} words`,
     minRead: (minutes: number) => `${minutes} min read`,
     rename: 'Rename',
     duplicate: 'Duplicate',
