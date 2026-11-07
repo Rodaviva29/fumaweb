@@ -76,6 +76,9 @@ export const DEFAULT_FAVICON = '/icon.svg';
 
 export const docsRoute = '/docs';
 export const docsImageRoute = '/og/docs';
+
+/** The link preview image for every page that is not a docs page. */
+export const siteImageRoute = '/og/site.png';
 export const docsContentRoute = '/llms.mdx/docs';
 
 const getContentUrl = createGetUrl(docsContentRoute);

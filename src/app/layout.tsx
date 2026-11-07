@@ -1,6 +1,6 @@
 import { RootProvider } from 'fumadocs-ui/provider/next';
 import './global.css';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Plus_Jakarta_Sans } from 'next/font/google';
 import { LocalisedSearchDialog } from '@/components/site/search-dialog';
 import {
@@ -11,6 +11,7 @@ import {
   readSiteConfig,
 } from '@/lib/site-config';
 import { fumadocsText } from '@/lib/strings';
+import { siteImageRoute } from '@/lib/shared';
 
 // The reference design's typeface: geometric, slightly condensed, and it
 // carries the large hero heading without looking like a system font.
@@ -37,10 +38,35 @@ export function generateMetadata(): Metadata {
     // Set here rather than as `src/app/icon.svg`: file-based metadata wins
     // over this object, so the file would make the setting unreachable.
     icons: { icon: faviconFor(config) },
+    // The preview a pasted link gets, for every page that does not build its
+    // own. A docs page replaces this whole object with its own image, and
+    // Next derives the `twitter:` tags from whichever one applies -- which is
+    // why there is no `twitter` key here: setting one would override the
+    // per-page image with the site's on every docs link.
+    openGraph: {
+      type: 'website',
+      url: '/',
+      siteName: title,
+      title,
+      description: config.site.description,
+      images: siteImageRoute,
+    },
     // While the real content is hidden, a crawler that arrives should not
     // record the maintenance notice as the site.
     ...(config.maintenance.enabled ? { robots: { index: false, follow: false } } : {}),
   };
+}
+
+/**
+ * The colour a client is invited to tint its own chrome with: the address bar
+ * on Android, and the bar down the side of a Discord embed. Left unset when
+ * no accent is configured, so the preset stays in charge rather than this
+ * naming a colour the site never draws.
+ */
+export function generateViewport(): Viewport {
+  const { accentColor } = readSiteConfig().theme;
+
+  return accentColor ? { themeColor: accentColor } : {};
 }
 
 export default function Layout({ children }: LayoutProps<'/'>) {
