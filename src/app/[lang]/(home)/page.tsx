@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { ArrowRight, ArrowUpRight, BookOpen, FileText, LifeBuoy } from 'lucide-react';
 import { HeroSearch } from '@/components/site/hero-search';
 import { maintenanceHidesContent } from '@/components/site/maintenance';
@@ -28,6 +30,11 @@ export default async function HomePage(props: PageProps<'/[lang]'>) {
 
   // kept, not just handed to `strings`: the dates below are formatted in it
   const lang = resolveLocale((await props.params).lang);
+  // `[lang]` is a top-level dynamic segment, so it matches any single word:
+  // without this, `/nonsense` would answer 200 with the home page, and so
+  // would the `/404` the proxy rewrites its internal segment onto. An
+  // unresolved segment is not a language; see `resolveLocale`.
+  if (!lang) notFound();
   const t = strings(lang);
   const config = readSiteConfig();
   // one await, not three: they each read the same loader output
@@ -283,6 +290,21 @@ function HelpCta({ githubUrl, t }: { githubUrl: string; t: Strings }) {
       </div>
     </section>
   );
+}
+
+/**
+ * No metadata of its own -- the root layout already describes the site, and
+ * this page *is* its front page, so an empty object leaves that in place.
+ *
+ * It exists for the `notFound()`: metadata is resolved separately from the
+ * page, and whichever of the two rejects the request first is what decides
+ * the tab name. Without the check here, `/nonsense` would 404 under the home
+ * page's title instead of the 404 page's. The docs route pairs the same two.
+ */
+export async function generateMetadata(props: PageProps<'/[lang]'>): Promise<Metadata> {
+  if (!resolveLocale((await props.params).lang)) notFound();
+
+  return {};
 }
 
 export function generateStaticParams() {

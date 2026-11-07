@@ -42,6 +42,16 @@ const en = {
     updated: 'Updated',
   },
 
+  notFound: {
+    // The tab name; the root layout's template suffixes it with the site's.
+    title: 'Page not found',
+    heading: 'This page isn’t here',
+    body: 'The address may be mistyped, or the page may have been renamed, moved or removed since the link to it was made.',
+    requested: 'You asked for',
+    ctaHome: 'Back to the home page',
+    sections: 'Or start from a section',
+  },
+
   maintenance: {
     barNotice:
       'Maintenance mode is on. Visitors see a notice instead of the site; you see it because you can edit.',
@@ -548,6 +558,15 @@ const ptBr: Strings = {
   page: {
     readingTime: (minutes: number) => `${minutes} min de leitura`,
     updated: 'Atualizado em',
+  },
+
+  notFound: {
+    title: 'Página não encontrada',
+    heading: 'Esta página não está aqui',
+    body: 'O endereço pode estar digitado errado, ou a página pode ter sido renomeada, movida ou removida depois que o link foi criado.',
+    requested: 'Você pediu',
+    ctaHome: 'Voltar para a página inicial',
+    sections: 'Ou comece por uma seção',
   },
 
   maintenance: {
