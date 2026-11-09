@@ -352,31 +352,89 @@ class Vault {
 /**
  * The lines neither wiki wrote.
  *
- * Both platforms prepend a blockquote to every `.md` pointing at their own
- * index, and append a credit line. Imported verbatim, every page on this site
- * would open by linking somebody else's `llms.txt`.
+ * Both platforms wrap every `.md` they serve: a blockquote at the top
+ * pointing at their own index, and a line at the bottom crediting the
+ * platform. Imported verbatim, every page on this site opens by telling the
+ * reader to go and fetch somebody else's `llms.txt` and closes by naming
+ * somebody else's product.
  *
- * Matched on the link target rather than the wording, which is what keeps it
- * from eating a real blockquote that happens to open a page: a leading quote
- * only goes if it points at an index file by name.
+ * The two wikis write both of them differently, which is the whole reason
+ * this is matched loosely rather than by one pattern:
+ *
+ *     > ## Documentation Index
+ *     > Fetch the complete documentation index at: https://host/llms.txt
+ *
+ *     > For the complete documentation index, see [llms.txt](https://host/llms.txt).
+ *
+ * The first is a bare URL and the second a Markdown link, so keying on
+ * `](...)` found one and missed the other.
  */
 function stripPlatformFurniture(text: string): string {
-  let out = text.replace(
-    /^(?:\s*>[^\n]*\n)+/,
-    (block) => (/\]\([^)]*\/(?:llms(?:-full)?\.txt|sitemap\.(?:md|xml))\)/i.test(block) ? '' : block),
-  );
+  return stripPlatformFooter(stripIndexPreamble(text));
+}
 
-  // The credit line, and the rule drawn above it to separate it from the
-  // page. `[*_]{0,2}` as one class rather than two alternatives, which could
-  // each match nothing and so matched neither the asterisks nor the
-  // underscores; and a trailing `\s*`, because the file ends with a newline
-  // and `$` without it never reached the line at all.
-  out = out.replace(
-    /\n+(?:-{3,}[ \t]*\n+)?[*_]{0,2}(?:Powered by|Hosted (?:on|by)|Built with)\s+\[?(?:Mintlify|GitBook)\b[^\n]*\s*$/i,
-    '\n',
+/** The index notice, however the platform phrased it. */
+function stripIndexPreamble(text: string): string {
+  return text.replace(/^(?:[ \t]*>[^\n]*\n)+/, (block) =>
+    isIndexNotice(block) ? '' : block,
   );
+}
 
-  return out;
+/**
+ * Is this leading blockquote the platform's, rather than the author's?
+ *
+ * Named files first, because that is the specific part: a page whose opening
+ * quote mentions `llms.txt` or the sitemap is not one somebody wrote by hand.
+ * The heading is the fallback for a phrasing that names neither.
+ *
+ * Deliberately not "any leading blockquote": both wikis also open real pages
+ * with a real quote, and eating those would lose content rather than
+ * furniture.
+ */
+function isIndexNotice(block: string): boolean {
+  return (
+    /\b(?:llms(?:-full)?\.txt|sitemap\.(?:md|xml))\b/i.test(block) ||
+    /^[ \t]*>[ \t]*#{1,6}[ \t]*(?:Documentation Index|Índice da documentação)[ \t]*$/im.test(block)
+  );
+}
+
+/**
+ * The platform credit at the foot of the page.
+ *
+ * A line is removed only when it names the platform *and* reads as a credit,
+ * so a page that genuinely discusses GitBook keeps its sentence. Both halves
+ * are required because neither alone is enough: "Mintlify" appears in prose,
+ * and "hosted on" appears in a page about hosting.
+ *
+ * Done by walking back from the end rather than with one regex, because the
+ * credit sits after a blank line or two and sometimes under a rule, and the
+ * single-regex version had to guess the order the words came in -- which is
+ * how `This documentation is built and hosted on [Mintlify](...)` survived a
+ * pattern that expected the credit to *begin* with "Built with".
+ */
+function stripPlatformFooter(text: string): string {
+  const lines = text.split('\n');
+
+  let end = lines.length;
+  while (end > 0 && lines[end - 1].trim() === '') end--;
+  if (end === 0 || !isPlatformCredit(lines[end - 1])) return text;
+
+  end--;
+
+  // the blank lines above it, and the rule drawn to separate it from the page
+  while (end > 0 && (lines[end - 1].trim() === '' || /^[ \t]*-{3,}[ \t]*$/.test(lines[end - 1]))) {
+    end--;
+  }
+
+  return `${lines.slice(0, end).join('\n')}\n`;
+}
+
+function isPlatformCredit(line: string): boolean {
+  if (!/\b(?:Mintlify|GitBook)\b/i.test(line)) return false;
+
+  return /documentation platform|powered by|hosted (?:on|by)|built (?:with|and hosted)|generated (?:by|with)/i.test(
+    line,
+  );
 }
 
 /** The `#` heading, lifted into the frontmatter where this site keeps titles. */
@@ -444,10 +502,25 @@ function convertGitbookDirectives(text: string): string {
   );
 
   // A cross-reference is a link to another page, and that is all this site
-  // has for it. The body of the directive is the URL repeated, so it goes.
+  // has for it.
+  //
+  // The link inside the directive wins over its `url` attribute. GitBook
+  // writes the attribute as an internal page id -- `/pages/-Mca1yJWcImkUxZRu1ZE`
+  // -- while the body carries the readable link the author actually chose:
+  //
+  //     {% content-ref url="/pages/-Mca1yJWcImkUxZRu1ZE" %}
+  //     [Essencial](/wiki/discord/essencial.md)
+  //     {% endcontent-ref %}
+  //
+  // Preferring the attribute produced a link whose text was an id and whose
+  // target no route answers; the body is both the right words and the right
+  // page, and `rewriteLinks` turns it into a local route further down.
   out = out.replace(
-    /\{%\s*content-ref\s+url=["']([^"']*)["']\s*%\}[\s\S]*?\{%\s*endcontent-ref\s*%\}/g,
-    (_match, url: string) => `\n[${url}](${url})\n`,
+    /\{%\s*content-ref\s+url=["']([^"']*)["']\s*%\}([\s\S]*?)\{%\s*endcontent-ref\s*%\}/g,
+    (_match, url: string, body: string) => {
+      const link = /\[[^\]]*\]\([^)\s]+\)/.exec(body);
+      return `\n${link ? link[0] : `[${url}](${url})`}\n`;
+    },
   );
 
   out = out.replace(

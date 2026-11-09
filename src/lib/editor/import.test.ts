@@ -52,14 +52,27 @@ const PAGES: Record<string, string> = {
 - [Cash](http://HOST/en/sistemas/cash.md): The server currency.
 `,
 
-  '/index.md': `> Docs for Fixture. Index at [llms.txt](http://HOST/llms.txt).
+  // Mintlify's wrapper, verbatim in shape: a bare index URL at the top and a
+  // credit sentence at the bottom that does not begin with the credit words.
+  '/index.md': `> ## Documentation Index
+> Fetch the complete documentation index at: http://HOST/llms.txt
+> Use this file to discover all available pages before exploring further.
 
 # Início
 
 Veja [cash](http://HOST/sistemas/cash.md) e [comandos](http://HOST/comandos/gerais.md).
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.
 `,
 
-  '/sistemas/cash.md': `# <mark style="color:red">**Cash**</mark>
+  // GitBook's wrapper, which phrases the same notice as a Markdown link
+  '/sistemas/cash.md': `> For the complete documentation index, see [llms.txt](http://HOST/llms.txt).
+
+# <mark style="color:red">**Cash**</mark>
+
+{% content-ref url="/pages/-Mca1yJWcImkUxZRu1ZE" %}
+[Comandos](/comandos/gerais.md)
+{% endcontent-ref %}
 
 Use \`/pagar {jogador} {valor}\` para transferir.
 
@@ -215,7 +228,15 @@ describe('runImport', () => {
     expect(cash).toContain('`/pagar {jogador} {valor}`');
     expect(cash).toContain('<br />');
     expect(cash).not.toContain('style=');
+
+    // neither platform's wrapper reaches the page
+    expect(cash).not.toContain('llms.txt');
+    expect(cash).not.toContain('Documentation Index');
     expect(cash).not.toContain('Powered by');
+
+    // the cross-reference kept the author's link, not GitBook's page id
+    expect(cash).toContain(`[Comandos](/docs/${DIR}/comandos/gerais)`);
+    expect(cash).not.toContain('Mca1yJWcImkUxZRu1ZE');
 
     // the image is not copied, so its URL has to stay absolute
     expect(cash).toContain(`(${origin}/images/cash.png)`);
@@ -226,8 +247,11 @@ describe('runImport', () => {
 
     expect(index).toContain(`(/docs/${DIR}/sistemas/cash)`);
     expect(index).toContain(`(/docs/${DIR}/comandos/gerais)`);
-    // the platform preamble, which linked llms.txt, is gone
+
+    // Mintlify's wrapper, both ends of it
     expect(index).not.toContain('llms.txt');
+    expect(index).not.toContain('Documentation Index');
+    expect(index).not.toContain('Mintlify');
   });
 
   it('drops the locale directory from a translated page’s links', async () => {

@@ -249,9 +249,70 @@ describe('convertPage: GitBook', () => {
     expect(parses(body)).toBe(true);
   });
 
-  it('drops the index blockquote GitBook and Mintlify inject', () => {
+  it('keeps a blockquote the author actually wrote', () => {
+    const { body } = convertPage('> Worth knowing.\n\n# Cash\n\nText.\n', CONTEXT);
+
+    expect(body).toContain('> Worth knowing.');
+  });
+
+  it('keeps a sentence that genuinely discusses the platform', () => {
+    // naming GitBook is not the same as being credited to it
+    const { body } = convertPage('# X\n\nWe moved off GitBook last year.\n', CONTEXT);
+
+    expect(body).toContain('We moved off GitBook last year.');
+  });
+
+  it('prefers the link inside a cross-reference over GitBook’s page id', () => {
     const { body } = convertPage(
-      '> This is the docs for X. See [the index](https://wiki.example.com/llms.txt).\n\n# Cash\n\nReal text.\n',
+      '{% content-ref url="/pages/-Mca1yJWcImkUxZRu1ZE" %}\n[Essencial](/wiki/discord/essencial.md)\n{% endcontent-ref %}\n',
+      CONTEXT,
+    );
+
+    expect(body).toContain('[Essencial](/docs/wiki/discord/essencial)');
+    expect(body).not.toContain('Mca1yJWcImkUxZRu1ZE');
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/*  The wrapper each platform serves its Markdown inside                      */
+/* -------------------------------------------------------------------------- */
+
+describe('convertPage: platform furniture', () => {
+  // Copied from what the two wikis actually serve, because the first attempt
+  // at stripping these was written against a guess at the wording and let
+  // both of them through.
+
+  it('drops Mintlify’s preamble, whose index URL is bare', () => {
+    const { title, body } = convertPage(
+      [
+        '> ## Documentation Index',
+        '> Fetch the complete documentation index at: https://wiki.example.com/llms.txt',
+        '> Use this file to discover all available pages before exploring further.',
+        '',
+        '# Cash',
+        '',
+        'Real text.',
+        '',
+      ].join('\n'),
+      CONTEXT,
+    );
+
+    expect(title).toBe('Cash');
+    expect(body).not.toContain('Documentation Index');
+    expect(body).not.toContain('llms.txt');
+    expect(body.trim()).toBe('Real text.');
+  });
+
+  it('drops GitBook’s preamble, whose index URL is a link', () => {
+    const { body } = convertPage(
+      [
+        '> For the complete documentation index, see [llms.txt](https://wiki.example.com/llms.txt).',
+        '',
+        '# Configurações Discord',
+        '',
+        'Real text.',
+        '',
+      ].join('\n'),
       CONTEXT,
     );
 
@@ -259,10 +320,39 @@ describe('convertPage: GitBook', () => {
     expect(body.trim()).toBe('Real text.');
   });
 
-  it('keeps a blockquote the author actually wrote', () => {
-    const { body } = convertPage('> Worth knowing.\n\n# Cash\n\nText.\n', CONTEXT);
+  it('drops Mintlify’s credit, which does not begin with the credit words', () => {
+    const { body } = convertPage(
+      [
+        '# Cash',
+        '',
+        'Real text.',
+        '',
+        '',
+        'This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.',
+        '',
+      ].join('\n'),
+      CONTEXT,
+    );
 
-    expect(body).toContain('> Worth knowing.');
+    expect(body).not.toContain('Mintlify');
+    expect(body.trim()).toBe('Real text.');
+  });
+
+  it('drops a credit together with the rule drawn above it', () => {
+    const { body } = convertPage(
+      '# X\n\nReal text.\n\n---\n\n_Powered by [GitBook](https://gitbook.com)_\n',
+      CONTEXT,
+    );
+
+    expect(body).not.toContain('GitBook');
+    expect(body.trim()).toBe('Real text.');
+  });
+
+  it('keeps a horizontal rule that is part of the page', () => {
+    const { body } = convertPage('# X\n\nOne.\n\n---\n\nTwo.\n', CONTEXT);
+
+    expect(body).toContain('---');
+    expect(body).toContain('Two.');
   });
 });
 
@@ -484,7 +574,8 @@ describe('convertPage: a realistic GitBook page', () => {
   // decorated heading, hints, an HTML table, a command template with braces,
   // and links back into the wiki.
   const PAGE = [
-    '> Docs for Acme Wiki. Full index at [llms.txt](https://wiki.example.com/llms.txt).',
+    '> ## Documentation Index',
+    '> Fetch the complete documentation index at: https://wiki.example.com/llms.txt',
     '',
     '# <mark style="color:$info">**Essencial**</mark>',
     '',
@@ -509,9 +600,9 @@ describe('convertPage: a realistic GitBook page', () => {
     'Cuidado: 1 < 2 sempre.',
     '{% endhint %}',
     '',
-    '---',
     '',
-    '_Powered by [GitBook](https://gitbook.com)_',
+    '',
+    'This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.',
     '',
   ].join('\n');
 
@@ -534,7 +625,8 @@ describe('convertPage: a realistic GitBook page', () => {
     expect(body).toContain('`/dar {jogador} {quantia}`');
 
     expect(body).not.toContain('llms.txt');
-    expect(body).not.toContain('Powered by');
+    expect(body).not.toContain('Documentation Index');
+    expect(body).not.toContain('Mintlify');
     expect(body).not.toMatch(/\{%/);
     expect(body).not.toContain('style=');
   });
