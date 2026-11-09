@@ -6,6 +6,8 @@ import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
 import { TypeTable } from 'fumadocs-ui/components/type-table';
 import defaultMdxComponents from 'fumadocs-ui/mdx';
 import type { MDXComponents } from 'mdx/types';
+import type { ComponentProps } from 'react';
+import { cn } from '@/lib/cn';
 
 /**
  * Components available to every MDX page without an import.
@@ -15,9 +17,55 @@ import type { MDXComponents } from 'mdx/types';
  * render here, or a saved page would break. Fumadocs' defaults already cover
  * `Card`, `Cards` and `Callout`; the rest are registered below.
  */
+/**
+ * Pictures in a page.
+ *
+ * Fumadocs maps `img` onto `next/image`, which cannot serve the images this
+ * site actually has. Two separate ways it fails, and they look nothing alike:
+ *
+ * - Markdown's `![alt](src)` carries no dimensions, and `next/image` requires
+ *   `width` and `height` for any `src` that is a string. In development that
+ *   is a thrown error, so the **whole page** 500s -- not a missing picture, a
+ *   missing page.
+ * - In a production build it renders, but points at `/_next/image?url=...`,
+ *   and the optimizer answers 400 for any host not listed in
+ *   `images.remotePatterns`. That is the broken-image icon on an otherwise
+ *   fine page, which is what an imported wiki looks like: its pictures live
+ *   on the host it came from.
+ *
+ * Listing hosts would fix the second and not the first, and would turn this
+ * site into an image proxy for whatever got listed -- an open one, if the
+ * list were widened to cover "wherever the next import comes from", which is
+ * the only version of that list that stays true.
+ *
+ * A plain `<img>` fixes both and costs the optimizer, which was never doing
+ * anything here: with no dimensions to resize against it was passing the
+ * image through at full width anyway. It also has the property that matters
+ * most in an editor -- it is exactly what the canvas draws, so a page looks
+ * the same while it is being written as it does once it is published.
+ */
+function Image({ className, alt, ...props }: ComponentProps<'img'>) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      // Markdown always supplies the alt text, even when empty; an image with
+      // none at all is a decoration a screen reader should skip rather than
+      // read a filename for.
+      alt={alt ?? ''}
+      loading="lazy"
+      decoding="async"
+      // `rounded-lg` is what Fumadocs' own image component applies, kept so
+      // replacing it changes which element renders and nothing else.
+      className={cn('rounded-lg', className)}
+      {...props}
+    />
+  );
+}
+
 export function getMDXComponents(components?: MDXComponents) {
   return {
     ...defaultMdxComponents,
+    img: Image,
     Callout,
     Tabs,
     Tab,
