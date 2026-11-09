@@ -373,6 +373,32 @@ html > body[data-scroll-locked] {
   --fd-header-height: 4rem;
 }
 
+/* The footer is never on screen until you scroll to it.
+
+   It sits outside the layout, as the last child of `body`, and `body` is a
+   `min-h-screen` column -- the sticky-footer pattern, which parks the footer
+   at the bottom of the *viewport* when a page is short. That is the opposite
+   of what is wanted: on the 404, whose content runs 886px in a 900px window,
+   the footer's top edge showed 14px above the fold, so the first thing a
+   reader saw under "this page isn't here" was a sitemap.
+
+   `flex-1` cannot fix that -- it distributes space that is *left over*, so it
+   grows the layout only until the footer fits, which is precisely the
+   behaviour being removed. A floor of one full screen is the fix: the page
+   above the footer is always at least as tall as the window, so the footer
+   always begins at or below the fold whatever the page holds.
+
+   The notebook layout already does this through Fumadocs' own
+   `--fd-docs-height`, so docs pages were right and only the home layout --
+   which the home page and the 404 both use -- was not. It is restated here
+   rather than left implicit so the rule holds if that variable ever changes,
+   and so the intent is written down once for both. */
+#nd-home-layout,
+#nd-notebook-layout,
+#nd-docs-layout {
+  min-height: 100dvh;
+}
+
 /* `#nd-nav` is the home layout's bar and `#nd-subnav` the docs one. They are
    separate elements with different defaults -- the docs bar came 56px tall
    and translucent -- so both are named here or the two pages disagree. */
