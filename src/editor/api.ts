@@ -1,8 +1,9 @@
 import type { TreeEntry } from '@/lib/editor/content';
+import type { ImportOptions, ImportPlan, ImportResult } from '@/lib/editor/import';
 import type { PublishResult } from '@/lib/editor/publish';
 import type { SiteConfig } from '@/lib/site-config';
 
-export type { PublishResult, SiteConfig, TreeEntry };
+export type { ImportOptions, ImportPlan, ImportResult, PublishResult, SiteConfig, TreeEntry };
 
 /** One saved state of a page; `api.versions` returns these newest first. */
 export interface Version {
@@ -128,6 +129,23 @@ export const api = {
     send<{ config: SiteConfig }>('/api/editor/config', {
       method: 'PUT',
       body: JSON.stringify({ config }),
+    }),
+
+  /** Folders an import can be written into. */
+  importDestinations: () => send<{ destinations: string[] }>('/api/editor/import'),
+
+  /** What this address would import. Reads the wiki; writes nothing. */
+  importPlan: (options: ImportOptions) =>
+    send<{ plan: ImportPlan }>('/api/editor/import', {
+      method: 'POST',
+      body: JSON.stringify(options),
+    }),
+
+  /** Import the given pages, or everything in the plan when `pages` is empty. */
+  importRun: (options: ImportOptions & { pages?: string[] }) =>
+    send<{ result: ImportResult }>('/api/editor/import', {
+      method: 'PUT',
+      body: JSON.stringify(options),
     }),
 
   upload: (file: File) => {

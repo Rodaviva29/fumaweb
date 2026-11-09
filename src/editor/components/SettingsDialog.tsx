@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  AlertTriangle,
   Check,
   FileText,
   Globe,
@@ -9,20 +10,36 @@ import {
   Minus,
   PanelBottom,
   Plus,
+  Sparkles,
   Trash,
   Upload,
   Wrench,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { Checkbox } from './Checkbox';
-import { DEFAULT_FAVICON, LOCALES } from '@/lib/shared';
-import { api, type SiteConfig } from '../api';
+import { Select } from './Select';
+import {
+  DARK_PRESETS,
+  DEFAULT_FAVICON,
+  LOCALES,
+  WIKI_PRESETS,
+  type DarkPreset,
+} from '@/lib/shared';
+import { api, type ImportPlan, type ImportResult, type SiteConfig } from '../api';
 import { useStrings } from '../strings';
 import { useEditorStore } from '../store';
 
-type TabId = 'site' | 'navbar' | 'footer' | 'pages' | 'languages' | 'maintenance' | 'publishing';
+type TabId =
+  | 'site'
+  | 'navbar'
+  | 'footer'
+  | 'pages'
+  | 'languages'
+  | 'import'
+  | 'maintenance'
+  | 'publishing';
 
 /** Icons only: the labels are translated, so they come from the dictionary. */
 const TABS: { id: TabId; icon: typeof Globe }[] = [
@@ -31,6 +48,7 @@ const TABS: { id: TabId; icon: typeof Globe }[] = [
   { id: 'footer', icon: PanelBottom },
   { id: 'pages', icon: FileText },
   { id: 'languages', icon: Languages },
+  { id: 'import', icon: Sparkles },
   { id: 'maintenance', icon: Wrench },
   { id: 'publishing', icon: Upload },
 ];
@@ -153,6 +171,15 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
               {tab === 'languages' ? <LanguagesTab draft={draft} patch={patch} /> : null}
               {tab === 'maintenance' ? <MaintenanceTab draft={draft} patch={patch} /> : null}
               {tab === 'publishing' ? <PublishingTab draft={draft} patch={patch} /> : null}
+
+              {/* Mounted whether or not it is the visible tab, unlike the
+                  others. Everything on it is the result of a request to
+                  another website -- an index that was read, a selection made
+                  over forty rows -- and glancing at the Site tab should not
+                  throw that away and make somebody fetch it again. */}
+              <div className={cn('space-y-6', tab !== 'import' && 'hidden')}>
+                <ImportTab draft={draft} />
+              </div>
             </div>
           </div>
         )}
@@ -242,7 +269,9 @@ function SiteTab({ draft, patch }: TabProps) {
           <div className="flex items-center gap-2">
             <Input
               value={draft.theme.accentColor}
-              onChange={(accentColor) => patch({ theme: { accentColor } })}
+              onChange={(accentColor) =>
+                patch({ theme: { ...draft.theme, accentColor } })
+              }
               placeholder="#5865F2"
               mono
             />
@@ -253,6 +282,11 @@ function SiteTab({ draft, patch }: TabProps) {
             />
           </div>
         </Field>
+
+        <DarkModeField
+          value={draft.theme.darkPreset}
+          onChange={(darkPreset) => patch({ theme: { ...draft.theme, darkPreset } })}
+        />
       </Section>
     </>
   );
@@ -595,6 +629,441 @@ function PublishingTab({ draft, patch }: TabProps) {
   );
 }
 
+/**
+ * Which dark palette the site draws.
+ *
+ * The swatches are not a list of hex codes copied out of the stylesheet --
+ * each one is a `<span>` carrying `dark` and `data-dark-theme` together, the
+ * same pair the `<html>` element gets, with boxes inside it painted from
+ * `var(--color-fd-background)` and friends. So the preview is drawn by the
+ * very rules the site will use, and a palette corrected in `global.css`
+ * corrects itself here with no second copy to keep in step.
+ */
+function DarkModeField({
+  value,
+  onChange,
+}: {
+  value: DarkPreset;
+  onChange: (value: DarkPreset) => void;
+}) {
+  const t = useStrings().settings.site;
+
+  return (
+    <Field label={t.darkMode} hint={t.darkModeHint}>
+      <div className="flex flex-col gap-2 pt-1">
+        {DARK_PRESETS.map((preset) => (
+          <label key={preset} className="flex items-start gap-2">
+            <input
+              type="radio"
+              name="dark-preset"
+              checked={value === preset}
+              onChange={() => onChange(preset)}
+              className="mt-0.5 size-4 shrink-0 accent-fd-primary"
+            />
+            <span className="min-w-0 flex-1 text-sm">
+              {t.darkPresets[preset].label}
+              <span className="block text-xs text-fd-muted-foreground">
+                {t.darkPresets[preset].hint}
+              </span>
+            </span>
+            <Swatches preset={preset} />
+          </label>
+        ))}
+      </div>
+    </Field>
+  );
+}
+
+const SWATCH_TOKENS = [
+  '--color-fd-background',
+  '--color-fd-card',
+  '--color-fd-border',
+  '--color-fd-muted-foreground',
+  '--color-fd-foreground',
+];
+
+function Swatches({ preset }: { preset: DarkPreset }) {
+  return (
+    <span
+      aria-hidden
+      // `dark` and the attribute on one element, because that is how the
+      // stylesheet selects: `.dark[data-dark-theme='...']`.
+      className="dark flex shrink-0 gap-1 rounded-md border border-fd-border p-1"
+      data-dark-theme={preset}
+      style={{ background: 'var(--color-fd-background)' }}
+    >
+      {SWATCH_TOKENS.map((token) => (
+        <span
+          key={token}
+          className="size-3.5 rounded-[3px] ring-1 ring-black/20"
+          style={{ background: `var(${token})` }}
+        />
+      ))}
+    </span>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Magic Import                                                              */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Import another documentation site.
+ *
+ * Two steps, and the first one changes nothing: reading the wiki's `llms.txt`
+ * produces the list below, every row saying where that page *would* land and
+ * whether something is already there. Only then is there a button that
+ * writes. Forty files over an existing tree is not an action to take on one
+ * click without showing the list first.
+ *
+ * It is the one panel here that does not edit `docs.config.json`, so it has
+ * no `patch` and the dialog's Save button has nothing to do with it -- the
+ * Import button is its own, and says how many pages it is about to write.
+ */
+function ImportTab({ draft }: { draft: SiteConfig }) {
+  const t = useStrings().settings.import;
+  const loadTree = useEditorStore((state) => state.loadTree);
+
+  const [url, setUrl] = useState('');
+  const [dir, setDir] = useState('');
+  const [sourceLocale, setSourceLocale] = useState<string>(draft.i18n.defaultLocale);
+  const [overwrite, setOverwrite] = useState(false);
+
+  const [plan, setPlan] = useState<ImportPlan | null>(null);
+  const [planning, setPlanning] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+
+  const [running, setRunning] = useState(false);
+  const [result, setResult] = useState<ImportResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const [folders, setFolders] = useState<string[]>([]);
+
+  useEffect(() => {
+    api
+      .importDestinations()
+      .then(({ destinations }) => setFolders(destinations))
+      .catch(() => setFolders([]));
+  }, []);
+
+  /**
+   * Read the wiki's index.
+   *
+   * `keepResult` is for the refresh that follows an import: re-reading is
+   * what updates "already there" on every row that just landed, but it must
+   * not clear the summary of the import that caused it -- which it did, so
+   * the report of what had just been written appeared and then vanished a
+   * moment later.
+   */
+  const preview = async (address = url, keepResult = false) => {
+    if (!address.trim()) return;
+    setPlanning(true);
+    setError(null);
+    if (!keepResult) setResult(null);
+
+    try {
+      const { plan: next } = await api.importPlan({
+        url: address,
+        sourceLocale,
+        dir,
+        overwrite,
+      });
+      setPlan(next);
+      // everything, which is what importing a wiki usually means; the list
+      // is there to take pages *out* of
+      setSelected(new Set(next.pages.map((page) => page.source)));
+    } catch (cause) {
+      setPlan(null);
+      setSelected(new Set());
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setPlanning(false);
+    }
+  };
+
+  // Where each page lands depends on these two, so a plan on screen is out of
+  // date the moment either changes. Re-read rather than leave the preview
+  // quietly misreporting the paths it is about to write.
+  useEffect(() => {
+    if (!plan) return;
+    const timer = window.setTimeout(() => void preview(), 300);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dir, sourceLocale]);
+
+  const run = async () => {
+    if (!plan || selected.size === 0) return;
+    setRunning(true);
+    setError(null);
+
+    try {
+      const { result: next } = await api.importRun({
+        url,
+        sourceLocale,
+        dir,
+        overwrite,
+        pages: [...selected],
+      });
+      setResult(next);
+      // the sidebar is the point of all this
+      await loadTree();
+      // `exists` has changed for everything that just landed
+      await preview(url, true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  /** The pages, in the groups the wiki's own index put them in. */
+  const groups = useMemo(() => {
+    const bySection = new Map<string, ImportPlan['pages']>();
+
+    for (const page of plan?.pages ?? []) {
+      const section = page.section || t.noSection;
+      const bucket = bySection.get(section) ?? [];
+      bucket.push(page);
+      bySection.set(section, bucket);
+    }
+
+    return [...bySection];
+  }, [plan, t.noSection]);
+
+  const toggle = (source: string, on: boolean) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (on) next.add(source);
+      else next.delete(source);
+      return next;
+    });
+
+  return (
+    <>
+      <Section title={t.title} hint={t.hint}>
+        <Field label={t.address} hint={t.addressHint}>
+          <div className="flex items-center gap-2">
+            <Input
+              value={url}
+              onChange={setUrl}
+              placeholder="https://wiki.example.com"
+              mono
+              onEnter={() => void preview()}
+            />
+            <button
+              type="button"
+              onClick={() => void preview()}
+              disabled={planning || !url.trim()}
+              className="flex shrink-0 items-center gap-1.5 rounded-lg border border-fd-border px-3 py-1.5 text-sm hover:bg-fd-accent disabled:opacity-50"
+            >
+              {planning ? <Loader2 className="size-3.5 animate-spin" /> : null}
+              {planning ? t.previewing : t.preview}
+            </button>
+          </div>
+        </Field>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs text-fd-muted-foreground">{t.presets}</span>
+          {WIKI_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => {
+                setUrl(preset.url);
+                void preview(preset.url);
+              }}
+              className="rounded-md border border-fd-border px-2 py-0.5 font-mono text-xs text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground"
+            >
+              {hostOf(preset.url)}
+            </button>
+          ))}
+        </div>
+
+        <p className="text-xs text-fd-muted-foreground">{t.requirement}</p>
+      </Section>
+
+      <Section title={t.where}>
+        <Field label={t.destination} hint={t.destinationHint}>
+          <Input value={dir} onChange={setDir} placeholder={t.destinationRoot} mono />
+        </Field>
+
+        {folders.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5">
+            {['', ...folders].map((folder) => (
+              <button
+                key={folder || '__root__'}
+                type="button"
+                onClick={() => setDir(folder)}
+                className={cn(
+                  'rounded-md border px-2 py-0.5 font-mono text-xs',
+                  folder === dir
+                    ? 'border-fd-primary/50 bg-fd-primary/10 text-fd-primary'
+                    : 'border-fd-border text-fd-muted-foreground hover:bg-fd-accent',
+                )}
+              >
+                {folder || t.destinationRoot}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        <Field label={t.sourceLocale} hint={t.sourceLocaleHint}>
+          <Select
+            value={sourceLocale}
+            onChange={setSourceLocale}
+            label={t.sourceLocale}
+            options={LOCALES.map((locale) => ({ value: locale.code, label: locale.label }))}
+          />
+        </Field>
+
+        <Toggle
+          label={t.overwrite}
+          hint={t.overwriteHint}
+          checked={overwrite}
+          onChange={setOverwrite}
+        />
+      </Section>
+
+      {error ? (
+        <p className="flex items-start gap-2 rounded-lg border border-fd-error/30 bg-fd-error/10 px-3 py-2 text-xs text-fd-error">
+          <AlertTriangle className="mt-px size-3.5 shrink-0" />
+          {error}
+        </p>
+      ) : null}
+
+      {result ? <ImportSummary result={result} /> : null}
+
+      {plan && plan.pages.length === 0 ? (
+        <p className="text-sm text-fd-muted-foreground">{t.noPages}</p>
+      ) : null}
+
+      {plan && plan.pages.length > 0 ? (
+        <Section title={plan.title || plan.origin} hint={plan.summary || undefined}>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-fd-muted-foreground">
+            <span>{t.found(plan.pages.length)}</span>
+            <span aria-hidden>·</span>
+            <span>{t.selected(selected.size)}</span>
+            <button
+              type="button"
+              onClick={() => setSelected(new Set(plan.pages.map((page) => page.source)))}
+              className="rounded-md px-1.5 py-0.5 hover:bg-fd-accent hover:text-fd-accent-foreground"
+            >
+              {t.selectAll}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelected(new Set())}
+              className="rounded-md px-1.5 py-0.5 hover:bg-fd-accent hover:text-fd-accent-foreground"
+            >
+              {t.selectNone}
+            </button>
+          </div>
+
+          {plan.truncated > 0 ? (
+            <p className="text-xs text-fd-warning">{t.truncated(plan.truncated)}</p>
+          ) : null}
+
+          <div className="divide-y divide-fd-border rounded-lg border border-fd-border">
+            {groups.map(([section, pages]) => (
+              <div key={section}>
+                <p className="bg-fd-muted/30 px-3 py-1.5 text-xs font-medium text-fd-muted-foreground">
+                  {section}
+                </p>
+                {pages.map((page) => (
+                  <label
+                    key={page.source}
+                    className="flex items-start gap-2 px-3 py-1.5 hover:bg-fd-accent/40"
+                  >
+                    <Checkbox
+                      checked={selected.has(page.source)}
+                      onChange={(on) => toggle(page.source, on)}
+                      className="mt-0.5"
+                      aria-label={page.title}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm">{page.title}</span>
+                      <span className="block truncate font-mono text-xs text-fd-muted-foreground">
+                        {page.target}
+                      </span>
+                    </span>
+                    {page.exists ? (
+                      <span className="mt-0.5 shrink-0 rounded-md bg-fd-warning/15 px-1.5 py-0.5 text-[0.65rem] font-medium text-fd-warning">
+                        {t.existsBadge}
+                      </span>
+                    ) : null}
+                  </label>
+                ))}
+              </div>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void run()}
+              disabled={running || selected.size === 0}
+              className="flex items-center gap-1.5 rounded-lg bg-fd-primary px-3 py-1.5 text-sm font-medium text-fd-primary-foreground disabled:opacity-50"
+            >
+              {running ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="size-3.5" />
+              )}
+              {running ? t.running : t.run(selected.size)}
+            </button>
+            {selected.size === 0 ? (
+              <span className="text-xs text-fd-muted-foreground">{t.runNone}</span>
+            ) : null}
+          </div>
+
+          <p className="text-xs text-fd-muted-foreground">{t.afterNote}</p>
+        </Section>
+      ) : null}
+    </>
+  );
+}
+
+/** The host, for a preset button's label. Never throws on a bad constant. */
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
+function ImportSummary({ result }: { result: ImportResult }) {
+  const t = useStrings().settings.import;
+
+  return (
+    <section className="space-y-1.5 rounded-lg border border-fd-primary/30 bg-fd-primary/5 px-3 py-2">
+      <h3 className="flex items-center gap-1.5 text-sm font-semibold">
+        <Check className="size-3.5 text-fd-primary" />
+        {t.done}
+      </h3>
+
+      <ul className="space-y-0.5 text-xs text-fd-muted-foreground">
+        <li>{t.imported(result.imported.length)}</li>
+        {result.skipped.length > 0 ? <li>{t.skipped(result.skipped.length)}</li> : null}
+        {result.folders.length > 0 ? <li>{t.foldersWritten(result.folders.length)}</li> : null}
+        {result.failed.length > 0 ? (
+          <li className="text-fd-error">{t.failed(result.failed.length)}</li>
+        ) : null}
+      </ul>
+
+      {result.failed.length > 0 ? (
+        <ul className="space-y-0.5 font-mono text-[0.65rem] text-fd-error">
+          {result.failed.slice(0, 8).map((failure) => (
+            <li key={failure.source} className="truncate">
+              {failure.source} — {failure.error}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
 /* -------------------------------------------------------------------------- */
 /*  Pieces                                                                    */
 /* -------------------------------------------------------------------------- */
@@ -788,17 +1257,30 @@ function Input({
   onChange,
   placeholder,
   mono,
+  onEnter,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   mono?: boolean;
+  /** Enter in the field, where it means the same as the button beside it. */
+  onEnter?: () => void;
 }) {
   return (
     <input
       value={value}
       placeholder={placeholder}
       onChange={(event) => onChange(event.target.value)}
+      onKeyDown={
+        onEnter
+          ? (event) => {
+              if (event.key !== 'Enter') return;
+              // the dialog has no form, so nothing would happen otherwise
+              event.preventDefault();
+              onEnter();
+            }
+          : undefined
+      }
       className={cn(
         'w-full min-w-0 rounded-lg border border-fd-border bg-fd-background px-2.5 py-1.5 text-sm outline-none',
         'focus:border-fd-primary/50',

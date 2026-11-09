@@ -39,6 +39,40 @@
   --color-fd-accent-foreground: #f4f4f4;
 }
 
+/* ==========================================================================
+   Dark palettes
+   The block above is the site's own dark mode and stays the default. A
+   palette chosen in Settings stamps `data-dark-theme` on <html>, next to the
+   `dark` class next-themes toggles, so one selector carries both and only
+   the surfaces are restated -- the accent is a separate setting and is left
+   alone here, or choosing a palette would silently throw it away.
+
+   Light mode is untouched by design: the setting is about dark mode, so a
+   reader who never leaves light mode sees no difference.
+   ========================================================================== */
+
+/* "Graphite": the dark mode of wiki.example.com, a GitBook site. GitBook tints
+   its dark neutrals towards the primary colour rather than running them grey,
+   which is the whole difference you see -- the same near-black, pulled
+   slightly blue, with a cooler foreground on top.
+
+   These values are a reconstruction, not a scrape: the site's stylesheet is
+   not readable from here. Every one of them is in this block and nowhere
+   else, so correcting the palette is editing the nine lines below.
+   */
+.dark[data-dark-theme='graphite'] {
+  --color-fd-background: #16181d;
+  --color-fd-card: #1b1e24;
+  --color-fd-popover: #1b1e24;
+  --color-fd-muted: #1e2128;
+  --color-fd-secondary: #1e2128;
+  --color-fd-border: #2b2f38;
+  --color-fd-foreground: #e9edf5;
+  --color-fd-muted-foreground: #9aa3b2;
+  --color-fd-accent: #252932;
+  --color-fd-accent-foreground: #e9edf5;
+}
+
 html {
   scrollbar-gutter: stable;
 }

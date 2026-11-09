@@ -5,6 +5,7 @@ import { Plus_Jakarta_Sans } from 'next/font/google';
 import { LocalisedSearchDialog } from '@/components/site/search-dialog';
 import {
   browserTitleFor,
+  darkPresetAttribute,
   faviconFor,
   metadataBaseFor,
   readableOn,
@@ -70,14 +71,25 @@ export function generateViewport(): Viewport {
 }
 
 export default function Layout({ children }: LayoutProps<'/'>) {
-  const { theme, i18n } = readSiteConfig();
+  const config = readSiteConfig();
+  const { theme, i18n } = config;
 
   return (
     // the main language: this layout is above `[lang]`, so a page under a
     // locale prefix still declares the main one. Wrong for `/en/...` on a
     // pt-BR site, but right for every URL of a single-language one -- where
     // the hardcoded `en` it replaces was wrong for all of them.
-    <html lang={i18n.defaultLocale} className={sans.className} suppressHydrationWarning>
+    <html
+      lang={i18n.defaultLocale}
+      className={sans.className}
+      // Which dark palette the site draws, from `docs.config.json`. On the
+      // same element as the `dark` class next-themes toggles, so the two
+      // compose in one selector and the swap needs no extra wrapper -- and
+      // because this element is above `/editor` too, the editor's own chrome
+      // follows the setting instead of disagreeing with the site it edits.
+      data-dark-theme={darkPresetAttribute(config)}
+      suppressHydrationWarning
+    >
       {theme.accentColor ? (
         // one configurable knob: everything else comes from the Fumadocs
         // preset. The foreground travels with it, so a light accent does not

@@ -74,6 +74,42 @@ export function localeFromPath(
  */
 export const DEFAULT_FAVICON = '/icon.svg';
 
+/**
+ * The dark palettes Settings can choose between.
+ *
+ * Only the identifiers live here -- the colours themselves are CSS custom
+ * properties in `src/app/global.css`, keyed off `data-dark-theme` on the
+ * `<html>` element, and the labels are translated in `strings.ts`. Same
+ * reason as `DEFAULT_FAVICON`: the Settings panel is a client component and
+ * `site-config` is `server-only`.
+ *
+ * `default` is the palette the site has always had, and is deliberately the
+ * empty-ish case: it sets no attribute, so the stylesheet's own `.dark`
+ * block applies untouched.
+ */
+export const DARK_PRESETS = ['default', 'graphite'] as const;
+
+export type DarkPreset = (typeof DARK_PRESETS)[number];
+
+export function isDarkPreset(value: unknown): value is DarkPreset {
+  return typeof value === 'string' && (DARK_PRESETS as readonly string[]).includes(value);
+}
+
+/**
+ * Wikis the Magic Import offers as one click, so the common case is not a
+ * URL somebody has to remember.
+ *
+ * Nothing is special-cased about them: each is read through `/llms.txt` like
+ * any other address typed into the field. They are here because they are the
+ * two this site is assembled from.
+ */
+export const WIKI_PRESETS = [
+  { id: 'acme', url: 'https://wiki.example.org' },
+  { id: 'graphite', url: 'https://wiki.example.com' },
+] as const;
+
+export type WikiPresetId = (typeof WIKI_PRESETS)[number]['id'];
+
 export const docsRoute = '/docs';
 export const docsImageRoute = '/og/docs';
 

@@ -395,6 +395,7 @@ const en = {
       footer: 'Footer',
       pages: 'Pages',
       languages: 'Languages',
+      import: 'Magic Import',
       maintenance: 'Maintenance',
       publishing: 'Publishing',
     },
@@ -419,6 +420,19 @@ const en = {
       theme: 'Theme',
       accent: 'Accent',
       accentHint: 'Any CSS colour. The text drawn on it is paired automatically for contrast.',
+      darkMode: 'Dark mode',
+      darkModeHint:
+        'Which palette dark mode draws. Light mode is the same either way, and the accent above is kept whichever is chosen.',
+      darkPresets: {
+        default: {
+          label: 'This site',
+          hint: 'The neutral near-black the site has always used.',
+        },
+        graphite: {
+          label: 'Graphite',
+          hint: 'The cooler, blue-tinted dark of wiki.example.com, which runs on GitBook.',
+        },
+      },
     },
 
     navbar: {
@@ -483,6 +497,55 @@ const en = {
       mainNote:
         'Changing the main language moves which pages answer on the bare URLs. The other language keeps its prefix.',
       restartNote: 'Restart the dev server after changing this: the source is built once at startup.',
+    },
+
+    import: {
+      title: 'Magic Import',
+      hint: 'Read another documentation site and write its pages into this one as MDX.',
+      address: 'Wiki address',
+      addressHint: 'The site, or its llms.txt directly.',
+      presets: 'Or start from one of these',
+      preview: 'Preview',
+      previewing: 'Reading the index…',
+      requirement:
+        'The wiki has to publish an llms.txt — the index of every page and its Markdown source. GitBook and Mintlify both do.',
+
+      found: (pages: number) =>
+        `${pages} ${pages === 1 ? 'page' : 'pages'} found`,
+      truncated: (count: number) => `${count} more are listed but will not be imported.`,
+      noPages: 'That index lists no pages this editor can place.',
+
+      where: 'Where the pages land',
+      destination: 'Import into',
+      destinationRoot: 'The top level',
+      destinationHint: 'A folder keeps the imported wiki separate from what is already here.',
+      sourceLocale: 'Unprefixed pages are written in',
+      sourceLocaleHint:
+        'Pages under a /en/ style prefix use that language. This says what the rest are, which cannot be read from their addresses.',
+      overwrite: 'Replace pages that already exist',
+      overwriteHint:
+        'Off, a page already in the tree is left alone. On, the version it replaces is kept in that page’s history.',
+
+      selectAll: 'Select all',
+      selectNone: 'Select none',
+      selected: (count: number) => `${count} selected`,
+      existsBadge: 'exists',
+      noSection: 'Ungrouped',
+
+      run: (count: number) =>
+        `Import ${count} ${count === 1 ? 'page' : 'pages'}`,
+      running: 'Importing…',
+      runNone: 'Select at least one page.',
+
+      done: 'Import finished',
+      imported: (count: number) =>
+        `${count} ${count === 1 ? 'page' : 'pages'} written`,
+      skipped: (count: number) => `${count} already there, left alone`,
+      failed: (count: number) => `${count} could not be imported`,
+      foldersWritten: (count: number) =>
+        `${count} meta.json ${count === 1 ? 'file' : 'files'} written for the new folders`,
+      afterNote:
+        'Imported pages are drafts of nobody: they publish like any other page. Check a few before publishing — a converted page is a best effort, not a copy.',
     },
 
     maintenance: {
@@ -870,6 +933,7 @@ const ptBr: Strings = {
       footer: 'Rodapé',
       pages: 'Páginas',
       languages: 'Idiomas',
+      import: 'Importação mágica',
       maintenance: 'Manutenção',
       publishing: 'Publicação',
     },
@@ -895,6 +959,19 @@ const ptBr: Strings = {
       accent: 'Cor de destaque',
       accentHint:
         'Qualquer cor CSS. O texto desenhado sobre ela é escolhido automaticamente para dar contraste.',
+      darkMode: 'Modo escuro',
+      darkModeHint:
+        'Qual paleta o modo escuro desenha. O modo claro é o mesmo nos dois casos, e a cor de destaque acima é mantida em qualquer um.',
+      darkPresets: {
+        default: {
+          label: 'Deste site',
+          hint: 'O quase-preto neutro que o site sempre usou.',
+        },
+        graphite: {
+          label: 'Graphite',
+          hint: 'O escuro mais frio, puxado para o azul, do wiki.example.com, que roda no GitBook.',
+        },
+      },
     },
 
     navbar: {
@@ -960,6 +1037,55 @@ const ptBr: Strings = {
         'Trocar o idioma principal muda quais páginas respondem nas URLs sem prefixo. O outro idioma mantém o prefixo dele.',
       restartNote:
         'Reinicie o servidor de desenvolvimento depois de mudar isto: a fonte é montada uma vez, na inicialização.',
+    },
+
+    import: {
+      title: 'Importação mágica',
+      hint: 'Lê outro site de documentação e escreve as páginas dele neste, como MDX.',
+      address: 'Endereço do wiki',
+      addressHint: 'O site, ou o llms.txt dele diretamente.',
+      presets: 'Ou comece por um destes',
+      preview: 'Pré-visualizar',
+      previewing: 'Lendo o índice…',
+      requirement:
+        'O wiki precisa publicar um llms.txt — o índice de todas as páginas e do Markdown de cada uma. GitBook e Mintlify publicam.',
+
+      found: (pages: number) =>
+        `${pages} ${pages === 1 ? 'página encontrada' : 'páginas encontradas'}`,
+      truncated: (count: number) => `Outras ${count} estão listadas, mas não serão importadas.`,
+      noPages: 'Esse índice não lista nenhuma página que este editor consiga posicionar.',
+
+      where: 'Onde as páginas vão',
+      destination: 'Importar para',
+      destinationRoot: 'O primeiro nível',
+      destinationHint: 'Uma pasta mantém o wiki importado separado do que já está aqui.',
+      sourceLocale: 'As páginas sem prefixo estão em',
+      sourceLocaleHint:
+        'Páginas sob um prefixo tipo /en/ usam aquele idioma. Isto diz qual é o das outras, que não dá para ler pelo endereço.',
+      overwrite: 'Substituir páginas que já existem',
+      overwriteHint:
+        'Desligado, uma página que já está na árvore fica intacta. Ligado, a versão substituída fica no histórico dela.',
+
+      selectAll: 'Selecionar todas',
+      selectNone: 'Limpar seleção',
+      selected: (count: number) => `${count} selecionadas`,
+      existsBadge: 'já existe',
+      noSection: 'Sem seção',
+
+      run: (count: number) =>
+        `Importar ${count} ${count === 1 ? 'página' : 'páginas'}`,
+      running: 'Importando…',
+      runNone: 'Selecione pelo menos uma página.',
+
+      done: 'Importação concluída',
+      imported: (count: number) =>
+        `${count} ${count === 1 ? 'página escrita' : 'páginas escritas'}`,
+      skipped: (count: number) => `${count} já estavam lá e ficaram intactas`,
+      failed: (count: number) => `${count} não puderam ser importadas`,
+      foldersWritten: (count: number) =>
+        `${count} ${count === 1 ? 'arquivo' : 'arquivos'} meta.json escritos para as pastas novas`,
+      afterNote:
+        'As páginas importadas não são rascunhos: publicam como qualquer outra. Confira algumas antes de publicar — uma página convertida é a melhor tentativa, não uma cópia.',
     },
 
     maintenance: {

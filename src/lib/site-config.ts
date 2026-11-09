@@ -1,8 +1,23 @@
 import 'server-only';
 
-import { DEFAULT_FAVICON, FALLBACK_LOCALE, LOCALE_CODES, type Locale } from './shared';
+import {
+  DEFAULT_FAVICON,
+  FALLBACK_LOCALE,
+  LOCALE_CODES,
+  isDarkPreset,
+  type DarkPreset,
+  type Locale,
+} from './shared';
 
-export { DEFAULT_FAVICON, LOCALES, LOCALE_CODES, localeLabel, type Locale } from './shared';
+export {
+  DARK_PRESETS,
+  DEFAULT_FAVICON,
+  LOCALES,
+  LOCALE_CODES,
+  localeLabel,
+  type DarkPreset,
+  type Locale,
+} from './shared';
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -57,6 +72,15 @@ export interface SiteConfig {
   theme: {
     /** CSS colour applied as the Fumadocs accent, or '' to keep the preset. */
     accentColor: string;
+    /**
+     * Which dark palette the site draws.
+     *
+     * Only the dark side: the light one is the same either way, so turning
+     * this on cannot change how the site looks to a reader who never leaves
+     * light mode. The colours are in `global.css`; this names which block of
+     * them applies -- see `darkPresetAttribute`.
+     */
+    darkPreset: DarkPreset;
   };
   navigation: {
     githubUrl: string;
@@ -118,7 +142,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
     url: 'http://localhost:3000',
     favicon: '',
   },
-  theme: { accentColor: '' },
+  theme: { accentColor: '', darkPreset: 'default' },
   navigation: {
     githubUrl: '',
     links: [],
@@ -281,6 +305,7 @@ export function normalise(input: unknown): SiteConfig {
     },
     theme: {
       accentColor: text(theme.accentColor, DEFAULT_CONFIG.theme.accentColor),
+      darkPreset: isDarkPreset(theme.darkPreset) ? theme.darkPreset : 'default',
     },
     navigation: {
       githubUrl: text(navigation.githubUrl, DEFAULT_CONFIG.navigation.githubUrl),
@@ -331,6 +356,21 @@ export function browserTitleFor(config: SiteConfig): string {
 
 export function faviconFor(config: SiteConfig): string {
   return config.site.favicon || DEFAULT_FAVICON;
+}
+
+/**
+ * The `data-dark-theme` value for the `<html>` element, or `undefined`.
+ *
+ * `undefined` for the default palette rather than `"default"`, so that
+ * configuration leaves no attribute on the document at all and the
+ * stylesheet's own `.dark` block is what applies. The alternative -- always
+ * stamping the attribute and writing a `[data-dark-theme='default']` block to
+ * match -- would mean the site's own colours were only ever reached through
+ * an override of themselves, and every future palette would have to restate
+ * them to avoid inheriting whatever the previous one set.
+ */
+export function darkPresetAttribute(config: SiteConfig): string | undefined {
+  return config.theme.darkPreset === 'default' ? undefined : config.theme.darkPreset;
 }
 
 /** `https://github.com/owner/name/blob/branch/content/docs/<path>`, or null. */

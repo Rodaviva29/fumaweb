@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { requestedTranslationKeys } from '../test/fumadocs-keys';
-import { LOCALE_CODES } from './shared';
+import { DARK_PRESETS, LOCALE_CODES } from './shared';
 import { fumadocsText, strings } from './strings';
 
 /** Every leaf of a dictionary, as dotted paths. */
@@ -38,9 +38,23 @@ describe('interface text', () => {
       'footer',
       'pages',
       'languages',
+      'import',
       'maintenance',
       'publishing',
     ]);
+  });
+
+  it('names and explains every dark palette', () => {
+    // the radio list is built from `DARK_PRESETS`, so a palette with no entry
+    // here would render as an unlabelled button
+    expect(Object.keys(english.settings.site.darkPresets).sort()).toEqual(
+      [...DARK_PRESETS].sort(),
+    );
+
+    for (const preset of DARK_PRESETS) {
+      expect(english.settings.site.darkPresets[preset].label).toBeTruthy();
+      expect(english.settings.site.darkPresets[preset].hint).toBeTruthy();
+    }
   });
 
   it('falls back instead of showing a key for an unknown language', () => {
