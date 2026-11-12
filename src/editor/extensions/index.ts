@@ -14,6 +14,7 @@ import { SlashMenu } from './slash-menu';
 import { StepNode, StepsNode } from './steps';
 import { TableNode } from './table';
 import { TabItemNode, TabsNode } from './tabs';
+import { TextColor, TextStyleAttributes } from './text-style';
 import { TypeTableNode } from './type-table';
 
 /**
@@ -32,6 +33,10 @@ export function createExtensions() {
         HTMLAttributes: { rel: null, target: null },
       },
     }),
+
+    // colour and alignment: `<Color>`, `<Underline color>` and `<Align>` in MDX
+    TextColor,
+    TextStyleAttributes,
 
     CodeBlockNode,
     TaskList,

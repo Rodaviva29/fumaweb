@@ -12,6 +12,7 @@ import { hasUnsupportedAttributes, toNodeAttrs, type JsxElement } from './attrs'
 import { parseMdast, stringifyNode } from './processor';
 import { CONTAINER_CHILDREN, specByJsx } from './registry';
 import type { Frontmatter, ParsedDocument, TiptapMark, TiptapNode } from './types';
+import { isTextAlign, safeColor } from '@/lib/text-style';
 
 /* -------------------------------------------------------------------------- */
 /*  Entry point                                                               */
@@ -86,7 +87,8 @@ function unwrapJsxParagraph(children: PhrasingContent[]): TiptapNode[] | null {
   const elements: JsxElement[] = [];
 
   for (const child of children) {
-    if (child.type === 'mdxJsxTextElement' && specByJsx(child.name)) {
+    // `<Align>` written on one line is inline JSX too, and is just as much a block
+    if (child.type === 'mdxJsxTextElement' && (specByJsx(child.name) || child.name === 'Align')) {
       elements.push(child);
       continue;
     }
@@ -137,6 +139,9 @@ function convertBlock(node: RootContent): TiptapNode[] {
 
     case 'mdxJsxFlowElement':
     case 'mdxJsxTextElement': {
+      const aligned = convertAlign(node);
+      if (aligned) return aligned;
+
       const converted = convertJsxElement(node);
       return [converted ?? rawBlock(node)];
     }
@@ -226,6 +231,53 @@ function convertTable(node: Table): TiptapNode {
     attrs: { align: align.length > 0 ? align : null },
     content: rows.length > 0 ? rows : [emptyTableRow()],
   };
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Alignment                                                                 */
+/* -------------------------------------------------------------------------- */
+
+/** The value of an element's only attribute, when it is `name="string"`. */
+function soleAttribute(element: JsxElement, name: string): string | null {
+  if (element.attributes.length !== 1) return null;
+
+  const [attribute] = element.attributes;
+  if (attribute.type !== 'mdxJsxAttribute' || attribute.name !== name) return null;
+
+  return typeof attribute.value === 'string' ? attribute.value : null;
+}
+
+/**
+ * `<Align to="center">` becomes its paragraphs and headings, each carrying
+ * the alignment -- the wrapper is how the file says it, not a block the
+ * author should have to step into.
+ *
+ * Only when that is all it holds. An `<Align>` around a table or a callout,
+ * or with any other attribute, is something this cannot write back the same
+ * way, so it is left raw and kept exactly as it was.
+ */
+function convertAlign(element: JsxElement): TiptapNode[] | null {
+  if (element.name !== 'Align') return null;
+
+  const align = soleAttribute(element, 'to');
+  if (!isTextAlign(align)) return null;
+
+  // on one line the children are phrasing: that is one paragraph
+  const blocks =
+    element.type === 'mdxJsxTextElement'
+      ? convertBlock({ type: 'paragraph', children: element.children })
+      : convertBlocks(element.children as RootContent[]);
+
+  const meaningful = blocks.filter((block) => !isEmptyParagraph(block));
+  if (meaningful.length === 0) return null;
+  if (!meaningful.every((block) => block.type === 'paragraph' || block.type === 'heading')) {
+    return null;
+  }
+
+  return meaningful.map((block) => ({
+    ...block,
+    attrs: { ...block.attrs, textAlign: align },
+  }));
 }
 
 /* -------------------------------------------------------------------------- */
@@ -329,6 +381,33 @@ function convertInline(nodes: PhrasingContent[], marks: TiptapMark[] = []): Tipt
         if (node.name === 'u' && node.attributes.length === 0) {
           out.push(...convertInline(node.children, addMark(marks, { type: 'underline' })));
           break;
+        }
+        // `<Underline color>` and `<Color value>`: the same marks, with a colour.
+        // Anything else on them -- another attribute, a value that is not a
+        // colour -- falls through and is kept raw.
+        if (node.name === 'Underline') {
+          const color = safeColor(soleAttribute(node, 'color'));
+          if (color) {
+            out.push(
+              ...convertInline(
+                node.children,
+                addMark(marks, { type: 'underline', attrs: { color } }),
+              ),
+            );
+            break;
+          }
+        }
+        if (node.name === 'Color') {
+          const color = safeColor(soleAttribute(node, 'value'));
+          if (color) {
+            out.push(
+              ...convertInline(
+                node.children,
+                addMark(marks, { type: 'textColor', attrs: { color } }),
+              ),
+            );
+            break;
+          }
         }
         out.push(withMarks(rawInline(node), marks));
         break;

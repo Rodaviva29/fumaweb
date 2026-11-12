@@ -13,6 +13,7 @@ import { toMdxAttributes } from './attrs';
 import { parseMdast, stringifyMdast } from './processor';
 import { specByNode } from './registry';
 import type { Frontmatter, TiptapMark, TiptapNode } from './types';
+import { isTextAlign, safeColor, type TextAlign } from '@/lib/text-style';
 
 /* -------------------------------------------------------------------------- */
 /*  Entry point                                                               */
@@ -51,14 +52,48 @@ function buildFrontmatter(frontmatter: Frontmatter): RootContent | null {
 
 function blocksToMdast(nodes: TiptapNode[]): RootContent[] {
   const out: RootContent[] = [];
+  // the `<Align>` being filled, so neighbours aligned alike share one wrapper
+  let run: { align: TextAlign; element: MdxJsxFlowElement } | null = null;
 
   for (const node of nodes) {
     // Blank paragraphs are editor-only spacing; Markdown has no equivalent.
     if (isEmptyParagraph(node)) continue;
-    out.push(...blockToMdast(node));
+
+    const align = alignOf(node);
+    if (!align) {
+      run = null;
+      out.push(...blockToMdast(node));
+      continue;
+    }
+
+    if (!run || run.align !== align) {
+      const element: MdxJsxFlowElement = {
+        type: 'mdxJsxFlowElement',
+        name: 'Align',
+        attributes: [{ type: 'mdxJsxAttribute', name: 'to', value: align }],
+        children: [],
+      };
+      run = { align, element };
+      out.push(element);
+    }
+
+    run.element.children.push(...(blockToMdast(node) as (BlockContent | DefinitionContent)[]));
   }
 
   return out;
+}
+
+/**
+ * The alignment a block has to be wrapped for, or `null`.
+ *
+ * `left` is not written: it is what an unwrapped paragraph already is, and a
+ * wrapper saying so would be noise in every file.
+ */
+function alignOf(node: TiptapNode): TextAlign | null {
+  if (node.type !== 'paragraph' && node.type !== 'heading') return null;
+
+  const align = node.attrs?.textAlign;
+  return isTextAlign(align) && align !== 'left' ? align : null;
 }
 
 function blockToMdast(node: TiptapNode): RootContent[] {
@@ -237,7 +272,7 @@ function registeredNodeToMdast(node: TiptapNode): MdxJsxFlowElement | null {
  * apply them has to be deterministic. Links go outermost, `code` is handled at
  * the leaf because `inlineCode` cannot contain other nodes.
  */
-const MARK_NESTING = ['link', 'bold', 'italic', 'strike', 'underline'] as const;
+const MARK_NESTING = ['link', 'bold', 'italic', 'strike', 'underline', 'textColor'] as const;
 
 function wrappersOf(node: TiptapNode): TiptapMark[] {
   const marks = node.marks ?? [];
@@ -276,6 +311,10 @@ function inlineToMdast(nodes: TiptapNode[], depth = 0): PhrasingContent[] {
 
 function sameMark(a: TiptapMark, b: TiptapMark): boolean {
   if (a.type !== b.type) return false;
+  // two colours side by side are two runs, not one
+  if (a.type === 'underline' || a.type === 'textColor') {
+    return safeColor(a.attrs?.color) === safeColor(b.attrs?.color);
+  }
   if (a.type !== 'link') return true;
   return a.attrs?.href === b.attrs?.href && (a.attrs?.title ?? null) === (b.attrs?.title ?? null);
 }
@@ -295,13 +334,27 @@ function wrapMark(mark: TiptapMark, children: PhrasingContent[]): PhrasingConten
         title: asString(mark.attrs?.title) ?? null,
         children,
       };
-    case 'underline':
+    case 'underline': {
+      // plain stays `<u>`, which every Markdown renderer already knows
+      const color = safeColor(mark.attrs?.color);
       return {
         type: 'mdxJsxTextElement',
-        name: 'u',
-        attributes: [],
+        name: color ? 'Underline' : 'u',
+        attributes: color ? [{ type: 'mdxJsxAttribute', name: 'color', value: color }] : [],
         children,
       } as unknown as PhrasingContent;
+    }
+    case 'textColor': {
+      const color = safeColor(mark.attrs?.color);
+      // a colour that is not one is dropped, and the words are kept
+      if (!color) return { type: 'mdxJsxTextElement', name: null, attributes: [], children } as unknown as PhrasingContent;
+      return {
+        type: 'mdxJsxTextElement',
+        name: 'Color',
+        attributes: [{ type: 'mdxJsxAttribute', name: 'value', value: color }],
+        children,
+      } as unknown as PhrasingContent;
+    }
     default:
       return { type: 'emphasis', children };
   }

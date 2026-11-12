@@ -6,8 +6,9 @@ import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
 import { TypeTable } from 'fumadocs-ui/components/type-table';
 import defaultMdxComponents from 'fumadocs-ui/mdx';
 import type { MDXComponents } from 'mdx/types';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import { isTextAlign, safeColor } from '@/lib/text-style';
 
 /**
  * Components available to every MDX page without an import.
@@ -65,6 +66,42 @@ function Image({ className, alt, ...props }: ComponentProps<'img'>) {
   );
 }
 
+/**
+ * Coloured text, a coloured underline, and aligned paragraphs: what the
+ * editor's toolbar writes for the three things Markdown cannot say. See
+ * `src/lib/text-style.ts` for why they are components. A value that is not a
+ * colour, or not an alignment, is ignored and the content drawn plainly --
+ * a page must never fail to render over a typo in one of these.
+ */
+function Color({ value, children }: { value?: string; children?: ReactNode }) {
+  const color = safeColor(value);
+  return <span style={color ? { color } : undefined}>{children}</span>;
+}
+
+function Underline({ color, children }: { color?: string; children?: ReactNode }) {
+  const safe = safeColor(color);
+  return (
+    <u style={safe ? { textDecorationColor: safe, textDecorationThickness: '2px' } : undefined}>
+      {children}
+    </u>
+  );
+}
+
+function Align({ to, children }: { to?: string; children?: ReactNode }) {
+  return (
+    <div
+      // A paragraph's own spacing. MDX drops the `<p>` around a line that is
+      // nothing but a component -- which a coloured line is -- so without
+      // this an aligned, coloured paragraph sat flush against its neighbours.
+      // Where the `<p>` is there, its margin collapses into this one.
+      className="my-[1.25em]"
+      style={isTextAlign(to) ? { textAlign: to } : undefined}
+    >
+      {children}
+    </div>
+  );
+}
+
 export function getMDXComponents(components?: MDXComponents) {
   return {
     ...defaultMdxComponents,
@@ -80,6 +117,9 @@ export function getMDXComponents(components?: MDXComponents) {
     Folder,
     File,
     TypeTable,
+    Color,
+    Underline,
+    Align,
     ...components,
   } satisfies MDXComponents;
 }
