@@ -2,6 +2,7 @@ import { RootProvider } from 'fumadocs-ui/provider/next';
 import './global.css';
 import type { Metadata, Viewport } from 'next';
 import { Plus_Jakarta_Sans } from 'next/font/google';
+import { IntentPrefetch } from '@/components/site/intent-prefetch';
 import { LocalisedSearchDialog } from '@/components/site/search-dialog';
 import {
   browserTitleFor,
@@ -116,6 +117,7 @@ export default function Layout({ children }: LayoutProps<'/'>) {
           search={{ SearchDialog: LocalisedSearchDialog }}
         >
           {children}
+          <IntentPrefetch />
         </RootProvider>
       </body>
     </html>

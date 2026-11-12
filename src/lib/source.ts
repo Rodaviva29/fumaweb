@@ -219,14 +219,60 @@ export async function invalidateContent(): Promise<void> {
 export async function getSource() {
   const version = await versionOnDisk();
 
+  let changed = false;
+
   if (seenVersion === null) {
     seenVersion = version;
+    changed = true;
   } else if (version !== seenVersion) {
     seenVersion = version;
     forgetContent();
+    changed = true;
   }
 
-  return docsLoader.get();
+  const source = await docsLoader.get();
+  if (changed) warmPages(source);
+
+  return source;
+}
+
+let warming = 0;
+
+/**
+ * Compile every page in the background, so no reader waits for it.
+ *
+ * A page is compiled the first time it is opened, and the first compile in a
+ * process also loads the syntax highlighter -- measured here, about three
+ * seconds for the first page with a code block after a restart, against a few
+ * dozen milliseconds once it is warm. Whoever opened it paid that. This pays
+ * it once, off the request, when the server first serves and again whenever
+ * the content changes.
+ *
+ * Started a moment later rather than at once: compiling holds the one thread
+ * the server has, and run immediately it made the request that triggered it
+ * wait for every page instead of its own. One page at a time, and a run that
+ * has been overtaken by a newer change stops.
+ */
+function warmPages(source: Awaited<ReturnType<typeof docsLoader.get>>): void {
+  const run = ++warming;
+
+  const timer = setTimeout(async () => {
+    for (const page of source.getPages()) {
+      if (run !== warming) return;
+
+      try {
+        await page.data.load();
+      } catch {
+        // a page that does not compile says so when it is opened
+      }
+
+      // let whatever request is waiting go first
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  }, 1500);
+
+  // never the reason a process stays alive
+  timer.unref?.();
 }
 
 export async function getDocsLlms() {
