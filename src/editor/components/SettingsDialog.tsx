@@ -2,7 +2,9 @@
 
 import {
   AlertTriangle,
+  Archive,
   Check,
+  Download,
   FileText,
   Globe,
   Heart,
@@ -35,7 +37,13 @@ import {
   type DarkPreset,
   type NavLinkStyle,
 } from '@/lib/shared';
-import { api, type ImportPlan, type ImportResult, type SiteConfig } from '../api';
+import {
+  api,
+  type BackupImportResult,
+  type ImportPlan,
+  type ImportResult,
+  type SiteConfig,
+} from '../api';
 import { useStrings } from '../strings';
 import { useEditorStore } from '../store';
 
@@ -47,6 +55,7 @@ type TabId =
   | 'pages'
   | 'languages'
   | 'import'
+  | 'backup'
   | 'maintenance'
   | 'publishing';
 
@@ -59,6 +68,7 @@ const TABS: { id: TabId; icon: typeof Globe }[] = [
   { id: 'pages', icon: FileText },
   { id: 'languages', icon: Languages },
   { id: 'import', icon: Sparkles },
+  { id: 'backup', icon: Archive },
   { id: 'maintenance', icon: Wrench },
   { id: 'publishing', icon: Upload },
 ];
@@ -235,6 +245,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
               {tab === 'languages' ? <LanguagesTab draft={draft} patch={patch} /> : null}
               {tab === 'maintenance' ? <MaintenanceTab draft={draft} patch={patch} /> : null}
               {tab === 'publishing' ? <PublishingTab draft={draft} patch={patch} /> : null}
+              {tab === 'backup' ? <BackupTab dirty={dirty} /> : null}
 
               {/* Mounted whether or not it is the visible tab, unlike the
                   others. Everything on it is the result of a request to
@@ -1084,6 +1095,124 @@ function Swatches({ preset }: { preset: DarkPreset }) {
  * no `patch` and the dialog's Save button has nothing to do with it -- the
  * Import button is its own, and says how many pages it is about to write.
  */
+/**
+ * The whole site out as one zip, and a zip read back in.
+ *
+ * Importing settings replaces the file this panel is a draft of, so it is
+ * refused while the draft has unsaved changes -- saving afterwards would
+ * write the old settings straight back over the imported ones -- and the
+ * editor reloads once it is done, for the same reason.
+ */
+function BackupTab({ dirty }: { dirty: boolean }) {
+  const t = useStrings().settings.backup;
+  const loadTree = useEditorStore((state) => state.loadTree);
+
+  const [file, setFile] = useState<File | null>(null);
+  const [overwrite, setOverwrite] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [result, setResult] = useState<BackupImportResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const blocked = settings && dirty;
+
+  const run = async () => {
+    if (!file || blocked) return;
+    setRunning(true);
+    setError(null);
+    setResult(null);
+
+    try {
+      const { result: next } = await api.importBackup(file, { overwrite, settings });
+      setResult(next);
+      await loadTree();
+
+      if (next.settings) {
+        // long enough to read the line that says why
+        window.setTimeout(() => window.location.reload(), 1500);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  return (
+    <>
+      <Section title={t.exportTitle} hint={t.exportHint}>
+        <a
+          href={api.exportUrl}
+          download
+          className="inline-flex items-center gap-1.5 rounded-lg border border-fd-border px-3 py-1.5 text-sm hover:bg-fd-accent"
+        >
+          <Download className="size-3.5" />
+          {t.exportButton}
+        </a>
+      </Section>
+
+      <Section title={t.importTitle} hint={t.importHint}>
+        <label className="block space-y-1">
+          <span className="text-sm font-medium">{t.choose}</span>
+          <input
+            type="file"
+            accept=".zip,application/zip"
+            onChange={(event) => {
+              setFile(event.target.files?.[0] ?? null);
+              setResult(null);
+              setError(null);
+            }}
+            className="block w-full text-sm text-fd-muted-foreground file:me-3 file:rounded-lg file:border file:border-fd-border file:bg-transparent file:px-3 file:py-1.5 file:text-sm file:text-fd-foreground hover:file:bg-fd-accent"
+          />
+        </label>
+
+        <Toggle
+          label={t.overwrite}
+          hint={t.overwriteHint}
+          checked={overwrite}
+          onChange={setOverwrite}
+        />
+        <Toggle label={t.settings} hint={t.settingsHint} checked={settings} onChange={setSettings} />
+
+        {blocked ? <p className="text-xs text-fd-warning">{t.unsaved}</p> : null}
+
+        <button
+          type="button"
+          onClick={() => void run()}
+          disabled={!file || running || blocked}
+          className="flex items-center gap-1.5 rounded-lg bg-fd-primary px-3 py-1.5 text-sm font-medium text-fd-primary-foreground disabled:opacity-50"
+        >
+          {running ? <Loader2 className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
+          {running ? t.importing : t.importButton}
+        </button>
+
+        {error ? (
+          <p role="alert" className="flex items-start gap-1.5 text-sm text-fd-error">
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+            {error}
+          </p>
+        ) : null}
+
+        {result ? (
+          <div role="status" className="space-y-1 rounded-lg border border-fd-border p-3 text-sm">
+            <p className="flex items-center gap-1.5 font-medium">
+              <Check className="size-3.5 text-fd-primary" />
+              {t.done(result.pages, result.assets)}
+            </p>
+            {result.skipped > 0 ? (
+              <p className="text-fd-muted-foreground">{t.skipped(result.skipped)}</p>
+            ) : null}
+            {result.ignored > 0 ? (
+              <p className="text-fd-muted-foreground">{t.ignored(result.ignored)}</p>
+            ) : null}
+            {result.settings ? <p className="text-fd-muted-foreground">{t.settingsDone}</p> : null}
+          </div>
+        ) : null}
+      </Section>
+    </>
+  );
+}
+
 function ImportTab({ draft }: { draft: SiteConfig }) {
   const t = useStrings().settings.import;
   const loadTree = useEditorStore((state) => state.loadTree);

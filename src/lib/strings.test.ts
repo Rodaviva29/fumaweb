@@ -40,6 +40,7 @@ describe('interface text', () => {
       'pages',
       'languages',
       'import',
+      'backup',
       'maintenance',
       'publishing',
     ]);

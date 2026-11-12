@@ -420,6 +420,7 @@ const en = {
       pages: 'Pages',
       languages: 'Languages',
       import: 'Magic Import',
+      backup: 'Export & import',
       maintenance: 'Maintenance',
       publishing: 'Publishing',
     },
@@ -597,6 +598,33 @@ const en = {
       mainNote:
         'Changing the main language moves which pages answer on the bare URLs. The other language keeps its prefix.',
       restartNote: 'Restart the dev server after changing this: the source is built once at startup.',
+    },
+
+    backup: {
+      exportTitle: 'Export',
+      exportHint:
+        'Download the whole site as one zip: every page, the uploaded images and the settings. Keep it as a backup, or import it into another copy of this site.',
+      exportButton: 'Download the export',
+      importTitle: 'Import',
+      importHint:
+        'Read a zip exported from this site, or from another copy of it, back in. Pages and images are added to what is already here.',
+      choose: 'Choose a zip file',
+      overwrite: 'Replace what is already here',
+      overwriteHint:
+        'A page or image with the same path is overwritten. Off, it is left as it is and only what is missing is added.',
+      settings: 'Import the settings too',
+      settingsHint:
+        'Replaces every setting in this panel with the ones in the file. The editor reloads afterwards.',
+      importButton: 'Import',
+      importing: 'Importing...',
+      done: (pages: number, assets: number) =>
+        `Imported ${pages} ${pages === 1 ? 'file' : 'files'} of pages and ${assets} ${assets === 1 ? 'image' : 'images'}.`,
+      skipped: (count: number) =>
+        `${count} already here and left as ${count === 1 ? 'it was' : 'they were'}.`,
+      ignored: (count: number) =>
+        `${count} ${count === 1 ? 'file' : 'files'} in the archive ${count === 1 ? 'is' : 'are'} not part of a site and ${count === 1 ? 'was' : 'were'} ignored.`,
+      settingsDone: 'The settings were replaced. Reloading...',
+      unsaved: 'Save or discard the changes in this panel before importing settings.',
     },
 
     import: {
@@ -1068,6 +1096,7 @@ const ptBr: Strings = {
       pages: 'Páginas',
       languages: 'Idiomas',
       import: 'Importação mágica',
+      backup: 'Exportar e importar',
       maintenance: 'Manutenção',
       publishing: 'Publicação',
     },
@@ -1248,6 +1277,33 @@ const ptBr: Strings = {
         'Trocar o idioma principal muda quais páginas respondem nas URLs sem prefixo. O outro idioma mantém o prefixo dele.',
       restartNote:
         'Reinicie o servidor de desenvolvimento depois de mudar isto: a fonte é montada uma vez, na inicialização.',
+    },
+
+    backup: {
+      exportTitle: 'Exportar',
+      exportHint:
+        'Baixa o site inteiro num único zip: todas as páginas, as imagens enviadas e as configurações. Guarde como cópia de segurança ou importe noutra cópia deste site.',
+      exportButton: 'Baixar a exportação',
+      importTitle: 'Importar',
+      importHint:
+        'Lê de volta um zip exportado deste site, ou de outra cópia dele. As páginas e imagens somam-se ao que já existe.',
+      choose: 'Escolher um ficheiro zip',
+      overwrite: 'Substituir o que já existe',
+      overwriteHint:
+        'Uma página ou imagem com o mesmo caminho é sobrescrita. Desligado, fica como está e só se acrescenta o que falta.',
+      settings: 'Importar também as configurações',
+      settingsHint:
+        'Substitui todas as configurações deste painel pelas do ficheiro. O editor recarrega em seguida.',
+      importButton: 'Importar',
+      importing: 'A importar...',
+      done: (pages: number, assets: number) =>
+        `${pages} ${pages === 1 ? 'ficheiro de páginas importado' : 'ficheiros de páginas importados'} e ${assets} ${assets === 1 ? 'imagem' : 'imagens'}.`,
+      skipped: (count: number) =>
+        `${count} já ${count === 1 ? 'existia e ficou como estava' : 'existiam e ficaram como estavam'}.`,
+      ignored: (count: number) =>
+        `${count} ${count === 1 ? 'ficheiro do arquivo não faz parte de um site e foi ignorado' : 'ficheiros do arquivo não fazem parte de um site e foram ignorados'}.`,
+      settingsDone: 'As configurações foram substituídas. A recarregar...',
+      unsaved: 'Salve ou descarte as alterações deste painel antes de importar configurações.',
     },
 
     import: {

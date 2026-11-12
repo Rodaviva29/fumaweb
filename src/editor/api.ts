@@ -1,8 +1,10 @@
 import type { TreeEntry } from '@/lib/editor/content';
+import type { BackupImportResult } from '@/lib/editor/backup';
 import type { ImportOptions, ImportPlan, ImportResult } from '@/lib/editor/import';
 import type { PublishResult } from '@/lib/editor/publish';
 import type { SiteConfig } from '@/lib/site-config';
 
+export type { BackupImportResult };
 export type { ImportOptions, ImportPlan, ImportResult, PublishResult, SiteConfig, TreeEntry };
 
 /** One saved state of a page; `api.versions` returns these newest first. */
@@ -154,6 +156,18 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(options),
     }),
+
+  /** Where the browser downloads the whole site from, as a zip. */
+  exportUrl: '/api/editor/backup',
+
+  /** Read an exported zip back in. */
+  importBackup: (file: File, options: { overwrite: boolean; settings: boolean }) => {
+    const body = new FormData();
+    body.set('file', file);
+    body.set('overwrite', String(options.overwrite));
+    body.set('settings', String(options.settings));
+    return send<{ result: BackupImportResult }>('/api/editor/backup', { method: 'POST', body });
+  },
 
   upload: (file: File) => {
     const body = new FormData();

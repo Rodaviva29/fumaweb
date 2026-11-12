@@ -16,7 +16,14 @@ import { imageSize } from 'next/dist/compiled/image-size';
  */
 
 export const ASSET_ROUTE = '/docs-assets';
-export const ASSET_DIR = path.join(process.cwd(), 'public', 'docs-assets');
+// `turbopackIgnore`: the files under here are named by a request, and without
+// it the bundler, unable to tell which will be read, traces the whole project
+// into the server output.
+export const ASSET_DIR = path.join(
+  /*turbopackIgnore: true*/ process.cwd(),
+  'public',
+  'docs-assets',
+);
 
 const TYPES: Record<string, string> = {
   '.png': 'image/png',
@@ -91,13 +98,13 @@ export function assetSize(src: string): AssetSize | null {
   if (!file) return null;
 
   try {
-    const { mtimeMs } = fs.statSync(file);
+    const { mtimeMs } = fs.statSync(/*turbopackIgnore: true*/ file);
     const cached = sizes.get(file);
     if (cached && cached.mtimeMs === mtimeMs) return cached.size;
 
     // the header is enough; a picture is never read whole just to be measured
     const head = Buffer.alloc(256 * 1024);
-    const handle = fs.openSync(file, 'r');
+    const handle = fs.openSync(/*turbopackIgnore: true*/ file, 'r');
     let read = 0;
     try {
       read = fs.readSync(handle, head, 0, head.length, 0);
