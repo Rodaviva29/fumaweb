@@ -153,7 +153,15 @@ async function readMeta(dir: string): Promise<MetaFile | null> {
 function applyMetaOrder(entries: TreeEntry[], pages: string[] | undefined): TreeEntry[] {
   if (!pages || pages.length === 0) return sortNaturally(entries);
 
-  const remaining = new Map(entries.map((entry) => [basename(entry), entry]));
+  // A list per name, not one entry: a page and a folder can share a name --
+  // `discord.mdx` beside `discord/` is how a wiki gives a section a page of
+  // its own -- and keyed singly, whichever came second replaced the first,
+  // so the folder and every page in it vanished from the sidebar.
+  const remaining = new Map<string, TreeEntry[]>();
+  for (const entry of entries) {
+    const name = basename(entry);
+    remaining.set(name, [...(remaining.get(name) ?? []), entry]);
+  }
   const before: TreeEntry[] = [];
   const after: TreeEntry[] = [];
   let bucket = before;
@@ -168,14 +176,14 @@ function applyMetaOrder(entries: TreeEntry[], pages: string[] | undefined): Tree
     // separators and external links have no file behind them
     if (token.startsWith('---') || token.startsWith('[') || token.startsWith('!')) continue;
 
-    const entry = remaining.get(token);
-    if (entry) {
-      bucket.push(entry);
+    const named = remaining.get(token);
+    if (named) {
+      bucket.push(...sortNaturally(named));
       remaining.delete(token);
     }
   }
 
-  const rest = sortNaturally([...remaining.values()]);
+  const rest = sortNaturally([...remaining.values()].flat());
   return sawRest ? [...before, ...rest, ...after] : [...before, ...rest];
 }
 
