@@ -1,5 +1,6 @@
 import { readSiteConfig, writeSiteConfig } from '@/lib/site-config';
 import { handler, readBody } from '@/lib/editor/respond';
+import { invalidateContent } from '@/lib/source';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,5 +13,11 @@ export const GET = handler(async () => ({ config: readSiteConfig() }));
  */
 export const PUT = handler(async (request) => {
   const body = await readBody(request);
-  return { config: writeSiteConfig(body.config) };
+  const config = writeSiteConfig(body.config);
+
+  // Page URLs are derived from the settings -- the `/docs` prefix is one --
+  // and the page tree caches them, so it is rebuilt along with the save.
+  await invalidateContent();
+
+  return { config };
 });

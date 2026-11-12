@@ -97,6 +97,8 @@ export interface TreeEntry {
   title: string;
   /** Route the page is served at, for pages only. */
   url?: string;
+  /** The Lucide icon named in a folder's `meta.json`, when it has one. */
+  icon?: string;
   /** `draft: true` in frontmatter: editable, but kept off the published site. */
   draft?: boolean;
   children?: TreeEntry[];
@@ -125,6 +127,8 @@ function readFrontmatterSummary(source: string): { title?: string; draft: boolea
 interface MetaFile {
   title?: string;
   pages?: string[];
+  /** A Lucide icon name, drawn beside the folder. */
+  icon?: string;
   root?: boolean;
 }
 
@@ -218,6 +222,7 @@ async function readDirectory(dir: string, baseUrl: string): Promise<TreeEntry[]>
         name: dirent.name,
         path: relative,
         title: meta?.title ?? humanise(dirent.name),
+        icon: typeof meta?.icon === 'string' && meta.icon ? meta.icon : undefined,
         children: await readDirectory(absolute, baseUrl),
       });
       continue;

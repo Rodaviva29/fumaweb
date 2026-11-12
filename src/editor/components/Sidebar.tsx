@@ -11,8 +11,11 @@ import {
   Folder,
   FolderPlus,
   Pencil,
+  Smile,
   Trash,
+  X,
 } from 'lucide-react';
+import { IconPicker } from './IconPicker';
 import { useState } from 'react';
 import { cn } from '@/lib/cn';
 import type { TreeEntry } from '../api';
@@ -152,6 +155,8 @@ function TreeNode({
   const open = useEditorStore((state) => state.open);
   const renameEntry = useEditorStore((state) => state.renameEntry);
   const renameFolder = useEditorStore((state) => state.renameFolder);
+  const setFolderIcon = useEditorStore((state) => state.setFolderIcon);
+  const [pickingIcon, setPickingIcon] = useState(false);
   const deleteEntry = useEditorStore((state) => state.deleteEntry);
   const createEntry = useEditorStore((state) => state.createEntry);
   const duplicateEntry = useEditorStore((state) => state.duplicateEntry);
@@ -265,6 +270,13 @@ function TreeNode({
 
   return (
     <li>
+      {pickingIcon ? (
+        <FolderIconDialog
+          entry={entry}
+          onPick={(icon) => void setFolderIcon(entry.path, icon)}
+          onClose={() => setPickingIcon(false)}
+        />
+      ) : null}
       <div
         draggable
         onDragStart={(event) => {
@@ -347,6 +359,11 @@ function TreeNode({
               <Copy className="size-3.5" />
             </RowButton>
           ) : null}
+          {isFolder ? (
+            <RowButton title={t.editor.folderIcon} onClick={() => setPickingIcon(true)}>
+              <Smile className="size-3.5" />
+            </RowButton>
+          ) : null}
           <RowButton title={t.editor.rename} onClick={rename}>
             <Pencil className="size-3.5" />
           </RowButton>
@@ -395,5 +412,67 @@ function RowButton({
     >
       {children}
     </button>
+  );
+}
+
+/**
+ * Choose a folder's icon.
+ *
+ * A dialog over the page rather than a popover in the row: the sidebar is a
+ * narrow scrolling column, and the icon grid is wider than it, so anything
+ * anchored to the row is cut off at the column's edge.
+ */
+function FolderIconDialog({
+  entry,
+  onPick,
+  onClose,
+}: {
+  entry: TreeEntry;
+  onPick: (icon: string | undefined) => void;
+  onClose: () => void;
+}) {
+  const t = useStrings().editor;
+  // Shown at once: saving is a read, a write and a tree reload, and the field
+  // would otherwise sit on the old icon until all three came back.
+  const [value, setValue] = useState(entry.icon ?? '');
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-6 pt-[18vh] backdrop-blur-sm"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-label={t.folderIcon}
+        // no `overflow-hidden`: the picker's grid opens below the field and
+        // has to be allowed out of the card
+        className="w-full max-w-sm rounded-2xl border border-fd-border bg-fd-background p-4 shadow-xl"
+      >
+        <div className="flex items-center gap-2">
+          <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">
+            {t.folderIcon}: {entry.title}
+          </h2>
+          <button
+            type="button"
+            title={t.close}
+            onClick={onClose}
+            className="rounded-md p-1 text-fd-muted-foreground hover:bg-fd-accent"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+        <p className="mt-1 mb-3 text-xs text-fd-muted-foreground">{t.folderIconHint}</p>
+
+        <IconPicker
+          value={value}
+          onChange={(icon) => {
+            setValue(icon ?? '');
+            onPick(icon);
+          }}
+        />
+      </div>
+    </div>
   );
 }

@@ -1,8 +1,8 @@
 import Link from 'next/link';
-import { SquarePen } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Heart, SquarePen } from 'lucide-react';
+import { Fragment, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
-import { isExternalUrl } from '@/lib/shared';
+import { HEART_TOKEN, isExternalUrl } from '@/lib/shared';
 import { readSiteConfig } from '@/lib/site-config';
 import { strings } from '@/lib/strings';
 import { getWikiSections } from '@/lib/wiki';
@@ -155,19 +155,19 @@ export async function SiteFooter({ locale }: { locale?: string | null }) {
           <p>{copyright}</p>
           {!footer.showCredit ? null : footer.credit ? (
             // the site's own line, linked only if it was given somewhere to go
-            <p>
+            <p className="site-credit">
               {footer.creditUrl ? (
                 <a
                   href={footer.creditUrl}
                   {...(isExternalUrl(footer.creditUrl)
                     ? { target: '_blank', rel: 'noreferrer' }
                     : {})}
-                  className="transition-colors hover:text-fd-primary"
+                  className="transition-colors hover:text-fd-foreground"
                 >
-                  {footer.credit}
+                  <CreditText text={footer.credit} />
                 </a>
               ) : (
-                footer.credit
+                <CreditText text={footer.credit} />
               )}
             </p>
           ) : (
@@ -187,4 +187,24 @@ export async function SiteFooter({ locale }: { locale?: string | null }) {
       </div>
     </footer>
   );
+}
+
+/**
+ * The credit line, with a heart drawn wherever `{heart}` was written.
+ *
+ * The icon is hidden from screen readers and stands in for the word, so the
+ * line is read as "feito com muito amor por" would be -- hence the label on
+ * it rather than `aria-hidden`.
+ */
+function CreditText({ text }: { text: string }) {
+  const parts = text.split(HEART_TOKEN);
+
+  return parts.map((part, index) => (
+    <Fragment key={index}>
+      {index > 0 ? (
+        <Heart role="img" aria-label="♥" className="credit-heart" fill="currentColor" />
+      ) : null}
+      {part}
+    </Fragment>
+  ));
 }

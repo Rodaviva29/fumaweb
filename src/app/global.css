@@ -514,3 +514,20 @@ html > body[data-scroll-locked] {
 .nav-button[data-style='solid']:hover {
   background-color: color-mix(in oklab, var(--nav-button) 88%, white);
 }
+
+/* The heart in the footer's credit line (`{heart}` in Settings > Footer).
+   Grey with the rest of the line, and the accent while the line is hovered:
+   the one thing in the footer that answers the pointer with colour. The
+   footer's custom CSS can recolour it through `.credit-heart`. */
+.credit-heart {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-inline: 0.15em;
+  vertical-align: -0.125em;
+  transition: color 150ms;
+}
+
+.site-credit:hover .credit-heart {
+  color: var(--color-fd-primary);
+}

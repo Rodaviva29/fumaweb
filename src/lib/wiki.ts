@@ -3,7 +3,7 @@ import 'server-only';
 import type { ReactNode } from 'react';
 import type * as PageTree from 'fumadocs-core/page-tree';
 import { fileUpdatedAt } from './page-meta';
-import { docsRoute } from './shared';
+import { docsBaseFor, readSiteConfig } from './site-config';
 import { getSource } from './source';
 
 /**
@@ -109,6 +109,7 @@ export async function getWikiSections(): Promise<WikiSection[]> {
   const source = await getSource();
   const tree = source.getPageTree();
   const sections: WikiSection[] = [];
+  const docsRoute = docsBaseFor(readSiteConfig());
 
   const rootCards = tree.children
     .filter(isPage)
@@ -146,6 +147,34 @@ export async function getWikiSections(): Promise<WikiSection[]> {
   }
 
   return sections;
+}
+
+/**
+ * The top-level folders alone, as one section: a card per folder, leading to
+ * the first page inside it.
+ *
+ * The other reading of the same tree as `getWikiSections` -- that one opens
+ * every folder into a band of its own; this one stops at the folder. Each
+ * card keeps the folder's id, so the home page can leave out the ones
+ * switched off in Settings.
+ */
+export async function getWikiFolders(): Promise<WikiSection & { ids: string[] }> {
+  const source = await getSource();
+  const tree = source.getPageTree();
+
+  const folders = tree.children.filter(isFolder).flatMap((node, index) => {
+    const card = toCard(node);
+    return card ? [{ id: typeof node.$id === 'string' ? node.$id : String(index), card }] : [];
+  });
+
+  return {
+    id: 'folders',
+    title: tree.name,
+    description: tree.description,
+    url: docsBaseFor(readSiteConfig()),
+    cards: folders.map((folder) => folder.card),
+    ids: folders.map((folder) => folder.id),
+  };
 }
 
 /** Which top-level section a page URL falls under, for the "recent" list. */
@@ -190,6 +219,7 @@ export async function getRecentPages(limit = 5): Promise<RecentPage[]> {
 /** A handful of pages to offer as shortcuts under the hero search. */
 export async function getPopularPages(limit = 4): Promise<{ title: ReactNode; url: string }[]> {
   const source = await getSource();
+  const docsRoute = docsBaseFor(readSiteConfig());
 
   return source
     .getPages()

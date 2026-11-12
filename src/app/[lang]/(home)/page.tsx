@@ -2,18 +2,20 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { ArrowRight, ArrowUpRight, BookOpen, FileText, LifeBuoy } from 'lucide-react';
+import { CustomCss } from '@/components/site/custom-css';
 import { HeroSearch } from '@/components/site/hero-search';
 import { maintenanceHidesContent } from '@/components/site/maintenance';
 import { resolveLocale } from '@/lib/locale';
 import { strings } from '@/lib/strings';
 import { cn } from '@/lib/cn';
-import { readSiteConfig, startUrlFor } from '@/lib/site-config';
+import { isSectionHidden, readSiteConfig, startUrlFor } from '@/lib/site-config';
 import { formatUpdatedAt } from '@/lib/page-meta';
 import type { Strings } from '@/lib/strings';
 import { MAIN_LOCALE_SEGMENT, isExternalUrl } from '@/lib/shared';
 import {
   getPopularPages,
   getRecentPages,
+  getWikiFolders,
   getWikiSections,
   type WikiCard,
   type WikiSection,
@@ -50,30 +52,55 @@ export default async function HomePage(props: PageProps<'/[lang]'>) {
   }
 
   const startUrl = startUrlFor(config);
+  const { home } = config;
+  const startLabel = home.startLabel || t.home.ctaStart;
   // one await, not three: they each read the same loader output
-  const [sections, recent, popular] = await Promise.all([
+  const [sections, folders, recent, popular] = await Promise.all([
     getWikiSections(),
+    getWikiFolders(),
     getRecentPages(5),
     getPopularPages(4),
   ]);
 
+  // Which parts appear is a setting (Settings > Home page). The sections are
+  // filtered here, after the tree is read, so a folder switched off stays in
+  // the navbar and the docs -- it only leaves this page.
+  //
+  // With "top-level folders only" the bands collapse into one: a card per
+  // folder, minus the hidden ones, and no band at all once none are left.
+  const folderCards = folders.cards.filter(
+    (_, index) => !isSectionHidden(config, folders.ids[index]),
+  );
+  const visibleSections = !home.showSections
+    ? []
+    : !home.foldersOnly
+      ? sections.filter((section) => !isSectionHidden(config, section.id))
+      : folderCards.length > 0
+        ? [{ ...folders, cards: folderCards }]
+        : [];
+
   return (
-    <>
+    // `contents`: the wrapper exists to give the home page's custom CSS
+    // something to aim at, and must not become a box in the layout's column
+    <div id="home" className="contents">
+      <CustomCss css={home.css} />
+
       <Hero
         name={config.site.name}
         description={config.site.description}
-        popular={popular}
+        popular={home.showPopular ? popular : []}
         startUrl={startUrl}
+        startLabel={startLabel}
         t={t}
       />
 
       <div className="mx-auto w-full max-w-6xl px-6">
-        {sections.map((section) => (
+        {visibleSections.map((section) => (
           <Section key={section.id} section={section} t={t} />
         ))}
 
-        {recent.length > 0 ? (
-          <section className="py-14">
+        {home.showRecent && recent.length > 0 ? (
+          <section id="home-recent" className="py-14">
             <h2 className="text-[1.75rem] font-bold tracking-[-0.03em]">{t.home.recentHeading}</h2>
             <p className="mt-2 text-fd-muted-foreground">
               {t.home.recentHint}
@@ -117,9 +144,17 @@ export default async function HomePage(props: PageProps<'/[lang]'>) {
           </section>
         ) : null}
 
-        <HelpCta githubUrl={config.navigation.githubUrl} startUrl={startUrl} t={t} />
+        {home.showHelp ? (
+          <HelpCta
+            helpUrl={home.helpUrl || config.navigation.githubUrl}
+            helpLabel={home.helpLabel || t.home.ctaIssue}
+            startUrl={startUrl}
+            startLabel={startLabel}
+            t={t}
+          />
+        ) : null}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -128,12 +163,14 @@ function Hero({
   description,
   popular,
   startUrl,
+  startLabel,
   t,
 }: {
   name: string;
   description: string;
   popular: { title: React.ReactNode; url: string }[];
   startUrl: string;
+  startLabel: string;
   t: Strings;
 }) {
   return (
@@ -141,7 +178,7 @@ function Hero({
     // to describe itself, and the instrument for finding a page. The name is
     // the heading rather than a stock question, so the largest words on the
     // page are always this site's and never a line that would fit any other.
-    <section className="wiki-hero relative border-b border-fd-border">
+    <section id="home-hero" className="wiki-hero relative border-b border-fd-border">
       {/* The ruled column. Two hairlines at the content's own edges, running
           the full height behind everything, so the page reads as drawn on a
           sheet rather than floating in white. Decoration that measures
@@ -165,7 +202,7 @@ function Hero({
             href={startUrl}
             className="inline-flex h-11 items-center gap-2 rounded-full bg-fd-foreground px-5 text-sm font-medium text-fd-background transition-opacity hover:opacity-90"
           >
-            {t.home.ctaStart}
+            {startLabel}
             <ArrowRight className="size-4" />
           </Link>
 
@@ -195,7 +232,10 @@ function Hero({
 
 function Section({ section, t }: { section: WikiSection; t: Strings }) {
   return (
-    <section className="border-b border-fd-border py-14 last-of-type:border-b-0">
+    <section
+      data-section={section.id}
+      className="home-section border-b border-fd-border py-14 last-of-type:border-b-0"
+    >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="text-[1.75rem] font-bold tracking-[-0.03em]">{section.title}</h2>
@@ -258,16 +298,21 @@ function Card({ card, t }: { card: WikiCard; t: Strings }) {
 }
 
 function HelpCta({
-  githubUrl,
+  helpUrl,
+  helpLabel,
   startUrl,
+  startLabel,
   t,
 }: {
-  githubUrl: string;
+  /** The first button: the configured link, or the repository. May be empty. */
+  helpUrl: string;
+  helpLabel: string;
   startUrl: string;
+  startLabel: string;
   t: Strings;
 }) {
   return (
-    <section className="py-14">
+    <section id="home-help" className="py-14">
       <div className="wiki-cta flex flex-col gap-6 rounded-2xl border border-fd-border p-8 md:flex-row md:items-center md:gap-8">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-fd-primary/10 text-fd-primary">
           <LifeBuoy className="size-5" />
@@ -281,14 +326,14 @@ function HelpCta({
         </div>
 
         <div className="flex shrink-0 flex-wrap gap-3">
-          {githubUrl ? (
+          {helpUrl ? (
             <a
-              href={githubUrl}
+              href={helpUrl}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1.5 rounded-lg bg-fd-primary px-4 py-2.5 text-sm font-medium text-fd-primary-foreground transition-opacity hover:opacity-90"
             >
-              {t.home.ctaIssue}
+              {helpLabel}
               <ArrowUpRight className="size-4" />
             </a>
           ) : null}
@@ -302,12 +347,12 @@ function HelpCta({
             href={startUrl}
             className={cn(
               'inline-flex items-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-medium',
-              githubUrl
+              helpUrl
                 ? 'border border-fd-border bg-fd-card transition-colors hover:bg-fd-accent'
                 : 'bg-fd-primary text-fd-primary-foreground transition-opacity hover:opacity-90',
             )}
           >
-            {t.home.ctaStart}
+            {startLabel}
             <ArrowRight className="size-4" />
           </Link>
         </div>

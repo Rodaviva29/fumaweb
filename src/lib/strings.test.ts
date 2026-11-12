@@ -34,6 +34,7 @@ describe('interface text', () => {
     // the rail is built from `TABS`, so a tab with no label would render blank
     expect(Object.keys(english.settings.tabs)).toEqual([
       'site',
+      'home',
       'navbar',
       'footer',
       'pages',

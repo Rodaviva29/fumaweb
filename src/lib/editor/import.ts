@@ -4,8 +4,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { stringify as stringifyYaml } from 'yaml';
 
-import { FALLBACK_LOCALE, LOCALE_CODES, docsRoute } from '../shared';
-import { readSiteConfig } from '../site-config';
+import { FALLBACK_LOCALE, LOCALE_CODES } from '../shared';
+import { docsBaseFor, readSiteConfig } from '../site-config';
 import { invalidateContent } from '../source';
 import { CONTENT_DIR, humanise, resolveContentPath, toRelative } from './content';
 import { ContentError } from './errors';
@@ -353,7 +353,7 @@ export async function runImport(
       const { title, body } = convertPage(markdown, {
         origin: plan.origin,
         locales: LOCALE_CODES as readonly string[],
-        docsBase: docsRoute,
+        docsBase: docsBaseFor(readSiteConfig()),
         dir: options.dir,
       });
 

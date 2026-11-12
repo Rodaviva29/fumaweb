@@ -135,6 +135,8 @@ interface EditorStore {
   duplicateEntry: (path: string) => Promise<void>;
   renameEntry: (from: string, name: string) => Promise<void>;
   renameFolder: (from: string, title: string) => Promise<void>;
+  /** Set, or with `undefined` clear, the icon in a folder's `meta.json`. */
+  setFolderIcon: (path: string, icon: string | undefined) => Promise<void>;
   deleteEntry: (path: string) => Promise<void>;
   reorder: (dir: string, orderedNames: string[]) => Promise<void>;
   moveInto: (from: string, dir: string) => Promise<void>;
@@ -366,6 +368,21 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       const { tree } = await api.tree();
       set({ tree });
       await get().open(result.path);
+    } catch (error) {
+      set({ error: messageOf(error) });
+      handleAuthError(error);
+    }
+  },
+
+  setFolderIcon: async (path, icon) => {
+    try {
+      // the rest of the file -- title, page order -- is kept as it is
+      const { meta } = await api.readMeta(path);
+      const { icon: _previous, ...rest } = meta;
+      await api.writeMeta(path, icon ? { ...rest, icon } : rest);
+
+      const { tree } = await api.tree();
+      set({ tree });
     } catch (error) {
       set({ error: messageOf(error) });
       handleAuthError(error);

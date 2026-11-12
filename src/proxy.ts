@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isMarkdownPreferred, rewritePath } from 'fumadocs-core/negotiation';
+import { docsPathAtRoot } from '@/lib/docs-path';
 import { LOCALE_PREFIXES, MAIN_LOCALE_SEGMENT, docsContentRoute, docsRoute } from '@/lib/shared';
+import { readSiteConfig } from '@/lib/site-config';
 
 const { rewrite: rewriteDocs } = rewritePath(
   `${docsRoute}{/*path}`,
@@ -36,19 +38,47 @@ function localeRewrite(pathname: string): string | null {
   return `/${MAIN_LOCALE_SEGMENT}${pathname === '/' ? '' : pathname}`;
 }
 
+function docsAtRoot(): boolean {
+  try {
+    return readSiteConfig().home.docsAtRoot;
+  } catch {
+    return false;
+  }
+}
+
 export default function proxy(request: NextRequest) {
   // the stand-in segment is internal; asking for it directly is not a URL
   if (request.nextUrl.pathname.startsWith(`/${MAIN_LOCALE_SEGMENT}/`)) {
     return NextResponse.rewrite(new URL('/404', request.nextUrl));
   }
 
-  const result = rewriteSuffix(request.nextUrl.pathname);
+  // With the `/docs` prefix turned off in Settings, a public address is
+  // mapped back onto the `/docs` route it is served by, and everything below
+  // runs on that. The setting is read here because the proxy runs in the
+  // Node.js runtime; a settings file that cannot be read leaves the prefix on.
+  let pathname = request.nextUrl.pathname;
+
+  if (docsAtRoot()) {
+    const mapped = docsPathAtRoot(pathname, LOCALE_PREFIXES);
+
+    if ('redirect' in mapped) {
+      const target = request.nextUrl.clone();
+      target.pathname = mapped.redirect;
+      // temporary: a permanent one is cached by the browser, and would go on
+      // redirecting after the setting was turned back off
+      return NextResponse.redirect(target, 307);
+    }
+
+    pathname = mapped.path;
+  }
+
+  const result = rewriteSuffix(pathname);
   if (result) {
     return NextResponse.rewrite(new URL(result, request.nextUrl));
   }
 
   if (isMarkdownPreferred(request)) {
-    const result = rewriteDocs(request.nextUrl.pathname);
+    const result = rewriteDocs(pathname);
 
     if (result) {
       return NextResponse.rewrite(new URL(result, request.nextUrl), {
@@ -58,9 +88,14 @@ export default function proxy(request: NextRequest) {
     }
   }
 
-  const localised = localeRewrite(request.nextUrl.pathname);
+  const localised = localeRewrite(pathname);
   if (localised) {
     return NextResponse.rewrite(new URL(localised, request.nextUrl));
+  }
+
+  // already addressed to a language, but still mapped onto `/docs`
+  if (pathname !== request.nextUrl.pathname) {
+    return NextResponse.rewrite(new URL(pathname, request.nextUrl));
   }
 
   return NextResponse.next();
