@@ -152,7 +152,7 @@ function Dialog({ request }: { request: Request }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-6 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6 backdrop-blur-sm"
       onClick={(event) => {
         if (event.target === event.currentTarget) dismiss();
       }}
@@ -171,7 +171,7 @@ function Dialog({ request }: { request: Request }) {
           event.preventDefault();
           accept();
         }}
-        className="mt-24 w-full max-w-md overflow-hidden rounded-2xl border border-fd-border bg-fd-background shadow-xl"
+        className="w-full max-w-md overflow-hidden rounded-2xl border border-fd-border bg-fd-background shadow-xl"
       >
         <div className="space-y-3 p-5">
           <h2 className="font-semibold">{request.title}</h2>
