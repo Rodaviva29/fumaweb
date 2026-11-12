@@ -28,7 +28,19 @@ describe('MDX components', () => {
     // the editor's registry can insert these, so a page may contain them
     const components = getMDXComponents();
 
-    for (const name of ['Callout', 'Tabs', 'Tab', 'Steps', 'Step', 'Accordions', 'Accordion']) {
+    for (const name of [
+      'Callout',
+      'Tabs',
+      'Tab',
+      'Steps',
+      'Step',
+      'Accordions',
+      'Accordion',
+      // what the toolbar's colour and alignment controls write
+      'Color',
+      'Underline',
+      'Align',
+    ]) {
       expect(components[name as keyof typeof components], name).toBeDefined();
     }
   });

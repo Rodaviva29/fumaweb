@@ -5,6 +5,7 @@ import { Select } from './Select';
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import {
+  Baseline,
   Bold,
   Code,
   Image as ImageIcon,
@@ -17,9 +18,15 @@ import {
   Minus,
   Quote,
   Strikethrough,
+  TextAlignCenter,
+  TextAlignEnd,
+  TextAlignJustify,
+  TextAlignStart,
   Underline,
+  X,
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { COLOR_PRESETS, safeColor, type TextAlign } from '@/lib/text-style';
 import { cn } from '@/lib/cn';
 import { api } from '../api';
 import { useStrings } from '../strings';
@@ -58,6 +65,13 @@ export function Toolbar({ editor }: { editor: Editor }) {
       italic: instance.isActive('italic'),
       strike: instance.isActive('strike'),
       underline: instance.isActive('underline'),
+      underlineColor: String(instance.getAttributes('underline').color ?? ''),
+      textColor: String(instance.getAttributes('textColor').color ?? ''),
+      align: String(
+        instance.getAttributes('paragraph').textAlign ??
+          instance.getAttributes('heading').textAlign ??
+          'left',
+      ),
       code: instance.isActive('code'),
       link: instance.isActive('link'),
       bulletList: instance.isActive('bulletList'),
@@ -74,6 +88,30 @@ export function Toolbar({ editor }: { editor: Editor }) {
     }
     const level = Number(value.slice(1)) as 1 | 2 | 3 | 4;
     editor.chain().focus().setNode('heading', { level }).run();
+  };
+
+  // Alignment belongs to the block the caret is in, whichever kind it is; the
+  // one that is not there simply ignores the update. Left is the absence of
+  // an alignment rather than a value, so it clears the attribute.
+  const setAlign = (align: TextAlign) => {
+    const textAlign = align === 'left' ? null : align;
+    editor
+      .chain()
+      .focus()
+      .updateAttributes('paragraph', { textAlign })
+      .updateAttributes('heading', { textAlign })
+      .run();
+  };
+
+  const setTextColor = (color: string | null) => {
+    if (color) editor.chain().focus().setMark('textColor', { color }).run();
+    else editor.chain().focus().unsetMark('textColor').run();
+  };
+
+  // Choosing a colour underlines the selection in it; removing the colour
+  // leaves the underline, which has its own button to take off.
+  const setUnderlineColor = (color: string | null) => {
+    editor.chain().focus().setMark('underline', { color }).run();
   };
 
   const toggleLink = async () => {
@@ -157,6 +195,18 @@ export function Toolbar({ editor }: { editor: Editor }) {
       >
         <Underline className="size-4" />
       </ToolButton>
+      <ColorMenu
+        title={t.underlineColor}
+        value={active.underlineColor}
+        onChange={setUnderlineColor}
+        icon={<Underline className="size-4" />}
+      />
+      <ColorMenu
+        title={t.textColor}
+        value={active.textColor}
+        onChange={setTextColor}
+        icon={<Baseline className="size-4" />}
+      />
       <ToolButton
         active={active.code}
         title={t.inlineCode}
@@ -166,6 +216,37 @@ export function Toolbar({ editor }: { editor: Editor }) {
       </ToolButton>
       <ToolButton active={active.link} title={t.link} onClick={toggleLink}>
         {active.link ? <Link2Off className="size-4" /> : <Link2 className="size-4" />}
+      </ToolButton>
+
+      <Divider />
+
+      <ToolButton
+        active={active.align === 'left'}
+        title={t.alignLeft}
+        onClick={() => setAlign('left')}
+      >
+        <TextAlignStart className="size-4" />
+      </ToolButton>
+      <ToolButton
+        active={active.align === 'center'}
+        title={t.alignCenter}
+        onClick={() => setAlign('center')}
+      >
+        <TextAlignCenter className="size-4" />
+      </ToolButton>
+      <ToolButton
+        active={active.align === 'right'}
+        title={t.alignRight}
+        onClick={() => setAlign('right')}
+      >
+        <TextAlignEnd className="size-4" />
+      </ToolButton>
+      <ToolButton
+        active={active.align === 'justify'}
+        title={t.alignJustify}
+        onClick={() => setAlign('justify')}
+      >
+        <TextAlignJustify className="size-4" />
       </ToolButton>
 
       <Divider />
@@ -226,6 +307,153 @@ export function Toolbar({ editor }: { editor: Editor }) {
         <kbd className="rounded border border-fd-border px-1">/</kbd>{' '}
         {strings.editor.blocksHint}
       </span>
+    </div>
+  );
+}
+
+/**
+ * A toolbar button that opens a palette: swatches, a field for any other
+ * colour, and a way to take the colour off again.
+ *
+ * The button wears the current colour as a bar under its icon, so the bar
+ * says what the selection has without the palette being opened. Everything
+ * in the panel but the text field refuses focus -- `preventDefault` on
+ * mousedown -- so picking a swatch leaves the selection in the document
+ * exactly where it was, which is what the colour is about to be applied to.
+ */
+function ColorMenu({
+  title,
+  value,
+  onChange,
+  icon,
+}: {
+  title: string;
+  /** The colour at the caret, or '' for none. */
+  value: string;
+  onChange: (color: string | null) => void;
+  icon: React.ReactNode;
+}) {
+  const t = useStrings().toolbar;
+  const [open, setOpen] = useState(false);
+  const [custom, setCustom] = useState('');
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    setCustom(value);
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onEscape);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onEscape);
+    };
+    // `value` is read once, when the panel opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const choose = (color: string | null) => {
+    setOpen(false);
+    onChange(color);
+  };
+
+  const typed = safeColor(custom);
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        type="button"
+        title={title}
+        aria-label={title}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => setOpen((current) => !current)}
+        className={cn(
+          'flex flex-col items-center rounded-md px-1.5 pt-1 pb-0.5 text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground',
+          (open || value) && 'text-fd-foreground',
+        )}
+      >
+        {icon}
+        <span
+          aria-hidden
+          className="mt-0.5 h-0.5 w-4 rounded-full"
+          style={{ background: safeColor(value) ?? 'var(--color-fd-border)' }}
+        />
+      </button>
+
+      {open ? (
+        <div
+          role="dialog"
+          aria-label={title}
+          // above block chrome (z-20), below the dialogs (z-50)
+          className="absolute start-0 z-40 mt-1 w-52 rounded-xl border border-fd-border bg-fd-popover p-2 text-fd-popover-foreground shadow-lg"
+        >
+          <div className="grid grid-cols-9 gap-1">
+            {COLOR_PRESETS.map((color) => (
+              <button
+                key={color}
+                type="button"
+                title={color}
+                aria-label={color}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => choose(color)}
+                className={cn(
+                  'size-5 rounded-md ring-1 ring-black/10',
+                  color === value && 'outline-2 outline-offset-1 outline-fd-primary',
+                )}
+                style={{ background: color }}
+              />
+            ))}
+          </div>
+
+          <div className="mt-2 flex items-center gap-1">
+            <input
+              value={custom}
+              onChange={(event) => setCustom(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return;
+                event.preventDefault();
+                if (typed) choose(typed);
+              }}
+              placeholder="#2563eb"
+              aria-label={t.customColor}
+              title={t.customColor}
+              spellCheck={false}
+              className="w-full min-w-0 rounded-md border border-fd-border bg-fd-background px-2 py-1 font-mono text-xs outline-none focus:border-fd-primary/50"
+            />
+            <button
+              type="button"
+              disabled={!typed}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => typed && choose(typed)}
+              className="shrink-0 rounded-md border border-fd-border px-2 py-1 text-xs hover:bg-fd-accent disabled:opacity-40"
+            >
+              {t.applyColor}
+            </button>
+          </div>
+
+          {value ? (
+            <button
+              type="button"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => choose(null)}
+              className="mt-2 flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-xs text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground"
+            >
+              <X className="size-3.5" />
+              {t.removeColor}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

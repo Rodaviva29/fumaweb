@@ -393,3 +393,90 @@ describe('document shape', () => {
     expect(documentToMdx(doc, {})).toBe('# Title\n\nBody.\n');
   });
 });
+
+describe('colour and alignment', () => {
+  it('keeps coloured text and a coloured underline', () => {
+    const source = [
+      'Some <Color value="#ef4444">red</Color> and <Underline color="#3b82f6">blue-lined</Underline> words.',
+      '',
+    ].join('\n');
+
+    expect(expectStable(source)).toBe(source);
+
+    const { doc } = mdxToDocument(source);
+    const marks = (doc.content?.[0].content ?? []).flatMap((node) => node.marks ?? []);
+    expect(marks).toEqual([
+      { type: 'textColor', attrs: { color: '#ef4444' } },
+      { type: 'underline', attrs: { color: '#3b82f6' } },
+    ]);
+  });
+
+  it('keeps a plain underline as <u>', () => {
+    const source = 'An <u>underlined</u> word.\n';
+    expect(expectStable(source)).toBe(source);
+  });
+
+  it('combines a colour with bold inside it', () => {
+    const source = 'A <Color value="#22c55e">green and **bold**</Color> run.\n';
+    const once = expectStable(source);
+
+    const { doc } = mdxToDocument(once);
+    const bold = (doc.content?.[0].content ?? []).find((node) => node.text === 'bold');
+    expect(bold?.marks?.map((mark) => mark.type).sort()).toEqual(['bold', 'textColor']);
+  });
+
+  it('reads an aligned block onto its paragraphs and writes it back', () => {
+    const source = ['<Align to="center">', '  Centred words.', '</Align>', ''].join('\n');
+
+    const { doc } = mdxToDocument(source);
+    expect(doc.content).toEqual([
+      {
+        type: 'paragraph',
+        attrs: { textAlign: 'center' },
+        content: [{ type: 'text', text: 'Centred words.' }],
+      },
+    ]);
+    expect(expectStable(source)).toBe(source);
+  });
+
+  it('puts neighbours aligned alike in one wrapper, and never writes left', () => {
+    const paragraph = (text: string, textAlign?: string) => ({
+      type: 'paragraph',
+      attrs: textAlign ? { textAlign } : undefined,
+      content: [{ type: 'text', text }],
+    });
+
+    const mdx = documentToMdx({
+      type: 'doc',
+      content: [
+        paragraph('one', 'right'),
+        { type: 'heading', attrs: { level: 2, textAlign: 'right' }, content: [{ type: 'text', text: 'two' }] },
+        paragraph('three', 'justify'),
+        paragraph('four', 'left'),
+      ],
+    });
+
+    expect(mdx.match(/<Align /g)).toHaveLength(2);
+    expect(mdx).toContain('<Align to="right">');
+    expect(mdx).toContain('<Align to="justify">');
+    expect(mdx).not.toContain('to="left"');
+    expectStable(mdx);
+  });
+
+  it('leaves an <Align> it cannot write back untouched', () => {
+    const source = ['<Align to="center" className="wide">', '  Words.', '</Align>', ''].join('\n');
+
+    const { doc } = mdxToDocument(source);
+    expect(doc.content?.[0].type).toBe('mdxBlock');
+    expect(expectStable(source)).toBe(source);
+  });
+
+  it('does not take a value that is not a colour for one', () => {
+    const source = 'A <Color value="red; background: url(x)">word</Color>.\n';
+
+    const { doc } = mdxToDocument(source);
+    const types = (doc.content?.[0].content ?? []).map((node) => node.type);
+    expect(types).toContain('mdxInline');
+    expect(expectStable(source)).toBe(source);
+  });
+});

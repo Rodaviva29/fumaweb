@@ -609,9 +609,6 @@ html > body[data-scroll-locked] {
   font-weight: 500;
 }
 
-:is(#nd-sidebar, #nd-sidebar-mobile) div[id^='base-ui-'] [data-active='true']:hover {
-  background-color: color-mix(in oklab, var(--color-fd-accent) 50%, transparent);
-}
 
 :is(#nd-sidebar, #nd-sidebar-mobile) div[id^='base-ui-'] [data-active='true']::before {
   /* the full height of the row, so it reads as a piece of the branch */
@@ -619,4 +616,43 @@ html > body[data-scroll-locked] {
   width: 2px;
   border-radius: 1px;
   transform: translateX(-0.5px);
+}
+
+/* Hovering a row under a branch.
+   Fumadocs fills the whole row, from the sidebar's edge -- which under a
+   branch means the fill runs across the rule and swallows the lit segment
+   beside the current page. The fill is redrawn here to begin on the far side
+   of the rule, so the branch stays one unbroken line with rows hanging off
+   it.
+
+   It is a pseudo-element rather than a clipped background because a clipped
+   background keeps the row's own corners, and the corner that matters -- the
+   one beside the rule -- would then be square. `isolation` keeps it under
+   the row's text without sending it behind the sidebar. A row is recognised
+   by the indentation Fumadocs writes inline, the one thing every kind of row
+   has: page, folder, and folder with an index page. */
+:is(#nd-sidebar, #nd-sidebar-mobile) div[id^='base-ui-'] [style*='padding-inline-start'] {
+  isolation: isolate;
+  /* room for the fill to start after the rule and still pad the icon */
+  padding-inline-start: calc(var(--fd-branch) + 1rem) !important;
+}
+
+:is(#nd-sidebar, #nd-sidebar-mobile) div[id^='base-ui-'] [style*='padding-inline-start']:hover {
+  background-color: transparent;
+}
+
+:is(#nd-sidebar, #nd-sidebar-mobile) div[id^='base-ui-'] [style*='padding-inline-start']::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-block: 0;
+  inset-inline: calc(var(--fd-branch) + 0.5rem) 0;
+  border-radius: 0.5rem;
+  transition: background-color 150ms;
+}
+
+:is(#nd-sidebar, #nd-sidebar-mobile)
+  div[id^='base-ui-']
+  [style*='padding-inline-start']:hover::after {
+  background-color: color-mix(in oklab, var(--color-fd-accent) 70%, transparent);
 }
