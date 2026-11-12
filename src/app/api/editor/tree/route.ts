@@ -1,7 +1,7 @@
 import { readTree } from '@/lib/editor/content';
 import { handler } from '@/lib/editor/respond';
-import { docsRoute } from '@/lib/shared';
+import { docsBaseFor, readSiteConfig } from '@/lib/site-config';
 
 export const dynamic = 'force-dynamic';
 
-export const GET = handler(async () => ({ tree: await readTree(docsRoute) }));
+export const GET = handler(async () => ({ tree: await readTree(docsBaseFor(readSiteConfig())) }));

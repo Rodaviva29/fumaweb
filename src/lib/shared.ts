@@ -117,6 +117,16 @@ export function isExternalUrl(url: string): boolean {
 }
 
 /**
+ * Written in the footer's credit text where a heart should be drawn:
+ * `Desenhado com muito {heart} por Acme`.
+ *
+ * A token rather than the emoji, because the heart is an icon the site
+ * colours -- grey at rest, the accent while the line is hovered -- and an
+ * emoji is a picture that takes no colour at all.
+ */
+export const HEART_TOKEN = '{heart}';
+
+/**
  * Wikis the Magic Import offers as one click, so the common case is not a
  * URL somebody has to remember.
  *

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { customCssFor, normalise, startUrlFor } from './site-config';
+import { customCssFor, isSectionHidden, normalise, startUrlFor } from './site-config';
 
 describe('navbar links', () => {
   it('reads a link saved before styles existed as a plain link', () => {
@@ -51,7 +51,7 @@ describe('home', () => {
   it('shows the home page and starts at /docs by default', () => {
     const config = normalise({});
 
-    expect(config.home).toEqual({ redirect: '', startUrl: '' });
+    expect(config.home).toMatchObject({ redirect: '', startUrl: '', docsAtRoot: false });
     expect(startUrlFor(config)).toBe('/docs');
   });
 
@@ -118,5 +118,30 @@ describe('footer credit', () => {
       credit: 'Feito pela Acme',
       creditUrl: 'https://example.com',
     });
+  });
+});
+
+describe('home sections', () => {
+  it('shows everything until something is switched off', () => {
+    const config = normalise({});
+
+    expect(config.home).toMatchObject({
+      showPopular: true,
+      showSections: true,
+      foldersOnly: false,
+      hiddenSections: [],
+      showRecent: true,
+      showHelp: true,
+    });
+    expect(isSectionHidden(config, 'guides')).toBe(false);
+  });
+
+  it('hides a section by folder name, however the tree qualifies it', () => {
+    const config = normalise({ home: { hiddenSections: ['guides', 'guides', 7] } });
+
+    expect(config.home.hiddenSections).toEqual(['guides']);
+    expect(isSectionHidden(config, 'guides')).toBe(true);
+    expect(isSectionHidden(config, 'pt-br:guides')).toBe(true);
+    expect(isSectionHidden(config, 'root')).toBe(false);
   });
 });

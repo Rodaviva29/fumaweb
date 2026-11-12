@@ -10,7 +10,18 @@
   },
   "home": {
     "redirect": "",
-    "startUrl": ""
+    "startUrl": "",
+    "docsAtRoot": false,
+    "startLabel": "",
+    "helpUrl": "",
+    "helpLabel": "",
+    "showPopular": true,
+    "showSections": true,
+    "foldersOnly": false,
+    "hiddenSections": [],
+    "showRecent": true,
+    "showHelp": true,
+    "css": ""
   },
   "theme": {
     "accentColor": "#f59e0b"

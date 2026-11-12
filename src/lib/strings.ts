@@ -80,6 +80,8 @@ const en = {
     words: (count: number) => `${count.toLocaleString('en')} words`,
     minRead: (minutes: number) => `${minutes} min read`,
     rename: 'Rename',
+    folderIcon: 'Folder icon',
+    folderIconHint: 'Shown beside the folder in the sidebar and on its home page card.',
     duplicate: 'Duplicate',
     delete: 'Delete',
     cancel: 'Cancel',
@@ -391,6 +393,7 @@ const en = {
 
     tabs: {
       site: 'Site',
+      home: 'Home page',
       navbar: 'Navbar',
       footer: 'Footer',
       pages: 'Pages',
@@ -424,6 +427,11 @@ const en = {
       showNameHint: 'Turn off when the logo already spells the name out.',
       home: 'Home page',
       homeHint: 'What the address / does.',
+      docsAtRoot: 'Documentation without /docs',
+      docsAtRootHint:
+        'Pages answer at /guides/intro instead of /docs/guides/intro, and the docs index becomes the front page. The old /docs addresses redirect.',
+      docsAtRootNote:
+        'Top-level folders named editor, api or og cannot be reached this way.',
       homeRedirect: 'Redirect / to',
       homeRedirectHint:
         'A path such as /docs, or a full URL. Empty shows the home page with the sections.',
@@ -445,6 +453,36 @@ const en = {
           hint: 'The cooler, blue-tinted dark of wiki.example.com, which runs on GitBook.',
         },
       },
+    },
+
+    home: {
+      replaced:
+        'The documentation is served without /docs, so its index is the front page and there is no home page to configure.',
+      redirected: 'The address / is redirected, so the home page below is not shown to anyone.',
+      buttons: 'Buttons',
+      startLabel: 'Start button label',
+      startLabelHint: 'Empty uses "Start here".',
+      helpUrl: 'Help button link',
+      helpUrlHint:
+        'The first button of the closing panel. Empty uses the GitHub repository from the Navbar tab.',
+      helpLabel: 'Help button label',
+      helpLabelHint: 'Empty uses "Open an issue".',
+      sections: 'Sections',
+      sectionsHint: 'What the home page shows, top to bottom.',
+      popular: 'Shortcuts under the search',
+      popularHint: 'A few page links below the hero.',
+      cards: 'Documentation sections',
+      cardsHint: 'A band of cards per top-level folder.',
+      foldersOnly: 'Top-level folders only',
+      foldersOnlyHint:
+        'One card per top-level folder in a single band, instead of a band per folder with a card for everything inside it.',
+      rootSection: 'Loose pages',
+      recent: 'Recently updated',
+      help: 'Closing panel',
+      helpHint: 'The "can\'t find what you need?" box with the two buttons.',
+      css: 'Custom CSS',
+      cssHint:
+        'Loaded after the site\'s own styles, on the home page only. The page is #home; its parts are #home-hero, .home-section, #home-recent and #home-help.',
     },
 
     navbar: {
@@ -479,7 +517,9 @@ const en = {
       showCredit: 'Credit line',
       showCreditHint: 'The line opposite the copyright, "Built with Fumadocs" by default.',
       credit: 'Credit text',
-      creditHint: 'Empty uses "Built with Fumadocs".',
+      creditHint:
+        'Empty uses "Built with Fumadocs". Write {heart} where a heart should be drawn: grey, and the accent colour on hover.',
+      creditHeart: 'Insert heart',
       creditPlaceholder: 'Built with Fumadocs',
       creditUrl: 'Credit link',
       creditUrlHint: 'Where the text above leads. Empty leaves it as plain text.',
@@ -702,6 +742,8 @@ const ptBr: Strings = {
     words: (count: number) => `${count.toLocaleString('pt-BR')} palavras`,
     minRead: (minutes: number) => `${minutes} min de leitura`,
     rename: 'Renomear',
+    folderIcon: 'Ícone da pasta',
+    folderIconHint: 'Aparece ao lado da pasta na barra lateral e no cartão dela na página inicial.',
     duplicate: 'Duplicar',
     delete: 'Excluir',
     cancel: 'Cancelar',
@@ -971,6 +1013,7 @@ const ptBr: Strings = {
 
     tabs: {
       site: 'Site',
+      home: 'Página inicial',
       navbar: 'Navbar',
       footer: 'Rodapé',
       pages: 'Páginas',
@@ -1004,6 +1047,11 @@ const ptBr: Strings = {
       showNameHint: 'Desative quando o logo já traz o nome escrito.',
       home: 'Página inicial',
       homeHint: 'O que o endereço / faz.',
+      docsAtRoot: 'Documentação sem /docs',
+      docsAtRootHint:
+        'As páginas respondem em /guides/intro em vez de /docs/guides/intro, e o índice da documentação vira a página inicial. Os endereços antigos com /docs redirecionam.',
+      docsAtRootNote:
+        'Pastas de primeiro nível chamadas editor, api ou og não ficam acessíveis assim.',
       homeRedirect: 'Redirecionar / para',
       homeRedirectHint:
         'Um caminho como /docs, ou uma URL completa. Vazio mostra a página inicial com as seções.',
@@ -1026,6 +1074,37 @@ const ptBr: Strings = {
           hint: 'O escuro mais frio, puxado para o azul, do wiki.example.com, que roda no GitBook.',
         },
       },
+    },
+
+    home: {
+      replaced:
+        'A documentação está sendo servida sem /docs, então o índice dela é a página inicial e não há página inicial para configurar.',
+      redirected:
+        'O endereço / está sendo redirecionado, então a página inicial abaixo não é mostrada a ninguém.',
+      buttons: 'Botões',
+      startLabel: 'Texto do botão de início',
+      startLabelHint: 'Vazio usa "Começar aqui".',
+      helpUrl: 'Link do botão de ajuda',
+      helpUrlHint:
+        'O primeiro botão do painel final. Vazio usa o repositório do GitHub da aba Navbar.',
+      helpLabel: 'Texto do botão de ajuda',
+      helpLabelHint: 'Vazio usa "Abrir uma issue".',
+      sections: 'Seções',
+      sectionsHint: 'O que a página inicial mostra, de cima para baixo.',
+      popular: 'Atalhos abaixo da busca',
+      popularHint: 'Alguns links de páginas abaixo do hero.',
+      cards: 'Seções da documentação',
+      cardsHint: 'Uma faixa de cartões por pasta de primeiro nível.',
+      foldersOnly: 'Só as pastas principais',
+      foldersOnlyHint:
+        'Um cartão por pasta de primeiro nível numa única faixa, em vez de uma faixa por pasta com um cartão para cada coisa dentro dela.',
+      rootSection: 'Páginas soltas',
+      recent: 'Atualizado recentemente',
+      help: 'Painel final',
+      helpHint: 'A caixa "não encontrou o que procurava?" com os dois botões.',
+      css: 'CSS personalizado',
+      cssHint:
+        'Carregado depois dos estilos do site, só na página inicial. A página é #home; as partes são #home-hero, .home-section, #home-recent e #home-help.',
     },
 
     navbar: {
@@ -1060,7 +1139,9 @@ const ptBr: Strings = {
       showCredit: 'Linha de crédito',
       showCreditHint: 'A linha ao lado dos direitos autorais, "Feito com Fumadocs" por padrão.',
       credit: 'Texto do crédito',
-      creditHint: 'Vazio usa "Feito com Fumadocs".',
+      creditHint:
+        'Vazio usa "Feito com Fumadocs". Escreva {heart} onde um coração deve aparecer: cinza, e na cor de destaque ao passar o mouse.',
+      creditHeart: 'Inserir coração',
       creditPlaceholder: 'Feito com Fumadocs',
       creditUrl: 'Link do crédito',
       creditUrlHint: 'Para onde o texto acima leva. Vazio deixa como texto simples.',

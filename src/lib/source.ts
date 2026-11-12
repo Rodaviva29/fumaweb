@@ -6,12 +6,12 @@ import path from 'node:path';
 
 import { localMd } from '@fumadocs/local-md';
 import { defineI18n } from 'fumadocs-core/i18n';
-import { dynamicLoader, llms, type LoaderPlugin } from 'fumadocs-core/source';
+import { createGetUrl, dynamicLoader, llms, type LoaderPlugin } from 'fumadocs-core/source';
 import { lucideIconsPlugin } from 'fumadocs-core/source/lucide-icons';
 import { metaSchema, pageSchema } from 'fumadocs-core/source/schema';
 import { z } from 'zod';
 import { FALLBACK_LOCALE, docsRoute } from './shared';
-import { readSiteConfig } from './site-config';
+import { docsBaseFor, readSiteConfig } from './site-config';
 
 /**
  * The data behind the published site, read from `content/docs` **at request
@@ -114,6 +114,12 @@ const docsSource = docs.dynamicSource();
 const docsLoader = dynamicLoader(docsSource, {
   baseUrl: docsRoute,
   i18n: i18nEnabled ? i18n : undefined,
+  // Built per call rather than fixed by `baseUrl`, because the base is a
+  // setting: with the `/docs` prefix turned off every page URL starts at `/`.
+  // The page tree caches what this returns, so saving the settings
+  // invalidates the content -- see the config route.
+  url: (slugs, locale) =>
+    createGetUrl(docsBaseFor(readSiteConfig()), i18nEnabled ? i18n : undefined)(slugs, locale),
   plugins: [lucideIconsPlugin(), withoutDrafts()],
 });
 

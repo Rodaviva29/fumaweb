@@ -5,6 +5,8 @@ import {
   Check,
   FileText,
   Globe,
+  Heart,
+  Home,
   Languages,
   Loader2,
   Minus,
@@ -24,6 +26,7 @@ import { Logomark } from '@/components/site/logo';
 import {
   DARK_PRESETS,
   DEFAULT_FAVICON,
+  HEART_TOKEN,
   LOCALES,
   NAV_LINK_STYLES,
   WIKI_PRESETS,
@@ -36,6 +39,7 @@ import { useEditorStore } from '../store';
 
 type TabId =
   | 'site'
+  | 'home'
   | 'navbar'
   | 'footer'
   | 'pages'
@@ -47,6 +51,7 @@ type TabId =
 /** Icons only: the labels are translated, so they come from the dictionary. */
 const TABS: { id: TabId; icon: typeof Globe }[] = [
   { id: 'site', icon: Globe },
+  { id: 'home', icon: Home },
   { id: 'navbar', icon: Minus },
   { id: 'footer', icon: PanelBottom },
   { id: 'pages', icon: FileText },
@@ -168,6 +173,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
 
             <div role="tabpanel" className="flex-1 space-y-6 overflow-y-auto p-5">
               {tab === 'site' ? <SiteTab draft={draft} patch={patch} /> : null}
+              {tab === 'home' ? <HomeTab draft={draft} patch={patch} /> : null}
               {tab === 'navbar' ? <NavbarTab draft={draft} patch={patch} /> : null}
               {tab === 'footer' ? <FooterTab draft={draft} patch={patch} /> : null}
               {tab === 'pages' ? <PagesTab draft={draft} patch={patch} /> : null}
@@ -293,28 +299,6 @@ function SiteTab({ draft, patch }: TabProps) {
         ) : null}
       </Section>
 
-      <Section title={t.home} hint={t.homeHint}>
-        <Field label={t.homeRedirect} hint={t.homeRedirectHint}>
-          <Input
-            value={draft.home.redirect}
-            onChange={(redirect) => patch({ home: { ...draft.home, redirect } })}
-            placeholder="/docs"
-            mono
-          />
-        </Field>
-        {/* a button on a page nobody is shown has nowhere to lead */}
-        {draft.home.redirect.trim() ? null : (
-          <Field label={t.startUrl} hint={t.startUrlHint}>
-            <Input
-              value={draft.home.startUrl}
-              onChange={(startUrl) => patch({ home: { ...draft.home, startUrl } })}
-              placeholder="/docs"
-              mono
-            />
-          </Field>
-        )}
-      </Section>
-
       <Section title={t.theme}>
         <Field label={t.accent} hint={t.accentHint}>
           <div className="flex items-center gap-2">
@@ -339,6 +323,161 @@ function SiteTab({ draft, patch }: TabProps) {
           onChange={(darkPreset) => patch({ theme: { ...draft.theme, darkPreset } })}
         />
       </Section>
+    </>
+  );
+}
+
+/**
+ * The home page: what `/` does, and what the page shows when it is shown.
+ *
+ * The first section decides whether there is a home page at all -- the docs
+ * can take `/` over, or `/` can redirect -- and the rest is hidden or flagged
+ * accordingly, rather than offering switches for a page nobody will see.
+ */
+function HomeTab({ draft, patch }: TabProps) {
+  const site = useStrings().settings.site;
+  const t = useStrings().settings.home;
+  const tree = useEditorStore((state) => state.tree);
+  const home = draft.home;
+  const set = (next: Partial<SiteConfig['home']>) => patch({ home: { ...home, ...next } });
+
+  // The bands the home page can draw: loose pages at the root, then one per
+  // top-level folder -- the same reading of the tree as `getWikiSections`.
+  const sections = [
+    ...(tree.some((entry) => entry.kind === 'page' && !/^index\.mdx?$/i.test(entry.name))
+      ? [{ id: 'root', title: t.rootSection }]
+      : []),
+    ...tree
+      .filter((entry) => entry.kind === 'folder')
+      .map((entry) => ({ id: entry.name, title: entry.title })),
+  ];
+
+  const toggleSection = (id: string, shown: boolean) =>
+    set({
+      hiddenSections: shown
+        ? home.hiddenSections.filter((hidden) => hidden !== id)
+        : [...new Set([...home.hiddenSections, id])],
+    });
+
+  return (
+    <>
+      <Section title={site.home} hint={site.homeHint}>
+        <Toggle
+          label={site.docsAtRoot}
+          hint={site.docsAtRootHint}
+          checked={home.docsAtRoot}
+          onChange={(docsAtRoot) => set({ docsAtRoot })}
+        />
+        {home.docsAtRoot ? (
+          <p className="text-xs text-fd-muted-foreground">{site.docsAtRootNote}</p>
+        ) : (
+          <Field label={site.homeRedirect} hint={site.homeRedirectHint}>
+            <Input
+              value={home.redirect}
+              onChange={(redirect) => set({ redirect })}
+              placeholder="/docs"
+              mono
+            />
+          </Field>
+        )}
+      </Section>
+
+      {home.docsAtRoot ? (
+        <p className="text-sm text-fd-muted-foreground">{t.replaced}</p>
+      ) : (
+        <>
+          {home.redirect.trim() ? (
+            <p className="rounded-lg border border-fd-warning/30 bg-fd-warning/10 px-3 py-2 text-xs text-fd-warning">
+              {t.redirected}
+            </p>
+          ) : null}
+
+          <Section title={t.buttons}>
+            <Field label={site.startUrl} hint={site.startUrlHint}>
+              <Input
+                value={home.startUrl}
+                onChange={(startUrl) => set({ startUrl })}
+                placeholder="/docs"
+                mono
+              />
+            </Field>
+            <Field label={t.startLabel} hint={t.startLabelHint}>
+              <Input value={home.startLabel} onChange={(startLabel) => set({ startLabel })} />
+            </Field>
+            <Field label={t.helpUrl} hint={t.helpUrlHint}>
+              <Input
+                value={home.helpUrl}
+                onChange={(helpUrl) => set({ helpUrl })}
+                placeholder={draft.navigation.githubUrl || 'https://discord.gg/…'}
+                mono
+              />
+            </Field>
+            <Field label={t.helpLabel} hint={t.helpLabelHint}>
+              <Input value={home.helpLabel} onChange={(helpLabel) => set({ helpLabel })} />
+            </Field>
+          </Section>
+
+          <Section title={t.sections} hint={t.sectionsHint}>
+            <Toggle
+              label={t.popular}
+              hint={t.popularHint}
+              checked={home.showPopular}
+              onChange={(showPopular) => set({ showPopular })}
+            />
+            <Toggle
+              label={t.cards}
+              hint={t.cardsHint}
+              checked={home.showSections}
+              onChange={(showSections) => set({ showSections })}
+            />
+            {home.showSections ? (
+              <div className="ms-6">
+                <Toggle
+                  label={t.foldersOnly}
+                  hint={t.foldersOnlyHint}
+                  checked={home.foldersOnly}
+                  onChange={(foldersOnly) => set({ foldersOnly })}
+                />
+              </div>
+            ) : null}
+            {home.showSections && sections.length > 0 ? (
+              <div className="ms-6 space-y-2 border-s border-fd-border ps-3">
+                {sections
+                  // loose pages are not a folder, so that view never draws them
+                  .filter((section) => !(home.foldersOnly && section.id === 'root'))
+                  .map((section) => (
+                  <Toggle
+                    key={section.id}
+                    label={section.title}
+                    checked={!home.hiddenSections.includes(section.id)}
+                    onChange={(shown) => toggleSection(section.id, shown)}
+                  />
+                ))}
+              </div>
+            ) : null}
+            <Toggle
+              label={t.recent}
+              checked={home.showRecent}
+              onChange={(showRecent) => set({ showRecent })}
+            />
+            <Toggle
+              label={t.help}
+              hint={t.helpHint}
+              checked={home.showHelp}
+              onChange={(showHelp) => set({ showHelp })}
+            />
+          </Section>
+
+          <Section title={t.css} hint={t.cssHint}>
+            <CodeArea
+              label={t.css}
+              value={home.css}
+              onChange={(css) => set({ css })}
+              placeholder={'#home-hero h1 {\n  letter-spacing: 0;\n}'}
+            />
+          </Section>
+        </>
+      )}
     </>
   );
 }
@@ -442,11 +581,25 @@ function FooterTab({ draft, patch }: TabProps) {
         {footer.showCredit ? (
           <>
             <Field label={t.credit} hint={t.creditHint}>
-              <Input
-                value={footer.credit}
-                onChange={(credit) => set({ credit })}
-                placeholder={t.creditPlaceholder}
-              />
+              <div className="flex items-center gap-2">
+                <Input
+                  value={footer.credit}
+                  onChange={(credit) => set({ credit })}
+                  placeholder={t.creditPlaceholder}
+                />
+                {/* writes the token, so nobody has to remember how it is spelt */}
+                <button
+                  type="button"
+                  title={t.creditHeart}
+                  aria-label={t.creditHeart}
+                  onClick={() =>
+                    set({ credit: `${footer.credit.trimEnd()} ${HEART_TOKEN} `.trimStart() })
+                  }
+                  className="shrink-0 rounded-md p-1.5 text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-primary"
+                >
+                  <Heart className="size-3.5" />
+                </button>
+              </div>
             </Field>
             {/* the default line carries its own link */}
             {footer.credit.trim() ? (

@@ -102,6 +102,43 @@ export interface SiteConfig {
     redirect: string;
     /** Where the home page's "start" buttons lead. Empty means `/docs`. */
     startUrl: string;
+    /**
+     * Serve the documentation without the `/docs` prefix: `/guides/intro`
+     * rather than `/docs/guides/intro`, with the docs index as the front
+     * page. The old addresses redirect. See `docs-path.ts`.
+     */
+    docsAtRoot: boolean;
+    /** The hero's main button. Empty uses the built-in "Start here". */
+    startLabel: string;
+    /**
+     * The closing panel's first button. Empty falls back to the GitHub
+     * repository, and with neither the button is not drawn.
+     */
+    helpUrl: string;
+    /** Its label. Empty uses the built-in "Open an issue". */
+    helpLabel: string;
+    /** The shortcut links under the hero. */
+    showPopular: boolean;
+    /** The cards, one band per top-level folder. */
+    showSections: boolean;
+    /**
+     * Draw one card per top-level folder, in a single band, instead of a band
+     * per folder holding a card for each thing inside it. For a wiki with many
+     * folders, where the full listing makes the home page a sitemap.
+     */
+    foldersOnly: boolean;
+    /**
+     * Sections left out of the home page, by folder name -- `root` is the
+     * band of loose pages. A list of what is hidden rather than what is
+     * shown, so a folder created later appears without anyone listing it.
+     */
+    hiddenSections: string[];
+    /** The "recently updated" list. */
+    showRecent: boolean;
+    /** The closing "can't find what you need?" panel. */
+    showHelp: boolean;
+    /** CSS added after the site's own, on the home page only. */
+    css: string;
   };
   theme: {
     /** CSS colour applied as the Fumadocs accent, or '' to keep the preset. */
@@ -195,7 +232,21 @@ export const DEFAULT_CONFIG: SiteConfig = {
     logo: '',
     showName: true,
   },
-  home: { redirect: '', startUrl: '' },
+  home: {
+    redirect: '',
+    startUrl: '',
+    docsAtRoot: false,
+    startLabel: '',
+    helpUrl: '',
+    helpLabel: '',
+    showPopular: true,
+    showSections: true,
+    foldersOnly: false,
+    hiddenSections: [],
+    showRecent: true,
+    showHelp: true,
+    css: '',
+  },
   theme: { accentColor: '', darkPreset: 'default' },
   navigation: {
     githubUrl: '',
@@ -412,6 +463,19 @@ export function normalise(input: unknown): SiteConfig {
     home: {
       redirect: homeRedirect(home.redirect),
       startUrl: linkUrl(home.startUrl),
+      docsAtRoot: flag(home.docsAtRoot, false),
+      startLabel: text(home.startLabel, ''),
+      helpUrl: linkUrl(home.helpUrl),
+      helpLabel: text(home.helpLabel, ''),
+      showPopular: flag(home.showPopular, true),
+      showSections: flag(home.showSections, true),
+      foldersOnly: flag(home.foldersOnly, false),
+      hiddenSections: Array.isArray(home.hiddenSections)
+        ? [...new Set(home.hiddenSections.filter((id): id is string => typeof id === 'string'))]
+        : [],
+      showRecent: flag(home.showRecent, true),
+      showHelp: flag(home.showHelp, true),
+      css: css(home.css),
     },
     theme: {
       accentColor: text(theme.accentColor, DEFAULT_CONFIG.theme.accentColor),
@@ -475,9 +539,28 @@ export function faviconFor(config: SiteConfig): string {
   return config.site.favicon || DEFAULT_FAVICON;
 }
 
+/**
+ * The address the documentation starts at: `/docs`, or `/` with the prefix
+ * turned off. Every page URL is built on it.
+ */
+export function docsBaseFor(config: SiteConfig): string {
+  return config.home.docsAtRoot ? '/' : docsRoute;
+}
+
+/**
+ * Whether a home-page section is switched off in Settings.
+ *
+ * Matched on the last part of the id: the page tree names a top-level folder
+ * by its directory, and qualifies it with the language when there are several.
+ */
+export function isSectionHidden(config: SiteConfig, id: string): boolean {
+  const name = id.split(/[:/]/).pop() ?? id;
+  return config.home.hiddenSections.includes(id) || config.home.hiddenSections.includes(name);
+}
+
 /** Where the home page's "start" buttons lead. */
 export function startUrlFor(config: SiteConfig): string {
-  return config.home.startUrl || docsRoute;
+  return config.home.startUrl || docsBaseFor(config);
 }
 
 /**
