@@ -1,10 +1,13 @@
 import 'server-only';
 
+import fs from 'node:fs';
+import path from 'node:path';
 import type { ReactNode } from 'react';
 import type * as PageTree from 'fumadocs-core/page-tree';
 import { fileUpdatedAt } from './page-meta';
-import { docsBaseFor, readSiteConfig } from './site-config';
+import { docsIndexFor, readSiteConfig } from './site-config';
 import { getSource } from './source';
+import { strings } from './strings';
 
 /**
  * The data behind the wiki home page.
@@ -99,17 +102,43 @@ function toCard(node: PageTree.Node): WikiCard | null {
 }
 
 /**
+ * What the documentation as a whole is called: the heading over the loose
+ * pages, the first navbar link, the first footer column.
+ *
+ * The root `meta.json` title when somebody wrote one -- it is theirs, and is
+ * shown as written in every language. Without one the page tree falls back
+ * to a fixed English word, which is how a Portuguese site came to say
+ * "Documentation"; the fallback here is the interface's own word for it, in
+ * the language being read.
+ */
+function rootTitle(tree: PageTree.Root, locale?: string | null): ReactNode {
+  const language = locale ?? readSiteConfig().i18n.defaultLocale;
+
+  try {
+    const file = path.join(/*turbopackIgnore: true*/ process.cwd(), 'content', 'docs', 'meta.json');
+    const meta: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const title = (meta as { title?: unknown } | null)?.title;
+
+    if (typeof title === 'string' && title.trim() !== '') return tree.name;
+  } catch {
+    // no root meta.json, or not JSON: there is no title of the author's
+  }
+
+  return strings(language).home.docsTitle;
+}
+
+/**
  * Sections for the home page.
  *
  * Each top-level folder is a section and its children are the cards. Loose
  * pages at the root are collected into a leading section named after the root
  * meta title, so a flat `content/docs` still produces a usable hub.
  */
-export async function getWikiSections(): Promise<WikiSection[]> {
+export async function getWikiSections(locale?: string | null): Promise<WikiSection[]> {
   const source = await getSource();
   const tree = source.getPageTree();
   const sections: WikiSection[] = [];
-  const docsRoute = docsBaseFor(readSiteConfig());
+  const docsRoute = docsIndexFor(readSiteConfig());
 
   const rootCards = tree.children
     .filter(isPage)
@@ -121,7 +150,7 @@ export async function getWikiSections(): Promise<WikiSection[]> {
   if (rootCards.length > 0) {
     sections.push({
       id: 'root',
-      title: tree.name,
+      title: rootTitle(tree, locale),
       description: tree.description,
       url: docsRoute,
       cards: rootCards,
@@ -158,7 +187,9 @@ export async function getWikiSections(): Promise<WikiSection[]> {
  * card keeps the folder's id, so the home page can leave out the ones
  * switched off in Settings.
  */
-export async function getWikiFolders(): Promise<WikiSection & { ids: string[] }> {
+export async function getWikiFolders(
+  locale?: string | null,
+): Promise<WikiSection & { ids: string[] }> {
   const source = await getSource();
   const tree = source.getPageTree();
 
@@ -169,16 +200,20 @@ export async function getWikiFolders(): Promise<WikiSection & { ids: string[] }>
 
   return {
     id: 'folders',
-    title: tree.name,
+    title: rootTitle(tree, locale),
     description: tree.description,
-    url: docsBaseFor(readSiteConfig()),
+    url: docsIndexFor(readSiteConfig()),
     cards: folders.map((folder) => folder.card),
     ids: folders.map((folder) => folder.id),
   };
 }
 
 /** Which top-level section a page URL falls under, for the "recent" list. */
-function sectionOf(tree: PageTree.Root, url: string): ReactNode | undefined {
+function sectionOf(
+  tree: PageTree.Root,
+  url: string,
+  locale?: string | null,
+): ReactNode | undefined {
   for (const node of tree.children) {
     if (!isFolder(node)) continue;
     if (node.index?.url === url) return node.name;
@@ -194,11 +229,11 @@ function sectionOf(tree: PageTree.Root, url: string): ReactNode | undefined {
     if (found) return node.name;
   }
 
-  return tree.name;
+  return rootTitle(tree, locale);
 }
 
 /** Pages ordered by when their file last changed. See `fileUpdatedAt`. */
-export async function getRecentPages(limit = 5): Promise<RecentPage[]> {
+export async function getRecentPages(limit = 5, locale?: string | null): Promise<RecentPage[]> {
   const source = await getSource();
   const tree = source.getPageTree();
 
@@ -208,7 +243,7 @@ export async function getRecentPages(limit = 5): Promise<RecentPage[]> {
       return {
         title: page.data.title,
         url: page.url,
-        section: sectionOf(tree, page.url),
+        section: sectionOf(tree, page.url, locale),
         updatedAt: fileUpdatedAt(page),
       };
     })
@@ -219,7 +254,7 @@ export async function getRecentPages(limit = 5): Promise<RecentPage[]> {
 /** A handful of pages to offer as shortcuts under the hero search. */
 export async function getPopularPages(limit = 4): Promise<{ title: ReactNode; url: string }[]> {
   const source = await getSource();
-  const docsRoute = docsBaseFor(readSiteConfig());
+  const docsRoute = docsIndexFor(readSiteConfig());
 
   return source
     .getPages()

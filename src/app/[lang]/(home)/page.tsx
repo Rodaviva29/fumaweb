@@ -56,9 +56,9 @@ export default async function HomePage(props: PageProps<'/[lang]'>) {
   const startLabel = home.startLabel || t.home.ctaStart;
   // one await, not three: they each read the same loader output
   const [sections, folders, recent, popular] = await Promise.all([
-    getWikiSections(),
-    getWikiFolders(),
-    getRecentPages(5),
+    getWikiSections(lang),
+    getWikiFolders(lang),
+    getRecentPages(5, lang),
     getPopularPages(4),
   ]);
 

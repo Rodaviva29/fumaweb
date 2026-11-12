@@ -12,6 +12,7 @@
     "redirect": "",
     "startUrl": "",
     "docsAtRoot": false,
+    "keepHome": false,
     "startLabel": "",
     "helpUrl": "",
     "helpLabel": "",

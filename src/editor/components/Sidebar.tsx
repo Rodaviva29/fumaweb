@@ -19,6 +19,7 @@ import { IconPicker } from './IconPicker';
 import { useState } from 'react';
 import { cn } from '@/lib/cn';
 import type { TreeEntry } from '../api';
+import { api } from '../api';
 import { useEditorStore } from '../store';
 
 type DropPosition = 'before' | 'after' | 'inside';
@@ -50,6 +51,7 @@ export function Sidebar() {
   const tree = useEditorStore((state) => state.tree);
   const loading = useEditorStore((state) => state.loadingTree);
   const createEntry = useEditorStore((state) => state.createEntry);
+  const renameRoot = useEditorStore((state) => state.renameRoot);
 
   const [dragging, setDragging] = useState<TreeEntry | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
@@ -65,12 +67,41 @@ export function Sidebar() {
     await createEntry({ kind, dir: '', name });
   };
 
+  // The root has no row of its own to hang a rename on, so it lives up here
+  // with the other root actions. Its current title is read when asked for:
+  // the tree does not carry it, and it is wanted only at this moment.
+  const renameRootTitle = async () => {
+    const current = await api
+      .readMeta('')
+      .then(({ meta }) => meta.title ?? '')
+      .catch(() => '');
+
+    const next = await askText({
+      title: t.editor.renameRoot,
+      label: t.editor.name,
+      initial: current,
+      placeholder: t.home.docsTitle,
+      confirmLabel: t.editor.rename,
+      hint: () => t.editor.renameRootHint,
+    });
+    if (next === null) return;
+    await renameRoot(next);
+  };
+
   return (
     <aside className="flex w-72 shrink-0 flex-col border-e border-fd-border bg-fd-card/40">
       <header className="flex h-11 items-center gap-1 border-b border-fd-border px-3">
         <h2 className="flex-1 text-xs font-medium tracking-wide text-fd-muted-foreground uppercase">
           {t.editor.pages}
         </h2>
+        <button
+          type="button"
+          title={t.editor.renameRoot}
+          onClick={() => void renameRootTitle()}
+          className="rounded-md p-1 text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground"
+        >
+          <Pencil className="size-4" />
+        </button>
         <button
           type="button"
           title={t.editor.newPageRoot}

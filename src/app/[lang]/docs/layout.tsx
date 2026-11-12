@@ -14,7 +14,7 @@ import { getSource } from '@/lib/source';
 export default async function Layout({ children, params }: LayoutProps<'/[lang]/docs'>) {
   const locale = resolveLocale((await params).lang);
   const lang = sourceLocale(locale);
-  const [source, base] = await Promise.all([getSource(), baseOptions()]);
+  const [source, base] = await Promise.all([getSource(), baseOptions(locale)]);
 
   return (
     <MaintenanceGate>
