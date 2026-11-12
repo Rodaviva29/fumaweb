@@ -4,9 +4,12 @@ import {
   DEFAULT_FAVICON,
   FALLBACK_LOCALE,
   LOCALE_CODES,
+  docsRoute,
   isDarkPreset,
+  isNavLinkStyle,
   type DarkPreset,
   type Locale,
+  type NavLinkStyle,
 } from './shared';
 
 export {
@@ -17,6 +20,7 @@ export {
   localeLabel,
   type DarkPreset,
   type Locale,
+  type NavLinkStyle,
 } from './shared';
 
 import fs from 'node:fs';
@@ -51,6 +55,16 @@ export const CONFIG_FILE = process.env.FUMAWEB_CONFIG_FILE
   ? path.resolve(process.env.FUMAWEB_CONFIG_FILE)
   : SEED_CONFIG_FILE;
 
+/** A custom navbar link: any URL, drawn as text or as a button. */
+export interface NavLink {
+  text: string;
+  /** A path on this site, or a full URL to another one. */
+  url: string;
+  style: NavLinkStyle;
+  /** The button's colour, for the two button styles. Empty uses the accent. */
+  color: string;
+}
+
 export interface SiteConfig {
   site: {
     name: string;
@@ -68,6 +82,26 @@ export interface SiteConfig {
      * served out of `public/`. Empty falls back to the bundled `/icon.svg`.
      */
     favicon: string;
+    /**
+     * Path or URL of the image drawn in the navbar and the footer in place of
+     * the bundled mark. Empty keeps the mark.
+     */
+    logo: string;
+    /**
+     * Write the site name beside the logo. Only consulted when `logo` is set:
+     * an uploaded wordmark already says the name, the bundled mark does not.
+     */
+    showName: boolean;
+  };
+  /** What the address `/` does. */
+  home: {
+    /**
+     * Send `/` somewhere else instead of showing the home page: a path such
+     * as `/docs/intro`, or a full URL. Empty shows the home page.
+     */
+    redirect: string;
+    /** Where the home page's "start" buttons lead. Empty means `/docs`. */
+    startUrl: string;
   };
   theme: {
     /** CSS colour applied as the Fumadocs accent, or '' to keep the preset. */
@@ -84,13 +118,15 @@ export interface SiteConfig {
   };
   navigation: {
     githubUrl: string;
-    links: { text: string; url: string }[];
+    links: NavLink[];
     /** Add a navbar link per top-level folder in `content/docs`. */
     showSectionLinks: boolean;
     /** Every link to `/editor`: the navbar pencil and both footer links. */
     showEditorLink: boolean;
     showSearch: boolean;
     showThemeToggle: boolean;
+    /** CSS added after the site's own, for restyling the navbar. */
+    css: string;
   };
   footer: {
     enabled: boolean;
@@ -105,6 +141,8 @@ export interface SiteConfig {
     links: { text: string; url: string }[];
     /** Bottom line. Empty falls back to "© <year> <site name>". */
     copyright: string;
+    /** CSS added after the site's own, for restyling the footer. */
+    css: string;
   };
   /** The buttons under a page title. */
   pageActions: {
@@ -141,7 +179,10 @@ export const DEFAULT_CONFIG: SiteConfig = {
     title: '',
     url: 'http://localhost:3000',
     favicon: '',
+    logo: '',
+    showName: true,
   },
+  home: { redirect: '', startUrl: '' },
   theme: { accentColor: '', darkPreset: 'default' },
   navigation: {
     githubUrl: '',
@@ -150,6 +191,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
     showEditorLink: true,
     showSearch: true,
     showThemeToggle: true,
+    css: '',
   },
   footer: {
     enabled: true,
@@ -159,6 +201,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
     linksTitle: 'Links',
     links: [],
     copyright: '',
+    css: '',
   },
   pageActions: { copyMarkdown: true, viewOptions: true },
   i18n: { enabled: false, defaultLocale: 'en', locales: ['en'] },
@@ -241,6 +284,33 @@ function text(value: unknown, fallback: string): string {
   return typeof value === 'string' ? value.trim() : fallback;
 }
 
+/**
+ * A link target as somebody would type it.
+ *
+ * `discord.gg/abc` is how an address gets pasted, and left alone it is a
+ * *relative* path -- the browser would look for it under the current page.
+ * Something shaped like a host and nothing else gets the scheme it was
+ * missing; paths, anchors and anything that already has one are untouched.
+ */
+function linkUrl(value: unknown): string {
+  const url = text(value, '');
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+(?:[/?#:]|$)/i.test(url) ? `https://${url}` : url;
+}
+
+/**
+ * Where `/` redirects to. `/` itself is dropped: it would send the home page
+ * to the home page until the browser gave up.
+ */
+function homeRedirect(value: unknown): string {
+  const url = linkUrl(value);
+  return url === '/' ? '' : url;
+}
+
+/** CSS is kept as typed -- only the outer whitespace goes. */
+function css(value: unknown): string {
+  return typeof value === 'string' ? value.replace(/\r\n/g, '\n').trim() : '';
+}
+
 function flag(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback;
 }
@@ -273,6 +343,7 @@ function normaliseI18n(raw: Record<string, unknown>): SiteConfig['i18n'] {
 export function normalise(input: unknown): SiteConfig {
   const root = record(input);
   const site = record(root.site);
+  const home = record(root.home);
   const theme = record(root.theme);
   const navigation = record(root.navigation);
   const footer = record(root.footer);
@@ -288,12 +359,26 @@ export function normalise(input: unknown): SiteConfig {
       ? value
           .map((entry) => {
             const link = record(entry);
-            return { text: text(link.text, ''), url: text(link.url, '') };
+            return { text: text(link.text, ''), url: linkUrl(link.url) };
           })
           .filter((link) => link.text !== '' && link.url !== '')
       : fallback;
 
-  const links = linkList(navigation.links, DEFAULT_CONFIG.navigation.links);
+  // The navbar's links carry how they are drawn as well. A link saved before
+  // that existed has neither field, and reads as the plain link it was.
+  const links: NavLink[] = Array.isArray(navigation.links)
+    ? navigation.links
+        .map((entry) => {
+          const link = record(entry);
+          return {
+            text: text(link.text, ''),
+            url: linkUrl(link.url),
+            style: isNavLinkStyle(link.style) ? link.style : ('link' as const),
+            color: text(link.color, ''),
+          };
+        })
+        .filter((link) => link.text !== '' && link.url !== '')
+    : DEFAULT_CONFIG.navigation.links;
 
   return {
     site: {
@@ -302,6 +387,12 @@ export function normalise(input: unknown): SiteConfig {
       title: text(site.title, ''),
       url: text(site.url, DEFAULT_CONFIG.site.url) || DEFAULT_CONFIG.site.url,
       favicon: text(site.favicon, ''),
+      logo: text(site.logo, ''),
+      showName: flag(site.showName, true),
+    },
+    home: {
+      redirect: homeRedirect(home.redirect),
+      startUrl: linkUrl(home.startUrl),
     },
     theme: {
       accentColor: text(theme.accentColor, DEFAULT_CONFIG.theme.accentColor),
@@ -314,6 +405,7 @@ export function normalise(input: unknown): SiteConfig {
       showEditorLink: flag(navigation.showEditorLink, true),
       showSearch: flag(navigation.showSearch, true),
       showThemeToggle: flag(navigation.showThemeToggle, true),
+      css: css(navigation.css),
     },
     footer: {
       enabled: flag(footer.enabled, true),
@@ -323,6 +415,7 @@ export function normalise(input: unknown): SiteConfig {
       linksTitle: text(footer.linksTitle, DEFAULT_CONFIG.footer.linksTitle),
       links: linkList(footer.links, DEFAULT_CONFIG.footer.links),
       copyright: text(footer.copyright, ''),
+      css: css(footer.css),
     },
     pageActions: {
       copyMarkdown: flag(pageActions.copyMarkdown, true),
@@ -356,6 +449,25 @@ export function browserTitleFor(config: SiteConfig): string {
 
 export function faviconFor(config: SiteConfig): string {
   return config.site.favicon || DEFAULT_FAVICON;
+}
+
+/** Where the home page's "start" buttons lead. */
+export function startUrlFor(config: SiteConfig): string {
+  return config.home.startUrl || docsRoute;
+}
+
+/**
+ * The CSS typed into Settings, navbar first, ready for a `<style>` element.
+ *
+ * `</` is the one sequence that cannot go in verbatim: `</style>` inside the
+ * text would end the element and let the rest be read as markup. A backslash
+ * there is a CSS escape, so the stylesheet still means what was typed.
+ */
+export function customCssFor(config: SiteConfig): string {
+  return [config.navigation.css, config.footer.css]
+    .filter(Boolean)
+    .join('\n')
+    .replace(/<\//g, '<\\/');
 }
 
 /**

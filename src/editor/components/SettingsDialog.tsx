@@ -20,12 +20,15 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { Checkbox } from './Checkbox';
 import { Select } from './Select';
+import { Logomark } from '@/components/site/logo';
 import {
   DARK_PRESETS,
   DEFAULT_FAVICON,
   LOCALES,
+  NAV_LINK_STYLES,
   WIKI_PRESETS,
   type DarkPreset,
+  type NavLinkStyle,
 } from '@/lib/shared';
 import { api, type ImportPlan, type ImportResult, type SiteConfig } from '../api';
 import { useStrings } from '../strings';
@@ -258,10 +261,58 @@ function SiteTab({ draft, patch }: TabProps) {
             mono
           />
         </Field>
-        <FaviconField
+        <ImageField
+          label={t.favicon}
+          hint={t.faviconHint}
+          failed={t.faviconFailed}
+          accept="image/svg+xml,image/png,image/x-icon,image/vnd.microsoft.icon"
           value={draft.site.favicon}
           onChange={(favicon) => patch({ site: { ...draft.site, favicon } })}
+          placeholder={DEFAULT_FAVICON}
+          empty={<img src={DEFAULT_FAVICON} alt="" className="size-5 object-contain" />}
         />
+        <ImageField
+          label={t.logo}
+          hint={t.logoHint}
+          failed={t.logoFailed}
+          accept="image/svg+xml,image/png,image/jpeg,image/webp,image/avif,image/gif"
+          value={draft.site.logo}
+          onChange={(logo) => patch({ site: { ...draft.site, logo } })}
+          placeholder="/logo.svg"
+          empty={<Logomark className="size-5" />}
+        />
+        {/* the bundled mark never spells the name, so there is nothing to
+            turn off until a logo of the author's own is in place */}
+        {draft.site.logo ? (
+          <Toggle
+            label={t.showName}
+            hint={t.showNameHint}
+            checked={draft.site.showName}
+            onChange={(showName) => patch({ site: { ...draft.site, showName } })}
+          />
+        ) : null}
+      </Section>
+
+      <Section title={t.home} hint={t.homeHint}>
+        <Field label={t.homeRedirect} hint={t.homeRedirectHint}>
+          <Input
+            value={draft.home.redirect}
+            onChange={(redirect) => patch({ home: { ...draft.home, redirect } })}
+            placeholder="/docs"
+            mono
+          />
+        </Field>
+        {/* a button on a page nobody is shown has nowhere to lead */}
+        {draft.home.redirect.trim() ? null : (
+          <Field label={t.startUrl} hint={t.startUrlHint}>
+            <Input
+              value={draft.home.startUrl}
+              onChange={(startUrl) => patch({ home: { ...draft.home, startUrl } })}
+              placeholder="/docs"
+              mono
+            />
+          </Field>
+        )}
       </Section>
 
       <Section title={t.theme}>
@@ -338,7 +389,16 @@ function NavbarTab({ draft, patch }: TabProps) {
       </Section>
 
       <Section title={t.customLinks} hint={t.customLinksHint}>
-        <LinkRows links={nav.links} onChange={(links) => set({ links })} />
+        <NavLinkRows links={nav.links} onChange={(links) => set({ links })} />
+      </Section>
+
+      <Section title={t.css} hint={t.cssHint}>
+        <CodeArea
+          label={t.css}
+          value={nav.css}
+          onChange={(css) => set({ css })}
+          placeholder={'#nd-nav, #nd-subnav {\n  border-bottom-color: transparent;\n}'}
+        />
       </Section>
     </>
   );
@@ -399,6 +459,15 @@ function FooterTab({ draft, patch }: TabProps) {
           />
         </Field>
         <LinkRows links={footer.links} onChange={(links) => set({ links })} />
+      </Section>
+
+      <Section title={t.css} hint={t.cssHint}>
+        <CodeArea
+          label={t.css}
+          value={footer.css}
+          onChange={(css) => set({ css })}
+          placeholder={'#site-footer {\n  background: transparent;\n}'}
+        />
       </Section>
     </>
   );
@@ -1069,15 +1138,36 @@ function ImportSummary({ result }: { result: ImportResult }) {
 /* -------------------------------------------------------------------------- */
 
 /**
- * The browser icon.
+ * An image setting: the browser icon, and the logo.
  *
- * A path with an upload beside it, rather than a URL field alone: the icon is
+ * A path with an upload beside it, rather than a URL field alone: the image is
  * usually a file on the author's machine, and the upload route already puts
  * images under `public/`. The preview is a plain `<img>` -- the same way the
  * browser will load it -- so a file that does not decode shows as broken here
  * instead of as a blank tab after saving.
  */
-function FaviconField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+function ImageField({
+  label,
+  hint,
+  failed: failedText,
+  accept,
+  value,
+  onChange,
+  placeholder,
+  empty,
+}: {
+  label: string;
+  hint: string;
+  /** What to say when the upload is refused. */
+  failed: string;
+  /** The MIME types the file picker offers. */
+  accept: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  /** The preview while nothing is set: whatever the site falls back to. */
+  empty: ReactNode;
+}) {
   const t = useStrings().settings.site;
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -1100,18 +1190,18 @@ function FaviconField({ value, onChange }: { value: string; onChange: (value: st
   };
 
   return (
-    <Field label={t.favicon} hint={t.faviconHint}>
+    <Field label={label} hint={hint}>
       <div className="flex items-center gap-2">
         <span className="grid size-8 shrink-0 place-items-center rounded-md border border-fd-border bg-fd-background">
-          <img src={value || DEFAULT_FAVICON} alt="" className="size-5 object-contain" />
+          {value ? <img src={value} alt="" className="size-5 object-contain" /> : empty}
         </span>
 
-        <Input value={value} onChange={onChange} placeholder={DEFAULT_FAVICON} mono />
+        <Input value={value} onChange={onChange} placeholder={placeholder} mono />
 
         <input
           ref={input}
           type="file"
-          accept="image/svg+xml,image/png,image/x-icon,image/vnd.microsoft.icon"
+          accept={accept}
           className="hidden"
           onChange={(event) => void pick(event.target.files?.[0])}
         />
@@ -1143,7 +1233,7 @@ function FaviconField({ value, onChange }: { value: string; onChange: (value: st
         ) : null}
       </div>
 
-      {failed ? <span className="block text-xs text-fd-error">{t.faviconFailed}</span> : null}
+      {failed ? <span className="block text-xs text-fd-error">{failedText}</span> : null}
     </Field>
   );
 }
@@ -1197,6 +1287,123 @@ function LinkRows({
       </button>
       <p className="text-xs text-fd-muted-foreground">{t.note}</p>
     </div>
+  );
+}
+
+type NavLink = SiteConfig['navigation']['links'][number];
+
+/**
+ * The navbar's links: a label and an address like the footer's, plus how each
+ * one is drawn. Two lines per link rather than five fields squeezed into one
+ * -- at this width the address would be left with room for a dozen characters,
+ * and an external URL is the longest thing here.
+ */
+function NavLinkRows({
+  links,
+  onChange,
+}: {
+  links: NavLink[];
+  onChange: (links: NavLink[]) => void;
+}) {
+  const t = useStrings().settings.links;
+
+  const update = (index: number, next: Partial<NavLink>) =>
+    onChange(links.map((item, i) => (i === index ? { ...item, ...next } : item)));
+
+  return (
+    <div className="space-y-2">
+      {links.map((link, index) => (
+        <div key={index} className="space-y-2 rounded-lg border border-fd-border p-2">
+          <div className="flex items-center gap-2">
+            <Input
+              value={link.text}
+              onChange={(text) => update(index, { text })}
+              placeholder={t.label}
+            />
+            <Input
+              value={link.url}
+              onChange={(url) => update(index, { url })}
+              placeholder="https://discord.gg/…"
+              mono
+            />
+            <button
+              type="button"
+              title={t.remove}
+              onClick={() => onChange(links.filter((_, i) => i !== index))}
+              className="shrink-0 rounded-md p-1.5 text-fd-muted-foreground hover:text-fd-error"
+            >
+              <Trash className="size-3.5" />
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Select<NavLinkStyle>
+              value={link.style}
+              onChange={(style) => update(index, { style })}
+              label={t.style}
+              options={NAV_LINK_STYLES.map((style) => ({ value: style, label: t.styles[style] }))}
+              className="w-44 shrink-0"
+            />
+
+            {/* a plain link is drawn in the navbar's own colours */}
+            {link.style === 'link' ? null : (
+              <>
+                <span className="shrink-0 text-xs text-fd-muted-foreground">{t.color}</span>
+                <Input
+                  value={link.color}
+                  onChange={(color) => update(index, { color })}
+                  placeholder={t.colorPlaceholder}
+                  mono
+                />
+                <span
+                  aria-hidden
+                  className="size-7 shrink-0 rounded-md border border-fd-border"
+                  style={{ background: link.color || 'var(--color-fd-primary)' }}
+                />
+              </>
+            )}
+          </div>
+        </div>
+      ))}
+
+      <button
+        type="button"
+        onClick={() => onChange([...links, { text: '', url: '', style: 'link', color: '' }])}
+        className="flex items-center gap-1 rounded-md px-2 py-1 text-sm text-fd-muted-foreground hover:bg-fd-accent"
+      >
+        <Plus className="size-3.5" />
+        {t.add}
+      </button>
+      <p className="text-xs text-fd-muted-foreground">{t.note}</p>
+    </div>
+  );
+}
+
+/** A stylesheet-sized field: monospace, no spellcheck, tall enough for a rule or three. */
+function CodeArea({
+  label,
+  value,
+  onChange,
+  placeholder,
+}: {
+  /** `aria-label`: the section heading above already names it on screen. */
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+}) {
+  return (
+    <textarea
+      aria-label={label}
+      value={value}
+      placeholder={placeholder}
+      onChange={(event) => onChange(event.target.value)}
+      rows={7}
+      spellCheck={false}
+      autoCapitalize="off"
+      autoCorrect="off"
+      className="block w-full resize-y rounded-lg border border-fd-border bg-fd-background px-2.5 py-2 font-mono text-xs leading-5 outline-none focus:border-fd-primary/50"
+    />
   );
 }
 

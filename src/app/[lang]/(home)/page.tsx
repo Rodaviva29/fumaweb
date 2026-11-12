@@ -1,16 +1,16 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { ArrowRight, ArrowUpRight, BookOpen, FileText, LifeBuoy } from 'lucide-react';
 import { HeroSearch } from '@/components/site/hero-search';
 import { maintenanceHidesContent } from '@/components/site/maintenance';
 import { resolveLocale } from '@/lib/locale';
 import { strings } from '@/lib/strings';
 import { cn } from '@/lib/cn';
-import { readSiteConfig } from '@/lib/site-config';
+import { readSiteConfig, startUrlFor } from '@/lib/site-config';
 import { formatUpdatedAt } from '@/lib/page-meta';
 import type { Strings } from '@/lib/strings';
-import { MAIN_LOCALE_SEGMENT, docsRoute } from '@/lib/shared';
+import { MAIN_LOCALE_SEGMENT, isExternalUrl } from '@/lib/shared';
 import {
   getPopularPages,
   getRecentPages,
@@ -37,6 +37,19 @@ export default async function HomePage(props: PageProps<'/[lang]'>) {
   if (!lang) notFound();
   const t = strings(lang);
   const config = readSiteConfig();
+
+  // `/` can be pointed somewhere else in Settings -- a site that is only its
+  // docs has no use for a front page. A path keeps the language it was asked
+  // in, so `/en` lands on `/en/docs` rather than on the main language's.
+  if (config.home.redirect) {
+    const target = config.home.redirect;
+    const prefixed =
+      target.startsWith('/') && !isExternalUrl(target) && lang !== config.i18n.defaultLocale;
+
+    redirect(prefixed ? `/${lang}${target}` : target);
+  }
+
+  const startUrl = startUrlFor(config);
   // one await, not three: they each read the same loader output
   const [sections, recent, popular] = await Promise.all([
     getWikiSections(),
@@ -50,6 +63,7 @@ export default async function HomePage(props: PageProps<'/[lang]'>) {
         name={config.site.name}
         description={config.site.description}
         popular={popular}
+        startUrl={startUrl}
         t={t}
       />
 
@@ -103,7 +117,7 @@ export default async function HomePage(props: PageProps<'/[lang]'>) {
           </section>
         ) : null}
 
-        <HelpCta githubUrl={config.navigation.githubUrl} t={t} />
+        <HelpCta githubUrl={config.navigation.githubUrl} startUrl={startUrl} t={t} />
       </div>
     </>
   );
@@ -113,11 +127,13 @@ function Hero({
   name,
   description,
   popular,
+  startUrl,
   t,
 }: {
   name: string;
   description: string;
   popular: { title: React.ReactNode; url: string }[];
+  startUrl: string;
   t: Strings;
 }) {
   return (
@@ -146,7 +162,7 @@ function Hero({
         {/* One primary action and one secondary, which is all a hero gets. */}
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <Link
-            href={docsRoute}
+            href={startUrl}
             className="inline-flex h-11 items-center gap-2 rounded-full bg-fd-foreground px-5 text-sm font-medium text-fd-background transition-opacity hover:opacity-90"
           >
             {t.home.ctaStart}
@@ -241,7 +257,15 @@ function Card({ card, t }: { card: WikiCard; t: Strings }) {
   );
 }
 
-function HelpCta({ githubUrl, t }: { githubUrl: string; t: Strings }) {
+function HelpCta({
+  githubUrl,
+  startUrl,
+  t,
+}: {
+  githubUrl: string;
+  startUrl: string;
+  t: Strings;
+}) {
   return (
     <section className="py-14">
       <div className="wiki-cta flex flex-col gap-6 rounded-2xl border border-fd-border p-8 md:flex-row md:items-center md:gap-8">
@@ -275,7 +299,7 @@ function HelpCta({ githubUrl, t }: { githubUrl: string; t: Strings }) {
               is the panel's only button, so it takes the filled treatment
               instead of leaving the panel without a primary action. */}
           <Link
-            href={docsRoute}
+            href={startUrl}
             className={cn(
               'inline-flex items-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-medium',
               githubUrl

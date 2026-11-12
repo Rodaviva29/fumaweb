@@ -466,3 +466,51 @@ html > body[data-scroll-locked] {
     color-mix(in oklab, var(--color-fd-primary) 8%, transparent)
   );
 }
+
+/* A custom navbar link drawn as a button (Settings > Navbar > Custom links).
+   The colour comes in as `--nav-button`, set inline when the link has one of
+   its own and falling back to the accent here, so there is one rule for every
+   colour. Both styles carry a border in that colour: the outline is the
+   border and a wash of it, the solid one a fill with its edge picked out a
+   shade lighter -- which is what keeps it from reading as a flat sticker on a
+   dark bar. */
+.nav-button {
+  --nav-button: var(--color-fd-primary);
+  --nav-button-foreground: var(--color-fd-primary-foreground);
+
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid var(--nav-button);
+  border-radius: 0.625rem;
+  padding: 0.375rem 0.625rem 0.375rem 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  white-space: nowrap;
+  transition-property: color, background-color, border-color;
+  transition-duration: 150ms;
+}
+
+.nav-button[data-style='outline'] {
+  border-color: color-mix(in oklab, var(--nav-button) 65%, transparent);
+  background-color: color-mix(in oklab, var(--nav-button) 10%, transparent);
+  /* the colour itself is often too pale or too dark to read as text on the
+     page, so it is pulled towards the foreground */
+  color: color-mix(in oklab, var(--nav-button) 70%, var(--color-fd-foreground));
+}
+
+.nav-button[data-style='outline']:hover {
+  border-color: var(--nav-button);
+  background-color: color-mix(in oklab, var(--nav-button) 18%, transparent);
+}
+
+.nav-button[data-style='solid'] {
+  border-color: color-mix(in oklab, var(--nav-button) 78%, white);
+  background-color: var(--nav-button);
+  color: var(--nav-button-foreground);
+}
+
+.nav-button[data-style='solid']:hover {
+  background-color: color-mix(in oklab, var(--nav-button) 88%, white);
+}

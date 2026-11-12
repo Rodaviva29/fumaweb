@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import { customCssFor, normalise, startUrlFor } from './site-config';
+
+describe('navbar links', () => {
+  it('reads a link saved before styles existed as a plain link', () => {
+    const { links } = normalise({
+      navigation: { links: [{ text: 'Guides', url: '/guides' }] },
+    }).navigation;
+
+    expect(links).toEqual([{ text: 'Guides', url: '/guides', style: 'link', color: '' }]);
+  });
+
+  it('keeps a button style and its colour, and rejects an unknown style', () => {
+    const { links } = normalise({
+      navigation: {
+        links: [
+          { text: 'Loja', url: 'https://loja.example.com', style: 'solid', color: '#2563eb' },
+          { text: 'Discord', url: 'https://discord.gg/abc', style: 'neon' },
+        ],
+      },
+    }).navigation;
+
+    expect(links[0]).toMatchObject({ style: 'solid', color: '#2563eb' });
+    expect(links[1]).toMatchObject({ style: 'link', color: '' });
+  });
+
+  it('gives a pasted host the scheme it is missing, and leaves paths alone', () => {
+    const { links } = normalise({
+      navigation: {
+        links: [
+          { text: 'Discord', url: 'discord.gg/abc' },
+          { text: 'Docs', url: '/docs/intro' },
+          { text: 'Top', url: '#top' },
+          { text: 'Mail', url: 'mailto:oi@example.com' },
+          { text: 'Shop', url: 'https://loja.example.com' },
+        ],
+      },
+    }).navigation;
+
+    expect(links.map((link) => link.url)).toEqual([
+      'https://discord.gg/abc',
+      '/docs/intro',
+      '#top',
+      'mailto:oi@example.com',
+      'https://loja.example.com',
+    ]);
+  });
+});
+
+describe('home', () => {
+  it('shows the home page and starts at /docs by default', () => {
+    const config = normalise({});
+
+    expect(config.home).toEqual({ redirect: '', startUrl: '' });
+    expect(startUrlFor(config)).toBe('/docs');
+  });
+
+  it('drops a redirect of / onto itself', () => {
+    expect(normalise({ home: { redirect: '/' } }).home.redirect).toBe('');
+    expect(normalise({ home: { redirect: ' /docs/intro ' } }).home.redirect).toBe('/docs/intro');
+  });
+});
+
+describe('logo', () => {
+  it('defaults to the bundled mark with the name beside it', () => {
+    expect(normalise({}).site).toMatchObject({ logo: '', showName: true });
+  });
+});
+
+describe('custom CSS', () => {
+  it('joins the navbar and footer CSS, navbar first', () => {
+    const config = normalise({
+      navigation: { css: '#nd-nav { height: 5rem; }' },
+      footer: { css: '#site-footer > a { color: red; }' },
+    });
+
+    expect(customCssFor(config)).toBe(
+      '#nd-nav { height: 5rem; }\n#site-footer > a { color: red; }',
+    );
+  });
+
+  it('cannot close the style element it is written into', () => {
+    const config = normalise({ footer: { css: 'a{}</style><script>alert(1)</script>' } });
+
+    expect(customCssFor(config)).not.toContain('</');
+  });
+
+  it('is empty when nothing is set', () => {
+    expect(customCssFor(normalise({}))).toBe('');
+  });
+});
