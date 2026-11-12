@@ -107,6 +107,13 @@ export const api = {
       body: JSON.stringify({ from, to }),
     }),
 
+  /** Give a folder a new title; its directory follows when it was derived from the old one. */
+  renameFolder: (from: string, title: string) =>
+    send<{ path: string }>('/api/editor/entry', {
+      method: 'PATCH',
+      body: JSON.stringify({ from, title }),
+    }),
+
   readMeta: (dir: string) =>
     send<{ dir: string; meta: MetaFile }>(`/api/editor/meta?dir=${encodeURIComponent(dir)}`),
 

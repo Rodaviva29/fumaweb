@@ -89,3 +89,34 @@ describe('custom CSS', () => {
     expect(customCssFor(normalise({}))).toBe('');
   });
 });
+
+describe('page CSS', () => {
+  it('keeps the maintenance and 404 CSS apart from the chrome', () => {
+    const config = normalise({
+      maintenance: { css: '#maintenance-screen { color: red; }' },
+      notFound: { css: '#not-found { color: blue; }' },
+    });
+
+    expect(config.maintenance.css).toBe('#maintenance-screen { color: red; }');
+    expect(config.notFound.css).toBe('#not-found { color: blue; }');
+    expect(customCssFor(config)).toBe('');
+  });
+});
+
+describe('footer credit', () => {
+  it('shows the default line until one is written', () => {
+    expect(normalise({}).footer).toMatchObject({ showCredit: true, credit: '', creditUrl: '' });
+  });
+
+  it('keeps a custom line, its link, and the switch', () => {
+    const { footer } = normalise({
+      footer: { showCredit: false, credit: 'Feito pela DropMC', creditUrl: 'dropmc.gg' },
+    });
+
+    expect(footer).toMatchObject({
+      showCredit: false,
+      credit: 'Feito pela DropMC',
+      creditUrl: 'https://dropmc.gg',
+    });
+  });
+});

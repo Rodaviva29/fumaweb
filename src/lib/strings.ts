@@ -476,6 +476,13 @@ const en = {
       taglineHint: 'Under the logo. Empty uses the site description.',
       copyright: 'Copyright',
       copyrightHint: (fallback: string) => `Empty uses "${fallback}"`,
+      showCredit: 'Credit line',
+      showCreditHint: 'The line opposite the copyright, "Built with Fumadocs" by default.',
+      credit: 'Credit text',
+      creditHint: 'Empty uses "Built with Fumadocs".',
+      creditPlaceholder: 'Built with Fumadocs',
+      creditUrl: 'Credit link',
+      creditUrlHint: 'Where the text above leads. Empty leaves it as plain text.',
       columns: 'Columns',
       docsSections: 'Docs sections',
       docsSectionsHint: 'A column per top-level folder, with its pages.',
@@ -498,6 +505,11 @@ const en = {
       openWithHint:
         'View as Markdown, open in an AI chat, and Edit on GitHub when a repository is set.',
       note: 'Reading time and the last-updated date stay on the page either way.',
+      notFound: '404 page',
+      notFoundHint: 'Shown for an address that matches no page.',
+      notFoundCss: 'Custom CSS',
+      notFoundCssHint:
+        'Loaded after the site\'s own styles, on the 404 page only. The page is #not-found.',
     },
 
     languages: {
@@ -577,6 +589,9 @@ const en = {
       messagePlaceholder: 'The documentation is briefly offline for maintenance.',
       warning:
         'Maintenance is on. The pages are also marked noindex while it lasts. In a production build the setting is read at build time, so a deployed site needs rebuilding; the dev server picks it up at once.',
+      css: 'Custom CSS',
+      cssHint:
+        'Loaded after the site\'s own styles, on the maintenance notice only. The notice is #maintenance-screen.',
     },
 
     publishing: {
@@ -1042,6 +1057,13 @@ const ptBr: Strings = {
       taglineHint: 'Abaixo do logo. Vazio usa a descrição do site.',
       copyright: 'Direitos autorais',
       copyrightHint: (fallback: string) => `Vazio usa "${fallback}"`,
+      showCredit: 'Linha de crédito',
+      showCreditHint: 'A linha ao lado dos direitos autorais, "Feito com Fumadocs" por padrão.',
+      credit: 'Texto do crédito',
+      creditHint: 'Vazio usa "Feito com Fumadocs".',
+      creditPlaceholder: 'Feito com Fumadocs',
+      creditUrl: 'Link do crédito',
+      creditUrlHint: 'Para onde o texto acima leva. Vazio deixa como texto simples.',
       columns: 'Colunas',
       docsSections: 'Seções da documentação',
       docsSectionsHint: 'Uma coluna por pasta de primeiro nível, com as páginas dela.',
@@ -1064,6 +1086,11 @@ const ptBr: Strings = {
       openWithHint:
         'Ver como Markdown, abrir num chat de IA e Editar no GitHub quando houver um repositório configurado.',
       note: 'O tempo de leitura e a data de atualização continuam na página de qualquer forma.',
+      notFound: 'Página 404',
+      notFoundHint: 'Aparece para um endereço que não corresponde a nenhuma página.',
+      notFoundCss: 'CSS personalizado',
+      notFoundCssHint:
+        'Carregado depois dos estilos do site, só na página 404. A página é #not-found.',
     },
 
     languages: {
@@ -1144,6 +1171,9 @@ const ptBr: Strings = {
       messagePlaceholder: 'A documentação está brevemente fora do ar para manutenção.',
       warning:
         'A manutenção está ligada. As páginas também ficam marcadas como noindex enquanto durar. Num build de produção a configuração é lida na hora do build, então um site publicado precisa ser reconstruído; o servidor de desenvolvimento já pega na hora.',
+      css: 'CSS personalizado',
+      cssHint:
+        'Carregado depois dos estilos do site, só no aviso de manutenção. O aviso é #maintenance-screen.',
     },
 
     publishing: {

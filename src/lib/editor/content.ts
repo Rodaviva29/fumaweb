@@ -5,6 +5,7 @@ import { stringify as stringifyYaml } from 'yaml';
 import { invalidateContent } from '../source';
 import { ContentError } from './errors';
 import { moveHistory, snapshot } from './history';
+import { folderSlugFor, slugify } from '../slug';
 
 /**
  * Server-side filesystem access for the editor.
@@ -445,6 +446,46 @@ export async function moveEntry(from: string, to: string): Promise<{ path: strin
   return contentChanged({ path: toRelative(target) });
 }
 
+/**
+ * Rename a folder: its title, and its directory when that follows the title.
+ *
+ * A folder has two names. The directory is the URL segment and is plain
+ * ASCII; the title in `meta.json` is what the sidebar and the site show, and
+ * is where the accents live. Renaming used to move the directory and leave
+ * the title alone, so typing "Configurações" changed the URL and nothing a
+ * reader could see.
+ */
+export async function renameFolder(from: string, title: string): Promise<{ path: string }> {
+  const source = resolveContentPath(from);
+  const stats = await fs.stat(source).catch(() => null);
+  if (!stats?.isDirectory()) throw new ContentError('Folder not found.', 404);
+
+  const wanted = title.trim();
+  if (!wanted) throw new ContentError('A name is required.', 400);
+
+  const name = path.basename(source);
+  const meta = (await readMeta(source)) ?? {};
+  const slug = folderSlugFor({ name, title: meta.title ?? humanise(name) }, wanted);
+  const target = path.join(/*turbopackIgnore: true*/ path.dirname(source), slug);
+
+  if (target !== source) {
+    resolveContentPath(toRelative(target));
+    // Windows compares names without case, so a folder is "in the way" of
+    // its own re-capitalised name; anything else really is another entry
+    const sameEntry = target.toLowerCase() === source.toLowerCase();
+    if (!sameEntry && (await exists(target))) {
+      throw new ContentError('A folder with that name already exists.', 409);
+    }
+    await fs.rename(source, target);
+  }
+
+  // `pages` first when the file is new, so the folder keeps listing its pages
+  const next: MetaFile = meta.pages ? { ...meta, title: wanted } : { title: wanted, pages: ['...'] };
+  await fs.writeFile(path.join(target, 'meta.json'), `${JSON.stringify(next, null, 2)}\n`, 'utf8');
+
+  return contentChanged({ path: toRelative(target) });
+}
+
 export async function readMetaFile(relativeDir: string): Promise<MetaFile> {
   const dir = resolveContentPath(relativeDir || '.', { allowRoot: true });
   return (await readMeta(dir)) ?? {};
@@ -468,12 +509,4 @@ export function stripPageExtension(name: string): string {
   return name.replace(/\.mdx?$/i, '');
 }
 
-export function slugify(value: string): string {
-  return value
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80);
-}
+export { slugify } from '../slug';

@@ -32,6 +32,9 @@
     "linksTitle": "Links",
     "links": [],
     "copyright": "",
+    "showCredit": true,
+    "credit": "",
+    "creditUrl": "",
     "css": ""
   },
   "pageActions": {
@@ -48,7 +51,11 @@
   "maintenance": {
     "enabled": false,
     "title": "We will be right back",
-    "message": "The documentation is briefly offline for maintenance. Please check back shortly."
+    "message": "The documentation is briefly offline for maintenance. Please check back shortly.",
+    "css": ""
+  },
+  "notFound": {
+    "css": ""
   },
   "publishing": {
     "includeDrafts": false,

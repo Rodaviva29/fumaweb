@@ -153,17 +153,36 @@ export async function SiteFooter({ locale }: { locale?: string | null }) {
       <div className="border-t border-fd-border">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-6 py-5 text-sm text-fd-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <p>{copyright}</p>
-          <p>
-            {t.footer.builtWith}{' '}
-            <a
-              href="https://fumadocs.dev"
-              target="_blank"
-              rel="noreferrer"
-              className="transition-colors hover:text-fd-primary"
-            >
-              Fumadocs
-            </a>
-          </p>
+          {!footer.showCredit ? null : footer.credit ? (
+            // the site's own line, linked only if it was given somewhere to go
+            <p>
+              {footer.creditUrl ? (
+                <a
+                  href={footer.creditUrl}
+                  {...(isExternalUrl(footer.creditUrl)
+                    ? { target: '_blank', rel: 'noreferrer' }
+                    : {})}
+                  className="transition-colors hover:text-fd-primary"
+                >
+                  {footer.credit}
+                </a>
+              ) : (
+                footer.credit
+              )}
+            </p>
+          ) : (
+            <p>
+              {t.footer.builtWith}{' '}
+              <a
+                href="https://fumadocs.dev"
+                target="_blank"
+                rel="noreferrer"
+                className="transition-colors hover:text-fd-primary"
+              >
+                Fumadocs
+              </a>
+            </p>
+          )}
         </div>
       </div>
     </footer>

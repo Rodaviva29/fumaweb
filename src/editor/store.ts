@@ -134,6 +134,7 @@ interface EditorStore {
   }) => Promise<string | null>;
   duplicateEntry: (path: string) => Promise<void>;
   renameEntry: (from: string, name: string) => Promise<void>;
+  renameFolder: (from: string, title: string) => Promise<void>;
   deleteEntry: (path: string) => Promise<void>;
   reorder: (dir: string, orderedNames: string[]) => Promise<void>;
   moveInto: (from: string, dir: string) => Promise<void>;
@@ -365,6 +366,25 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       const { tree } = await api.tree();
       set({ tree });
       await get().open(result.path);
+    } catch (error) {
+      set({ error: messageOf(error) });
+      handleAuthError(error);
+    }
+  },
+
+  renameFolder: async (from, title) => {
+    try {
+      const { path } = await api.renameFolder(from, title);
+      const { tree } = await api.tree();
+      set({ tree });
+
+      // the open page may live under the folder that just moved
+      const active = get().activePath;
+      if (path !== from && active?.startsWith(`${from}/`)) {
+        const moved = `${path}${active.slice(from.length)}`;
+        if (canvasPath === active) canvasPath = moved;
+        set({ activePath: moved });
+      }
     } catch (error) {
       set({ error: messageOf(error) });
       handleAuthError(error);

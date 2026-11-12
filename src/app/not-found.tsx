@@ -1,5 +1,6 @@
 import { HomeLayout } from 'fumadocs-ui/layouts/home';
 import type { Metadata } from 'next';
+import { CustomCss } from '@/components/site/custom-css';
 import { MaintenanceGate } from '@/components/site/maintenance';
 import { NotFoundScreen, type NotFoundSection } from '@/components/site/not-found-screen';
 import { SiteFooter } from '@/components/site/site-footer';
@@ -59,6 +60,9 @@ export default async function NotFound() {
     // titles the notice exists to withhold.
     <MaintenanceGate>
       <HomeLayout {...base} className="flex-1">
+        {/* inside the gate: during maintenance the notice replaces this page,
+            and its own CSS is the one that should apply */}
+        <CustomCss css={config.notFound.css} />
         <NotFoundScreen defaultLocale={config.i18n.defaultLocale} sections={sections} />
       </HomeLayout>
 
