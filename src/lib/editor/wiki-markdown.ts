@@ -306,6 +306,7 @@ export function convertPage(markdown: string, context: ConvertContext): Converte
   const { title, body } = takeTitle(text);
   text = body;
 
+  text = convertAutolinks(text);
   text = convertGitbookDirectives(text);
   text = convertComponents(text);
   text = normaliseTags(text);
@@ -319,6 +320,30 @@ export function convertPage(markdown: string, context: ConvertContext): Converte
   text = code.reveal(text);
 
   return { title, body: tidy(text) };
+}
+
+/**
+ * `<https://example.com>` written out as an ordinary link.
+ *
+ * Markdown reads a URL in angle brackets as a link to itself. MDX does not:
+ * a `<` followed by a letter opens a JSX tag, so it reads `https:` as a
+ * namespace, meets the `/` and gives up -- "Unexpected character `/` before
+ * local name" -- and the whole page fails to render over one address. The
+ * same goes for `<someone@example.com>`.
+ *
+ * Exported because the pages already imported before this existed have to be
+ * repaired by the same rule.
+ */
+export function convertAutolinks(text: string): string {
+  return text
+    .replace(
+      /<((?:https?|ftp):\/\/[^\s<>]+|(?:mailto|tel):[^\s<>]+)>/gi,
+      (_match, url: string) => `[${url.replace(/^(?:mailto|tel):/i, '')}](${url})`,
+    )
+    .replace(
+      /<([A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)>/g,
+      (_match, address: string) => `[${address}](mailto:${address})`,
+    );
 }
 
 /**
@@ -761,7 +786,11 @@ function escapeProse(text: string): string {
   return text
     .replace(/\{/g, '&#123;')
     .replace(/\}/g, '&#125;')
-    .replace(/<(?![A-Za-z/!])/g, '&lt;');
+    // Every tag that is one has been lifted out by now, so whatever `<` is
+    // left -- before a digit, a space, or a word that never became a tag --
+    // is text, and MDX would fail on it. A comment is the exception: it is
+    // not text either, and is dealt with as a comment.
+    .replace(/<(?!!--)/g, '&lt;');
 }
 
 /* --- Links --------------------------------------------------------------- */

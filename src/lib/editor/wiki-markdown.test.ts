@@ -437,6 +437,31 @@ describe('convertPage: MDX safety', () => {
     expect(parses(body)).toBe(true);
   });
 
+  it('writes an autolink as a link, which MDX would read as a broken tag', () => {
+    const { body } = convertPage(
+      'See (<https://pokelx.com/areas>) or <https://discord.gg/H39z7gXnS6>.\n\n> Mail <help@pokelx.com>.\n',
+      CONTEXT,
+    );
+
+    expect(body).toContain('[https://pokelx.com/areas](https://pokelx.com/areas)');
+    expect(body).toContain('[https://discord.gg/H39z7gXnS6](https://discord.gg/H39z7gXnS6)');
+    expect(body).toContain('[help@pokelx.com](mailto:help@pokelx.com)');
+    expect(body).not.toMatch(/<https?:/);
+    expect(parses(body)).toBe(true);
+  });
+
+  it('escapes a less-than before a word that is not a tag', () => {
+    const { body } = convertPage('Press <enter to continue, then a<b.\n', CONTEXT);
+
+    expect(parses(body)).toBe(true);
+  });
+
+  it('leaves an autolink inside code as it was written', () => {
+    const { body } = convertPage('Type `<https://example.com>` literally.\n', CONTEXT);
+
+    expect(body).toContain('`<https://example.com>`');
+  });
+
   it('leaves code alone, which is the whole reason it is lifted out first', () => {
     const source = [
       'Prose with {braces}.',
