@@ -19,6 +19,8 @@ const en = {
     // rather than a stock question that would suit any other.
     searchPlaceholder: 'Search',
     popular: 'Popular pages',
+    /** The documentation's own name, when its root `meta.json` gives none. */
+    docsTitle: 'Documentation',
     browseAll: 'Browse all',
     articles: (count: number) => `${count} ${count === 1 ? 'article' : 'articles'}`,
     recentHeading: 'Recently updated',
@@ -111,6 +113,8 @@ const en = {
     autosaveOffHint: 'Autosave is off: save with Ctrl/Cmd + S',
     newPageRoot: 'New page at the root',
     newFolderRoot: 'New folder at the root',
+    renameRoot: 'Rename the documentation',
+    renameRootHint: 'The name shown for the documentation in the navbar, the home page and the footer.',
     newPageHere: 'New page here',
     newFolderHere: 'New folder here',
     nameInside: (folder: string) => `Name, inside ${folder}`,
@@ -390,6 +394,10 @@ const en = {
     close: 'Close',
     save: 'Save settings',
     saved: 'Saved',
+    unsaved: 'Unsaved changes',
+    unsavedTitle: 'Unsaved settings',
+    unsavedMessage: 'The settings have changes that have not been saved. Discard them?',
+    discard: 'Discard',
 
     tabs: {
       site: 'Site',
@@ -432,6 +440,9 @@ const en = {
         'Pages answer at /guides/intro instead of /docs/guides/intro, and the docs index becomes the front page. The old /docs addresses redirect.',
       docsAtRootNote:
         'Top-level folders named editor, api or og cannot be reached this way.',
+      keepHome: 'Keep the home page',
+      keepHomeHint:
+        'The address / stays the home page instead of becoming the docs index, which then keeps its /docs address.',
       homeRedirect: 'Redirect / to',
       homeRedirectHint:
         'A path such as /docs, or a full URL. Empty shows the home page with the sections.',
@@ -684,6 +695,7 @@ const ptBr: Strings = {
   home: {
     searchPlaceholder: 'Buscar',
     popular: 'Páginas populares',
+    docsTitle: 'Documentação',
     browseAll: 'Ver tudo',
     articles: (count: number) => `${count} ${count === 1 ? 'artigo' : 'artigos'}`,
     recentHeading: 'Atualizado recentemente',
@@ -774,6 +786,8 @@ const ptBr: Strings = {
     autosaveOffHint: 'O salvamento automático está desligado: salve com Ctrl/Cmd + S',
     newPageRoot: 'Nova página na raiz',
     newFolderRoot: 'Nova pasta na raiz',
+    renameRoot: 'Renomear a documentação',
+    renameRootHint: 'O nome mostrado para a documentação na navbar, na página inicial e no rodapé.',
     newPageHere: 'Nova página aqui',
     newFolderHere: 'Nova pasta aqui',
     nameInside: (folder: string) => `Nome, dentro de ${folder}`,
@@ -1010,6 +1024,10 @@ const ptBr: Strings = {
     close: 'Fechar',
     save: 'Salvar configurações',
     saved: 'Salvo',
+    unsaved: 'Mudanças não salvas',
+    unsavedTitle: 'Configurações não salvas',
+    unsavedMessage: 'As configurações têm mudanças que não foram salvas. Descartar?',
+    discard: 'Descartar',
 
     tabs: {
       site: 'Site',
@@ -1052,6 +1070,9 @@ const ptBr: Strings = {
         'As páginas respondem em /guides/intro em vez de /docs/guides/intro, e o índice da documentação vira a página inicial. Os endereços antigos com /docs redirecionam.',
       docsAtRootNote:
         'Pastas de primeiro nível chamadas editor, api ou og não ficam acessíveis assim.',
+      keepHome: 'Manter a página inicial',
+      keepHomeHint:
+        'O endereço / continua sendo a página inicial em vez de virar o índice da documentação, que nesse caso mantém o endereço /docs.',
       homeRedirect: 'Redirecionar / para',
       homeRedirectHint:
         'Um caminho como /docs, ou uma URL completa. Vazio mostra a página inicial com as seções.',

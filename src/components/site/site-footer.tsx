@@ -32,7 +32,7 @@ export async function SiteFooter({ locale }: { locale?: string | null }) {
   const columns: Column[] = [];
 
   if (footer.showSectionColumns) {
-    for (const section of (await getWikiSections()).slice(0, 3)) {
+    for (const section of (await getWikiSections(locale)).slice(0, 3)) {
       columns.push({
         key: section.id,
         title: section.title,

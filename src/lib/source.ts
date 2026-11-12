@@ -11,7 +11,7 @@ import { lucideIconsPlugin } from 'fumadocs-core/source/lucide-icons';
 import { metaSchema, pageSchema } from 'fumadocs-core/source/schema';
 import { z } from 'zod';
 import { FALLBACK_LOCALE, docsRoute } from './shared';
-import { docsBaseFor, readSiteConfig } from './site-config';
+import { docsBaseFor, docsIndexFor, readSiteConfig } from './site-config';
 
 /**
  * The data behind the published site, read from `content/docs` **at request
@@ -118,8 +118,15 @@ const docsLoader = dynamicLoader(docsSource, {
   // setting: with the `/docs` prefix turned off every page URL starts at `/`.
   // The page tree caches what this returns, so saving the settings
   // invalidates the content -- see the config route.
-  url: (slugs, locale) =>
-    createGetUrl(docsBaseFor(readSiteConfig()), i18nEnabled ? i18n : undefined)(slugs, locale),
+  //
+  // The index page is the exception when the home page keeps `/`: it has no
+  // slugs to tell it apart from the home page, so it stays on `/docs`.
+  url: (slugs, locale) => {
+    const config = readSiteConfig();
+    const base = slugs.length === 0 ? docsIndexFor(config) : docsBaseFor(config);
+
+    return createGetUrl(base, i18nEnabled ? i18n : undefined)(slugs, locale);
+  },
   plugins: [lucideIconsPlugin(), withoutDrafts()],
 });
 

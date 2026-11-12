@@ -18,9 +18,10 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { Checkbox } from './Checkbox';
+import { askConfirm } from './dialogs';
 import { Select } from './Select';
 import { Logomark } from '@/components/site/logo';
 import {
@@ -87,13 +88,59 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     if (stored && !draft) setDraft(stored);
   }, [stored, draft]);
 
+  // Whether closing now would throw work away. Compared as text because the
+  // draft is rebuilt on every keystroke: it is never the same object as what
+  // was loaded, and usually the same content.
+  const dirty =
+    draft !== null && stored !== null && JSON.stringify(draft) !== JSON.stringify(stored);
+
+  /**
+   * Every way out goes through here: the X, the Close button, Escape, and a
+   * click on the backdrop. With unsaved changes it asks first -- the backdrop
+   * is most of the screen, and one stray click on it used to discard a whole
+   * session of edits without a word.
+   */
+  const asking = useRef(false);
+  const requestClose = useEffectEvent(async () => {
+    if (asking.current) return;
+
+    if (dirty) {
+      asking.current = true;
+      const discard = await askConfirm({
+        title: t.unsavedTitle,
+        message: t.unsavedMessage,
+        confirmLabel: t.discard,
+        danger: true,
+      });
+      asking.current = false;
+      if (!discard) return;
+    }
+
+    onClose();
+  });
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') void requestClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, []);
+
+  // Leaving the page is the other way to lose it, and the browser's own
+  // prompt is the only thing that can stand in the way of that.
+  useEffect(() => {
+    if (!dirty) return;
+
+    const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [dirty]);
+
+  // A click counts as "on the backdrop" only if it also began there. Dragging
+  // to select the text of a field and letting go past the panel's edge ends
+  // on the backdrop too, and is nobody's idea of closing the dialog.
+  const pressedBackdrop = useRef(false);
 
   const patch = (next: Partial<SiteConfig>) => {
     setSaved(false);
@@ -106,6 +153,9 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     const ok = await saveConfig(draft);
     setSaving(false);
     if (ok) {
+      // what was saved is the normalised form -- trimmed, defaults filled --
+      // so the draft adopts it, or it would count as unsaved against itself
+      setDraft(useEditorStore.getState().siteConfig);
       setSaved(true);
       window.setTimeout(() => setSaved(false), 2000);
     }
@@ -114,8 +164,12 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6 backdrop-blur-sm"
+      onPointerDown={(event) => {
+        pressedBackdrop.current = event.target === event.currentTarget;
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget && pressedBackdrop.current) void requestClose();
+        pressedBackdrop.current = false;
       }}
     >
       {/* A fixed height, not a max: the panel should not resize as you move
@@ -132,7 +186,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
           <h2 className="flex-1 font-semibold">{t.title}</h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => void requestClose()}
             title={t.close}
             className="rounded-md p-1 text-fd-muted-foreground hover:bg-fd-accent"
           >
@@ -196,10 +250,11 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         <footer className="flex items-center gap-2 border-t border-fd-border px-5 py-3">
           <span className="flex-1 font-mono text-xs text-fd-muted-foreground">
             docs.config.json
+            {dirty ? <span className="ms-2 font-sans text-fd-warning">{t.unsaved}</span> : null}
           </span>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => void requestClose()}
             className="rounded-lg px-3 py-1.5 text-sm hover:bg-fd-accent"
           >
             {t.close}
@@ -352,6 +407,9 @@ function HomeTab({ draft, patch }: TabProps) {
       .map((entry) => ({ id: entry.name, title: entry.title })),
   ];
 
+  // there is a home page unless the docs index has taken `/` over
+  const hasHome = !home.docsAtRoot || home.keepHome;
+
   const toggleSection = (id: string, shown: boolean) =>
     set({
       hiddenSections: shown
@@ -369,8 +427,17 @@ function HomeTab({ draft, patch }: TabProps) {
           onChange={(docsAtRoot) => set({ docsAtRoot })}
         />
         {home.docsAtRoot ? (
-          <p className="text-xs text-fd-muted-foreground">{site.docsAtRootNote}</p>
-        ) : (
+          <>
+            <p className="text-xs text-fd-muted-foreground">{site.docsAtRootNote}</p>
+            <Toggle
+              label={site.keepHome}
+              hint={site.keepHomeHint}
+              checked={home.keepHome}
+              onChange={(keepHome) => set({ keepHome })}
+            />
+          </>
+        ) : null}
+        {hasHome ? (
           <Field label={site.homeRedirect} hint={site.homeRedirectHint}>
             <Input
               value={home.redirect}
@@ -379,10 +446,10 @@ function HomeTab({ draft, patch }: TabProps) {
               mono
             />
           </Field>
-        )}
+        ) : null}
       </Section>
 
-      {home.docsAtRoot ? (
+      {!hasHome ? (
         <p className="text-sm text-fd-muted-foreground">{t.replaced}</p>
       ) : (
         <>

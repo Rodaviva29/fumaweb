@@ -192,21 +192,27 @@ function sortNaturally(entries: TreeEntry[]): TreeEntry[] {
 }
 
 /** Route for a page, matching Fumadocs' slug rules. */
-function pageUrl(relative: string, baseUrl: string): string {
+function pageUrl(relative: string, baseUrl: string, indexUrl = baseUrl): string {
   const withoutExtension = relative.replace(/\.mdx?$/i, '');
   const segments = withoutExtension.split('/').filter(Boolean);
 
   if (segments.at(-1) === 'index') segments.pop();
+  // the docs index can live apart from the base -- see `docsIndexFor`
+  if (segments.length === 0) return indexUrl;
 
   return [baseUrl, ...segments].join('/').replace(/\/+/g, '/') || baseUrl;
 }
 
-export async function readTree(baseUrl = '/docs'): Promise<TreeEntry[]> {
+export async function readTree(baseUrl = '/docs', indexUrl = baseUrl): Promise<TreeEntry[]> {
   await fs.mkdir(CONTENT_DIR, { recursive: true });
-  return readDirectory(CONTENT_DIR, baseUrl);
+  return readDirectory(CONTENT_DIR, baseUrl, indexUrl);
 }
 
-async function readDirectory(dir: string, baseUrl: string): Promise<TreeEntry[]> {
+async function readDirectory(
+  dir: string,
+  baseUrl: string,
+  indexUrl: string,
+): Promise<TreeEntry[]> {
   const dirents = await fs.readdir(dir, { withFileTypes: true });
   const entries: TreeEntry[] = [];
 
@@ -223,7 +229,7 @@ async function readDirectory(dir: string, baseUrl: string): Promise<TreeEntry[]>
         path: relative,
         title: meta?.title ?? humanise(dirent.name),
         icon: typeof meta?.icon === 'string' && meta.icon ? meta.icon : undefined,
-        children: await readDirectory(absolute, baseUrl),
+        children: await readDirectory(absolute, baseUrl, indexUrl),
       });
       continue;
     }
@@ -238,7 +244,7 @@ async function readDirectory(dir: string, baseUrl: string): Promise<TreeEntry[]>
       name: dirent.name,
       path: relative,
       title: summary.title ?? humanise(dirent.name.replace(/\.mdx?$/i, '')),
-      url: pageUrl(relative, baseUrl),
+      url: pageUrl(relative, baseUrl, indexUrl),
       draft: summary.draft,
     });
   }

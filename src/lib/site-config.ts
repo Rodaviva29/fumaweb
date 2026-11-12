@@ -108,6 +108,12 @@ export interface SiteConfig {
      * page. The old addresses redirect. See `docs-path.ts`.
      */
     docsAtRoot: boolean;
+    /**
+     * With `docsAtRoot`, leave `/` to the home page instead of giving it to
+     * the docs index. The index is then the one page that keeps `/docs` --
+     * two pages cannot share an address, and it has no other to move to.
+     */
+    keepHome: boolean;
     /** The hero's main button. Empty uses the built-in "Start here". */
     startLabel: string;
     /**
@@ -236,6 +242,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
     redirect: '',
     startUrl: '',
     docsAtRoot: false,
+    keepHome: false,
     startLabel: '',
     helpUrl: '',
     helpLabel: '',
@@ -464,6 +471,7 @@ export function normalise(input: unknown): SiteConfig {
       redirect: homeRedirect(home.redirect),
       startUrl: linkUrl(home.startUrl),
       docsAtRoot: flag(home.docsAtRoot, false),
+      keepHome: flag(home.keepHome, false),
       startLabel: text(home.startLabel, ''),
       helpUrl: linkUrl(home.helpUrl),
       helpLabel: text(home.helpLabel, ''),
@@ -558,9 +566,24 @@ export function isSectionHidden(config: SiteConfig, id: string): boolean {
   return config.home.hiddenSections.includes(id) || config.home.hiddenSections.includes(name);
 }
 
+/** Whether `/` is still the home page while the docs are served without the prefix. */
+export function keepsHome(config: SiteConfig): boolean {
+  return config.home.docsAtRoot && config.home.keepHome;
+}
+
+/**
+ * The address of the docs index page.
+ *
+ * The base itself, except when the prefix is off and the home page has been
+ * kept: then `/` is taken, and the index stays at `/docs`.
+ */
+export function docsIndexFor(config: SiteConfig): string {
+  return keepsHome(config) ? docsRoute : docsBaseFor(config);
+}
+
 /** Where the home page's "start" buttons lead. */
 export function startUrlFor(config: SiteConfig): string {
-  return config.home.startUrl || docsBaseFor(config);
+  return config.home.startUrl || docsIndexFor(config);
 }
 
 /**

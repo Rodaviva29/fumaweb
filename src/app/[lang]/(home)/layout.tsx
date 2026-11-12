@@ -9,7 +9,7 @@ export default async function Layout({ children, params }: LayoutProps<'/[lang]'
 
   return (
     <MaintenanceGate>
-      <HomeLayout {...(await baseOptions())} className="flex-1">
+      <HomeLayout {...(await baseOptions(locale))} className="flex-1">
         {children}
       </HomeLayout>
       <SiteFooter locale={locale} />

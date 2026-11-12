@@ -38,11 +38,12 @@ function localeRewrite(pathname: string): string | null {
   return `/${MAIN_LOCALE_SEGMENT}${pathname === '/' ? '' : pathname}`;
 }
 
-function docsAtRoot(): boolean {
+function homeSettings(): { docsAtRoot: boolean; keepHome: boolean } {
   try {
-    return readSiteConfig().home.docsAtRoot;
+    const { docsAtRoot, keepHome } = readSiteConfig().home;
+    return { docsAtRoot, keepHome };
   } catch {
-    return false;
+    return { docsAtRoot: false, keepHome: false };
   }
 }
 
@@ -58,8 +59,10 @@ export default function proxy(request: NextRequest) {
   // Node.js runtime; a settings file that cannot be read leaves the prefix on.
   let pathname = request.nextUrl.pathname;
 
-  if (docsAtRoot()) {
-    const mapped = docsPathAtRoot(pathname, LOCALE_PREFIXES);
+  const { docsAtRoot, keepHome } = homeSettings();
+
+  if (docsAtRoot) {
+    const mapped = docsPathAtRoot(pathname, LOCALE_PREFIXES, keepHome);
 
     if ('redirect' in mapped) {
       const target = request.nextUrl.clone();

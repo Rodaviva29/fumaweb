@@ -60,9 +60,19 @@ export type DocsPath =
  * - Anything reserved or file-shaped is left exactly as it came.
  *
  * A locale prefix is carried across untouched: `/en/guides` -> `/en/docs/guides`.
+ *
+ * With `keepHome`, `/` is left to the home page, and the docs index -- which
+ * then has no address but its old one -- goes on answering at `/docs` rather
+ * than redirecting onto the home page.
  */
-export function docsPathAtRoot(pathname: string, locales: readonly string[]): DocsPath {
+export function docsPathAtRoot(
+  pathname: string,
+  locales: readonly string[],
+  keepHome = false,
+): DocsPath {
   const [locale, rest] = splitLocale(pathname, locales);
+
+  if (keepHome && (rest === '/' || rest === docsRoute)) return { path: pathname };
 
   if (rest === docsRoute || rest.startsWith(`${docsRoute}/`)) {
     return { redirect: `${locale}${rest.slice(docsRoute.length)}` || '/' };
