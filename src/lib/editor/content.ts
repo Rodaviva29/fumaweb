@@ -99,6 +99,8 @@ export interface TreeEntry {
   url?: string;
   /** The Lucide icon named in a folder's `meta.json`, when it has one. */
   icon?: string;
+  /** The `description` in a folder's `meta.json`: the line on its home page card. */
+  description?: string;
   /** `draft: true` in frontmatter: editable, but kept off the published site. */
   draft?: boolean;
   children?: TreeEntry[];
@@ -129,6 +131,8 @@ interface MetaFile {
   pages?: string[];
   /** A Lucide icon name, drawn beside the folder. */
   icon?: string;
+  /** Shown under the folder's name on its home page card. */
+  description?: string;
   root?: boolean;
 }
 
@@ -229,6 +233,8 @@ async function readDirectory(
         path: relative,
         title: meta?.title ?? humanise(dirent.name),
         icon: typeof meta?.icon === 'string' && meta.icon ? meta.icon : undefined,
+        description:
+          typeof meta?.description === 'string' && meta.description ? meta.description : undefined,
         children: await readDirectory(absolute, baseUrl, indexUrl),
       });
       continue;
