@@ -13,6 +13,7 @@
     "startUrl": "",
     "docsAtRoot": false,
     "keepHome": false,
+    "indexSlug": "index",
     "startLabel": "",
     "helpUrl": "",
     "helpLabel": "",

@@ -442,7 +442,10 @@ const en = {
         'Top-level folders named editor, api or og cannot be reached this way.',
       keepHome: 'Keep the home page',
       keepHomeHint:
-        'The address / stays the home page instead of becoming the docs index, which then keeps its /docs address.',
+        'The address / stays the home page instead of becoming the docs index, which gets the address below.',
+      indexSlug: 'Docs index address',
+      indexSlugHint: (path: string) =>
+        `The first page of the documentation answers at ${path}. /docs redirects there.`,
       homeRedirect: 'Redirect / to',
       homeRedirectHint:
         'A path such as /docs, or a full URL. Empty shows the home page with the sections.',
@@ -1074,7 +1077,10 @@ const ptBr: Strings = {
         'Pastas de primeiro nível chamadas editor, api ou og não ficam acessíveis assim.',
       keepHome: 'Manter a página inicial',
       keepHomeHint:
-        'O endereço / continua sendo a página inicial em vez de virar o índice da documentação, que nesse caso mantém o endereço /docs.',
+        'O endereço / continua sendo a página inicial em vez de virar o índice da documentação, que passa a ter o endereço abaixo.',
+      indexSlug: 'Endereço do índice da documentação',
+      indexSlugHint: (path: string) =>
+        `A primeira página da documentação responde em ${path}. O /docs redireciona para lá.`,
       homeRedirect: 'Redirecionar / para',
       homeRedirectHint:
         'Um caminho como /docs, ou uma URL completa. Vazio mostra a página inicial com as seções.',
