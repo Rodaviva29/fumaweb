@@ -187,6 +187,7 @@ function TreeNode({
   const renameEntry = useEditorStore((state) => state.renameEntry);
   const renameFolder = useEditorStore((state) => state.renameFolder);
   const setFolderIcon = useEditorStore((state) => state.setFolderIcon);
+  const setFolderDescription = useEditorStore((state) => state.setFolderDescription);
   const [pickingIcon, setPickingIcon] = useState(false);
   const deleteEntry = useEditorStore((state) => state.deleteEntry);
   const createEntry = useEditorStore((state) => state.createEntry);
@@ -305,6 +306,7 @@ function TreeNode({
         <FolderIconDialog
           entry={entry}
           onPick={(icon) => void setFolderIcon(entry.path, icon)}
+          onDescribe={(description) => setFolderDescription(entry.path, description)}
           onClose={() => setPickingIcon(false)}
         />
       ) : null}
@@ -456,16 +458,21 @@ function RowButton({
 function FolderIconDialog({
   entry,
   onPick,
+  onDescribe,
   onClose,
 }: {
   entry: TreeEntry;
   onPick: (icon: string | undefined) => void;
+  onDescribe: (description: string) => Promise<void>;
   onClose: () => void;
 }) {
   const t = useStrings().editor;
   // Shown at once: saving is a read, a write and a tree reload, and the field
   // would otherwise sit on the old icon until all three came back.
   const [value, setValue] = useState(entry.icon ?? '');
+  const [description, setDescription] = useState(entry.description ?? '');
+  const [saved, setSaved] = useState(false);
+  const unchanged = description.trim() === (entry.description ?? '');
 
   return (
     <div
@@ -503,6 +510,34 @@ function FolderIconDialog({
             onPick(icon);
           }}
         />
+
+        <label className="mt-4 block text-xs font-medium" htmlFor="folder-description">
+          {t.folderDescription}
+        </label>
+        <p className="mt-1 mb-2 text-xs text-fd-muted-foreground">{t.folderDescriptionHint}</p>
+        <textarea
+          id="folder-description"
+          rows={3}
+          value={description}
+          onChange={(event) => {
+            setDescription(event.target.value);
+            setSaved(false);
+          }}
+          className="w-full resize-y rounded-md border border-fd-border bg-fd-background px-2.5 py-1.5 text-sm outline-none focus:border-fd-primary"
+        />
+        <div className="mt-2 flex items-center justify-end gap-2">
+          {saved ? <span className="text-xs text-fd-muted-foreground">{t.folderDescriptionSaved}</span> : null}
+          <button
+            type="button"
+            disabled={unchanged}
+            onClick={() => {
+              void onDescribe(description).then(() => setSaved(true));
+            }}
+            className="rounded-md bg-fd-primary px-3 py-1.5 text-xs font-medium text-fd-primary-foreground disabled:opacity-50"
+          >
+            {t.folderDescriptionSave}
+          </button>
+        </div>
       </div>
     </div>
   );
