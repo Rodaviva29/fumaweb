@@ -502,6 +502,9 @@ const en = {
       cards: 'Documentation sections',
       cardsHint: 'A band of cards per top-level folder.',
       foldersOnly: 'Top-level folders only',
+      folderDescriptionPlaceholder: 'Description on the card (optional)',
+      folderDescriptionHint:
+        'The description is the line under each folder on its card. It is saved as soon as you leave the field, not by the Save button.',
       foldersOnlyHint:
         'One card per top-level folder in a single band, instead of a band per folder with a card for everything inside it.',
       rootSection: 'Loose pages',
@@ -1180,6 +1183,9 @@ const ptBr: Strings = {
       cards: 'Seções da documentação',
       cardsHint: 'Uma faixa de cartões por pasta de primeiro nível.',
       foldersOnly: 'Só as pastas principais',
+      folderDescriptionPlaceholder: 'Descrição no cartão (opcional)',
+      folderDescriptionHint:
+        'A descrição é a linha por baixo de cada pasta no cartão dela. Fica salva assim que sai do campo, não pelo botão Salvar.',
       foldersOnlyHint:
         'Um cartão por pasta de primeiro nível numa única faixa, em vez de uma faixa por pasta com um cartão para cada coisa dentro dela.',
       rootSection: 'Páginas soltas',

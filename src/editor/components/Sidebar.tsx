@@ -361,7 +361,9 @@ function TreeNode({
             if (isFolder) setExpanded((value) => !value);
             else void open(entry.path);
           }}
-          className="min-w-0 flex-1 truncate text-start"
+          // Wrapped, not cut: a title ending in "..." had to be opened to be
+          // read, and two pages that begin alike could not be told apart.
+          className="min-w-0 flex-1 text-start leading-snug [overflow-wrap:anywhere]"
           title={entry.path}
         >
           {entry.title}
@@ -376,7 +378,13 @@ function TreeNode({
           </span>
         ) : null}
 
-        <span className="flex shrink-0 items-center opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100">
+        {/* Laid over the end of the row rather than given a place in it. They
+            were only invisible before, and still held their five buttons'
+            worth of the row -- which is what was cutting the titles short.
+            Over, not beside: making room on hover would re-wrap the title and
+            move every row below it as the pointer passed. */}
+        <span className="pointer-events-none absolute inset-y-0 end-1 flex items-center opacity-0 transition-opacity group-hover/row:pointer-events-auto group-hover/row:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100">
+          <span className="flex items-center rounded-md bg-fd-background shadow-sm ring-1 ring-fd-border">
           {isFolder ? (
             <>
               <RowButton title={t.editor.newPageHere} onClick={() => addChild('page')}>
@@ -403,6 +411,7 @@ function TreeNode({
           <RowButton title={t.editor.delete} danger onClick={remove}>
             <Trash className="size-3.5" />
           </RowButton>
+          </span>
         </span>
       </div>
 
