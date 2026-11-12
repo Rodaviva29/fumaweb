@@ -412,11 +412,11 @@ function HomeTab({ draft, patch }: TabProps) {
   // top-level folder -- the same reading of the tree as `getWikiSections`.
   const sections = [
     ...(tree.some((entry) => entry.kind === 'page' && !/^index\.mdx?$/i.test(entry.name))
-      ? [{ id: 'root', title: t.rootSection }]
+      ? [{ id: 'root', title: t.rootSection, folder: null }]
       : []),
     ...tree
       .filter((entry) => entry.kind === 'folder')
-      .map((entry) => ({ id: entry.name, title: entry.title })),
+      .map((entry) => ({ id: entry.name, title: entry.title, folder: entry })),
   ];
 
   // there is a home page unless the docs index has taken `/` over
@@ -538,13 +538,21 @@ function HomeTab({ draft, patch }: TabProps) {
                   // loose pages are not a folder, so that view never draws them
                   .filter((section) => !(home.foldersOnly && section.id === 'root'))
                   .map((section) => (
-                  <Toggle
-                    key={section.id}
-                    label={section.title}
-                    checked={!home.hiddenSections.includes(section.id)}
-                    onChange={(shown) => toggleSection(section.id, shown)}
-                  />
-                ))}
+                    <div key={section.id} className="space-y-1">
+                      <Toggle
+                        label={section.title}
+                        checked={!home.hiddenSections.includes(section.id)}
+                        onChange={(shown) => toggleSection(section.id, shown)}
+                      />
+                      {section.folder ? (
+                        <FolderDescriptionField
+                          path={section.folder.path}
+                          saved={section.folder.description ?? ''}
+                        />
+                      ) : null}
+                    </div>
+                  ))}
+                <p className="text-xs text-fd-muted-foreground">{t.folderDescriptionHint}</p>
               </div>
             ) : null}
             <Toggle
@@ -1095,6 +1103,49 @@ function Swatches({ preset }: { preset: DarkPreset }) {
  * no `patch` and the dialog's Save button has nothing to do with it -- the
  * Import button is its own, and says how many pages it is about to write.
  */
+/**
+ * The line under a folder's name on its home page card.
+ *
+ * Not part of the settings draft: it lives in the folder's own `meta.json`,
+ * beside its title and icon, so it is written when the field is left rather
+ * than by the Save button -- and says so, because everything else on this
+ * tab waits for that button.
+ */
+function FolderDescriptionField({ path, saved }: { path: string; saved: string }) {
+  const t = useStrings().settings.home;
+  const setFolderDescription = useEditorStore((state) => state.setFolderDescription);
+  const [value, setValue] = useState(saved);
+  const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle');
+
+  const commit = async () => {
+    if (value.trim() === saved) return;
+    setState('saving');
+    await setFolderDescription(path, value);
+    setState('saved');
+  };
+
+  return (
+    <div className="ms-6 flex items-center gap-2">
+      <input
+        value={value}
+        onChange={(event) => {
+          setValue(event.target.value);
+          setState('idle');
+        }}
+        onBlur={() => void commit()}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur();
+        }}
+        placeholder={t.folderDescriptionPlaceholder}
+        aria-label={t.folderDescriptionPlaceholder}
+        className="min-w-0 flex-1 rounded-md border border-fd-border bg-fd-background px-2.5 py-1 text-sm outline-none placeholder:text-fd-muted-foreground focus:border-fd-primary"
+      />
+      {state === 'saving' ? <Loader2 className="size-3.5 shrink-0 animate-spin" /> : null}
+      {state === 'saved' ? <Check className="size-3.5 shrink-0 text-fd-primary" /> : null}
+    </div>
+  );
+}
+
 /**
  * The whole site out as one zip, and a zip read back in.
  *
