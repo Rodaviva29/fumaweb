@@ -432,6 +432,35 @@ function FooterTab({ draft, patch }: TabProps) {
             placeholder={copyright}
           />
         </Field>
+
+        <Toggle
+          label={t.showCredit}
+          hint={t.showCreditHint}
+          checked={footer.showCredit}
+          onChange={(showCredit) => set({ showCredit })}
+        />
+        {footer.showCredit ? (
+          <>
+            <Field label={t.credit} hint={t.creditHint}>
+              <Input
+                value={footer.credit}
+                onChange={(credit) => set({ credit })}
+                placeholder={t.creditPlaceholder}
+              />
+            </Field>
+            {/* the default line carries its own link */}
+            {footer.credit.trim() ? (
+              <Field label={t.creditUrl} hint={t.creditUrlHint}>
+                <Input
+                  value={footer.creditUrl}
+                  onChange={(creditUrl) => set({ creditUrl })}
+                  placeholder="https://example.com"
+                  mono
+                />
+              </Field>
+            ) : null}
+          </>
+        ) : null}
       </Section>
 
       <Section title={t.columns}>
@@ -480,6 +509,7 @@ function PagesTab({ draft, patch }: TabProps) {
     patch({ pageActions: { ...actions, ...next } });
 
   return (
+    <>
     <Section title={t.title} hint={t.hint}>
       <Toggle
         label={t.copyMarkdown}
@@ -495,6 +525,18 @@ function PagesTab({ draft, patch }: TabProps) {
       />
       <p className="text-xs text-fd-muted-foreground">{t.note}</p>
     </Section>
+
+    <Section title={t.notFound} hint={t.notFoundHint}>
+      <Field label={t.notFoundCss} hint={t.notFoundCssHint}>
+        <CodeArea
+          label={t.notFoundCss}
+          value={draft.notFound.css}
+          onChange={(css) => patch({ notFound: { ...draft.notFound, css } })}
+          placeholder={'#not-found h1 {\n  letter-spacing: 0;\n}'}
+        />
+      </Field>
+    </Section>
+    </>
   );
 }
 
@@ -600,6 +642,7 @@ function MaintenanceTab({ draft, patch }: TabProps) {
     patch({ maintenance: { ...maintenance, ...next } });
 
   return (
+    <>
     <Section title={t.title}>
       <Toggle
         label={t.replace}
@@ -630,6 +673,16 @@ function MaintenanceTab({ draft, patch }: TabProps) {
         </p>
       ) : null}
     </Section>
+
+    <Section title={t.css} hint={t.cssHint}>
+      <CodeArea
+        label={t.css}
+        value={maintenance.css}
+        onChange={(css) => set({ css })}
+        placeholder={'#maintenance-screen {\n  background: #0b0b0f;\n}'}
+      />
+    </Section>
+    </>
   );
 }
 

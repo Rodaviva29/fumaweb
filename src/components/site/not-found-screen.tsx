@@ -46,7 +46,8 @@ export function NotFoundScreen({
     // dead end. Same ruled column, same background, same scale of type -- so
     // a visitor who lands here is plainly still on this site rather than on
     // the browser's own error page.
-    <section className="wiki-hero relative flex-1 border-b border-fd-border">
+    // the id is for the 404's custom CSS
+    <section id="not-found" className="wiki-hero relative flex-1 border-b border-fd-border">
       {/* The ruled column, as on the home page: two hairlines at the
           content's own edges, marking where the column is. */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex justify-center">

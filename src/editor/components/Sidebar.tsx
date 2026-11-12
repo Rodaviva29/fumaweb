@@ -1,5 +1,6 @@
 'use client';
 
+import { folderSlugFor } from '@/lib/slug';
 import { useStrings } from '../strings';
 import { askConfirm, askText } from './dialogs';
 import {
@@ -150,6 +151,7 @@ function TreeNode({
   const activePath = useEditorStore((state) => state.activePath);
   const open = useEditorStore((state) => state.open);
   const renameEntry = useEditorStore((state) => state.renameEntry);
+  const renameFolder = useEditorStore((state) => state.renameFolder);
   const deleteEntry = useEditorStore((state) => state.deleteEntry);
   const createEntry = useEditorStore((state) => state.createEntry);
   const duplicateEntry = useEditorStore((state) => state.duplicateEntry);
@@ -209,6 +211,21 @@ function TreeNode({
   };
 
   const rename = async () => {
+    // A folder is renamed by its title -- the name people read, accents and
+    // all -- and the hint shows the directory that goes with it.
+    if (isFolder) {
+      const next = await askText({
+        title: t.editor.rename,
+        label: t.editor.name,
+        initial: entry.title,
+        confirmLabel: t.editor.rename,
+        hint: (value) => `/${folderSlugFor(entry, value.trim())}`,
+      });
+      if (next === null) return;
+      await renameFolder(entry.path, next);
+      return;
+    }
+
     const extension = isFolder ? '' : (/\.mdx?$/i.exec(entry.name)?.[0] ?? '');
     const next = await askText({
       title: t.editor.rename,

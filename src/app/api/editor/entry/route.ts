@@ -4,6 +4,7 @@ import {
   createPage,
   duplicatePage,
   moveEntry,
+  renameFolder,
 } from '@/lib/editor/content';
 import { handler, readBody, requireString } from '@/lib/editor/respond';
 
@@ -28,8 +29,16 @@ export const POST = handler(async (request) => {
   throw new ContentError('"kind" must be "page", "folder" or "duplicate".', 400);
 });
 
-/** Rename or move an existing page or folder. */
+/**
+ * Rename or move an existing page or folder.
+ *
+ * With `title`, a folder is being renamed by what it is called rather than
+ * moved to a path -- see `renameFolder`.
+ */
 export const PATCH = handler(async (request) => {
   const body = await readBody(request);
+  const title = requireString(body, 'title', { optional: true });
+  if (title) return renameFolder(requireString(body, 'from'), title);
+
   return moveEntry(requireString(body, 'from'), requireString(body, 'to'));
 });

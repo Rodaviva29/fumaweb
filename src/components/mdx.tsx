@@ -52,8 +52,11 @@ function Image({ className, alt, ...props }: ComponentProps<'img'>) {
       // none at all is a decoration a screen reader should skip rather than
       // read a filename for.
       alt={alt ?? ''}
-      loading="lazy"
-      decoding="async"
+      // Not lazy. A lazy image is not requested until the page has been laid
+      // out and the browser knows it is near the viewport, so the pictures
+      // arrived visibly after everything else -- the text settled, then they
+      // popped in. Left to the default, the request goes out as the HTML is
+      // parsed, alongside the stylesheet.
       // `rounded-lg` is what Fumadocs' own image component applies, kept so
       // replacing it changes which element renders and nothing else.
       className={cn('rounded-lg', className)}

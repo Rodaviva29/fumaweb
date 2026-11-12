@@ -141,6 +141,12 @@ export interface SiteConfig {
     links: { text: string; url: string }[];
     /** Bottom line. Empty falls back to "© <year> <site name>". */
     copyright: string;
+    /** The line opposite the copyright. */
+    showCredit: boolean;
+    /** Its text. Empty falls back to "Built with Fumadocs". */
+    credit: string;
+    /** Where a custom credit links to. Empty leaves it as plain text. */
+    creditUrl: string;
     /** CSS added after the site's own, for restyling the footer. */
     css: string;
   };
@@ -163,6 +169,13 @@ export interface SiteConfig {
     enabled: boolean;
     title: string;
     message: string;
+    /** CSS added after the site's own, for restyling the notice. */
+    css: string;
+  };
+  /** The 404 page. */
+  notFound: {
+    /** CSS added after the site's own, for restyling the 404 page. */
+    css: string;
   };
   publishing: {
     /** Show pages with `draft: true` on the published site. */
@@ -201,6 +214,9 @@ export const DEFAULT_CONFIG: SiteConfig = {
     linksTitle: 'Links',
     links: [],
     copyright: '',
+    showCredit: true,
+    credit: '',
+    creditUrl: '',
     css: '',
   },
   pageActions: { copyMarkdown: true, viewOptions: true },
@@ -209,7 +225,9 @@ export const DEFAULT_CONFIG: SiteConfig = {
     enabled: false,
     title: 'We will be right back',
     message: 'The documentation is briefly offline for maintenance. Please check back shortly.',
+    css: '',
   },
+  notFound: { css: '' },
   publishing: {
     includeDrafts: false,
     repository: { owner: '', name: '', branch: 'main' },
@@ -350,6 +368,7 @@ export function normalise(input: unknown): SiteConfig {
   const pageActions = record(root.pageActions);
   const i18nRaw = record(root.i18n);
   const maintenance = record(root.maintenance);
+  const notFound = record(root.notFound);
   const publishing = record(root.publishing);
   const repository = record(publishing.repository);
 
@@ -415,6 +434,9 @@ export function normalise(input: unknown): SiteConfig {
       linksTitle: text(footer.linksTitle, DEFAULT_CONFIG.footer.linksTitle),
       links: linkList(footer.links, DEFAULT_CONFIG.footer.links),
       copyright: text(footer.copyright, ''),
+      showCredit: flag(footer.showCredit, true),
+      credit: text(footer.credit, ''),
+      creditUrl: linkUrl(footer.creditUrl),
       css: css(footer.css),
     },
     pageActions: {
@@ -426,7 +448,9 @@ export function normalise(input: unknown): SiteConfig {
       enabled: flag(maintenance.enabled, false),
       title: text(maintenance.title, DEFAULT_CONFIG.maintenance.title),
       message: text(maintenance.message, DEFAULT_CONFIG.maintenance.message),
+      css: css(maintenance.css),
     },
+    notFound: { css: css(notFound.css) },
     publishing: {
       includeDrafts: flag(publishing.includeDrafts, DEFAULT_CONFIG.publishing.includeDrafts),
       repository: {
@@ -457,17 +481,22 @@ export function startUrlFor(config: SiteConfig): string {
 }
 
 /**
- * The CSS typed into Settings, navbar first, ready for a `<style>` element.
+ * CSS typed into Settings, ready for a `<style>` element.
  *
  * `</` is the one sequence that cannot go in verbatim: `</style>` inside the
  * text would end the element and let the rest be read as markup. A backslash
  * there is a CSS escape, so the stylesheet still means what was typed.
  */
-export function customCssFor(config: SiteConfig): string {
-  return [config.navigation.css, config.footer.css]
+export function styleText(...sheets: string[]): string {
+  return sheets
     .filter(Boolean)
     .join('\n')
     .replace(/<\//g, '<\\/');
+}
+
+/** The chrome's CSS, navbar first: what every page with a navbar and footer loads. */
+export function customCssFor(config: SiteConfig): string {
+  return styleText(config.navigation.css, config.footer.css);
 }
 
 /**

@@ -1,4 +1,4 @@
-import { customCssFor, readSiteConfig } from '@/lib/site-config';
+import { customCssFor, readSiteConfig, styleText } from '@/lib/site-config';
 
 /**
  * The navbar and footer CSS typed into Settings.
@@ -13,8 +13,11 @@ import { customCssFor, readSiteConfig } from '@/lib/site-config';
  * into the head and order it among the others, giving back the position this
  * was placed here to avoid.
  */
-export function CustomCss() {
-  const css = customCssFor(readSiteConfig());
+export function CustomCss({ css: own }: { css?: string }) {
+  // With `css`, that one stylesheet -- the maintenance notice's, or the 404's
+  // -- instead of the chrome's. Each is rendered by the screen it restyles, so
+  // a rule written for one never loads anywhere else.
+  const css = own === undefined ? customCssFor(readSiteConfig()) : styleText(own);
   if (!css) return null;
 
   return <style data-site-css="" dangerouslySetInnerHTML={{ __html: css }} />;

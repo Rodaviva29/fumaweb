@@ -84,7 +84,12 @@ function MaintenanceScreen() {
   const { title, message } = config.maintenance;
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 px-6 py-20 text-center">
+    // the id is for the notice's custom CSS
+    <main
+      id="maintenance-screen"
+      className="flex min-h-dvh flex-col items-center justify-center gap-6 px-6 py-20 text-center"
+    >
+      <CustomCss css={config.maintenance.css} />
       <Link href="/" className="inline-flex">
         <Logo {...logoProps(config.site)} />
       </Link>
