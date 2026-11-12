@@ -27,7 +27,7 @@ export function handler(run: (request: Request) => Promise<unknown>) {
   };
 }
 
-async function denyRequest(request: Request): Promise<NextResponse | null> {
+export async function denyRequest(request: Request): Promise<NextResponse | null> {
   const access = await getEditorAccess(request.headers);
 
   switch (access.status) {
