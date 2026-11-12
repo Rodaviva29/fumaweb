@@ -96,6 +96,27 @@ export function isDarkPreset(value: unknown): value is DarkPreset {
 }
 
 /**
+ * How a custom navbar link is drawn: as plain text beside the section links,
+ * or as a button at the end of the bar -- outlined, or filled.
+ */
+export const NAV_LINK_STYLES = ['link', 'outline', 'solid'] as const;
+
+export type NavLinkStyle = (typeof NAV_LINK_STYLES)[number];
+
+export function isNavLinkStyle(value: unknown): value is NavLinkStyle {
+  return typeof value === 'string' && (NAV_LINK_STYLES as readonly string[]).includes(value);
+}
+
+/**
+ * Whether a link leaves the site: anything with a scheme (`https:`, `mailto:`)
+ * or a protocol-relative `//host`. Those open in a new tab and skip the
+ * router; `/docs` and `#anchor` do not.
+ */
+export function isExternalUrl(url: string): boolean {
+  return /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(url);
+}
+
+/**
  * Wikis the Magic Import offers as one click, so the common case is not a
  * URL somebody has to remember.
  *

@@ -5,7 +5,8 @@ import type { ReactNode } from 'react';
 import { getEditorAccess } from '@/lib/auth/access';
 import { readSiteConfig } from '@/lib/site-config';
 import { strings } from '@/lib/strings';
-import { Logo } from './logo';
+import { CustomCss } from './custom-css';
+import { Logo, logoProps } from './logo';
 
 /**
  * Maintenance mode.
@@ -20,7 +21,14 @@ import { Logo } from './logo';
  */
 export async function MaintenanceGate({ children }: { children: ReactNode }) {
   const config = readSiteConfig();
-  if (!config.maintenance.enabled) return children;
+  if (!config.maintenance.enabled) {
+    return (
+      <>
+        <CustomCss />
+        {children}
+      </>
+    );
+  }
 
   const access = await getEditorAccess(await headers());
 
@@ -33,6 +41,7 @@ export async function MaintenanceGate({ children }: { children: ReactNode }) {
     return (
       <>
         <MaintenanceBar />
+        <CustomCss />
         {children}
       </>
     );
@@ -77,7 +86,7 @@ function MaintenanceScreen() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-6 px-6 py-20 text-center">
       <Link href="/" className="inline-flex">
-        <Logo name={config.site.name} />
+        <Logo {...logoProps(config.site)} />
       </Link>
 
       <span className="grid size-14 place-items-center rounded-2xl bg-fd-primary/10 text-fd-primary">

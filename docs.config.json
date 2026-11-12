@@ -4,7 +4,13 @@
     "description": "A visual editor for Fumadocs, in the spirit of GitBook and Mintlify.",
     "title": "",
     "url": "http://localhost:3000",
-    "favicon": ""
+    "favicon": "",
+    "logo": "",
+    "showName": true
+  },
+  "home": {
+    "redirect": "",
+    "startUrl": ""
   },
   "theme": {
     "accentColor": "#f59e0b"
@@ -15,7 +21,8 @@
     "showSectionLinks": true,
     "showEditorLink": false,
     "showSearch": true,
-    "showThemeToggle": true
+    "showThemeToggle": true,
+    "css": ""
   },
   "footer": {
     "enabled": true,
@@ -24,7 +31,8 @@
     "showResources": true,
     "linksTitle": "Links",
     "links": [],
-    "copyright": ""
+    "copyright": "",
+    "css": ""
   },
   "pageActions": {
     "copyMarkdown": true,

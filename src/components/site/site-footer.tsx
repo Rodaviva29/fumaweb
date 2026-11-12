@@ -2,11 +2,12 @@ import Link from 'next/link';
 import { SquarePen } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import { isExternalUrl } from '@/lib/shared';
 import { readSiteConfig } from '@/lib/site-config';
 import { strings } from '@/lib/strings';
 import { getWikiSections } from '@/lib/wiki';
 import { GithubIcon } from './icons';
-import { Logo } from './logo';
+import { Logo, logoProps } from './logo';
 
 interface Column {
   key: string;
@@ -47,7 +48,7 @@ export async function SiteFooter({ locale }: { locale?: string | null }) {
       links: footer.links.map((link) => ({
         label: link.text,
         href: link.url,
-        external: /^https?:/i.test(link.url),
+        external: isExternalUrl(link.url),
       })),
     });
   }
@@ -72,7 +73,8 @@ export async function SiteFooter({ locale }: { locale?: string | null }) {
   const copyright = footer.copyright || `© ${new Date().getFullYear()} ${config.site.name}.`;
 
   return (
-    <footer className="border-t border-fd-border bg-fd-muted/30">
+    // the id is for the footer's custom CSS, which has nothing else to aim at
+    <footer id="site-footer" className="border-t border-fd-border bg-fd-muted/30">
       <div
         className={cn(
           'mx-auto grid w-full max-w-6xl gap-10 px-6 py-14 md:gap-12',
@@ -83,7 +85,7 @@ export async function SiteFooter({ locale }: { locale?: string | null }) {
       >
         <div>
           <Link href="/" className="inline-flex">
-            <Logo name={config.site.name} />
+            <Logo {...logoProps(config.site)} />
           </Link>
 
           {tagline ? (
@@ -127,6 +129,8 @@ export async function SiteFooter({ locale }: { locale?: string | null }) {
                   {link.external ? (
                     <a
                       href={link.href}
+                      // another site opens beside this one; llms.txt is ours
+                      {...(isExternalUrl(link.href) ? { target: '_blank', rel: 'noreferrer' } : {})}
                       className="text-sm text-fd-muted-foreground transition-colors hover:text-fd-primary"
                     >
                       {link.label}

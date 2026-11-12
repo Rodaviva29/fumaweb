@@ -1,11 +1,12 @@
 import type { BaseLayoutProps, LinkItemType } from 'fumadocs-ui/layouts/shared';
-import { SquarePen } from 'lucide-react';
+import { ChevronRight, SquarePen } from 'lucide-react';
 import Link from 'next/link';
 import { GithubIcon } from '@/components/site/icons';
 import { LanguageSwitch } from '@/components/site/language-switch';
-import { Logo } from '@/components/site/logo';
-import { LOCALES } from './shared';
-import { readSiteConfig } from './site-config';
+import { Logo, logoProps } from '@/components/site/logo';
+import type { CSSProperties } from 'react';
+import { LOCALES, isExternalUrl } from './shared';
+import { readSiteConfig, readableOn, type NavLink } from './site-config';
 import { getWikiSections } from './wiki';
 
 /**
@@ -32,16 +33,20 @@ export async function baseOptions(): Promise<BaseLayoutProps> {
 
   return {
     nav: {
-      title: <Logo name={config.site.name} />,
+      title: <Logo {...logoProps(config.site)} />,
     },
     searchToggle: { enabled: config.navigation.showSearch },
     themeSwitch: { enabled: config.navigation.showThemeToggle },
     links: [
       ...sectionLinks,
-      ...config.navigation.links.map((link) => ({
-        text: link.text,
-        url: link.url,
-      })),
+      // Plain links join the section links; buttons go to the end of the
+      // bar, where a call to action is looked for.
+      ...config.navigation.links.map(
+        (link): LinkItemType =>
+          link.style === 'link'
+            ? { text: link.text, url: link.url, external: isExternalUrl(link.url) }
+            : { type: 'custom', secondary: true, children: <NavButton link={link} /> },
+      ),
       ...(config.i18n.enabled
         ? [
             {
@@ -92,4 +97,36 @@ export async function baseOptions(): Promise<BaseLayoutProps> {
         : []),
     ],
   };
+}
+
+/**
+ * A custom link drawn as a button: outlined, or filled.
+ *
+ * The colour arrives as two custom properties and the drawing is done by
+ * `.nav-button` in `global.css`, so one rule covers every colour and the
+ * navbar's custom CSS has a class to aim at. Without a colour of its own the
+ * button takes the accent, and with one the label is paired to it the same
+ * way the accent's is -- a pale button does not get white text.
+ */
+function NavButton({ link }: { link: NavLink }) {
+  const external = isExternalUrl(link.url);
+  const style = link.color
+    ? ({
+        '--nav-button': link.color,
+        '--nav-button-foreground': readableOn(link.color),
+      } as CSSProperties)
+    : undefined;
+
+  return (
+    <Link
+      href={link.url}
+      {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}
+      className="nav-button"
+      data-style={link.style}
+      style={style}
+    >
+      {link.text}
+      <ChevronRight aria-hidden className="size-3.5" />
+    </Link>
+  );
 }

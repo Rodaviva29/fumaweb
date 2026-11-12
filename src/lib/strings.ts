@@ -417,6 +417,18 @@ const en = {
       faviconUploading: 'Uploading…',
       faviconRemove: 'Use the default',
       faviconFailed: 'That icon could not be uploaded.',
+      logo: 'Logo',
+      logoHint: 'Shown in the navbar and the footer. Empty uses the bundled mark.',
+      logoFailed: 'That logo could not be uploaded.',
+      showName: 'Site name beside the logo',
+      showNameHint: 'Turn off when the logo already spells the name out.',
+      home: 'Home page',
+      homeHint: 'What the address / does.',
+      homeRedirect: 'Redirect / to',
+      homeRedirectHint:
+        'A path such as /docs, or a full URL. Empty shows the home page with the sections.',
+      startUrl: 'Start button',
+      startUrlHint: 'Where the home page\'s main button leads. Empty uses /docs.',
       theme: 'Theme',
       accent: 'Accent',
       accentHint: 'Any CSS colour. The text drawn on it is paired automatically for contrast.',
@@ -450,7 +462,11 @@ const en = {
       repositoryUrl: 'Repository URL',
       repositoryUrlHint: 'Shown as a button at the end of the navbar.',
       customLinks: 'Custom links',
-      customLinksHint: 'Added after the section links.',
+      customLinksHint:
+        'A path on this site or a full URL to another one. Links follow the section links; buttons sit at the end of the bar.',
+      css: 'Custom CSS',
+      cssHint:
+        'Loaded after the site\'s own styles, so it overrides them. The bar is #nd-nav on the home page and #nd-subnav on docs pages; the logo is .site-logo and a button link is .nav-button.',
     },
 
     footer: {
@@ -468,6 +484,9 @@ const en = {
       customColumn: 'Custom column',
       customColumnHint: 'Only appears once it has a link.',
       heading: 'Heading',
+      css: 'Custom CSS',
+      cssHint:
+        'Loaded after the site\'s own styles, so it overrides them. The footer is #site-footer.',
     },
 
     pages: {
@@ -574,6 +593,14 @@ const en = {
       remove: 'Remove link',
       add: 'Add link',
       note: 'A link with an empty label or URL is dropped when saved.',
+      style: 'Style',
+      styles: {
+        link: 'Link',
+        outline: 'Outlined button',
+        solid: 'Filled button',
+      },
+      color: 'Button colour',
+      colorPlaceholder: 'Accent',
     },
   },
 } as const;
@@ -955,6 +982,18 @@ const ptBr: Strings = {
       faviconUploading: 'Enviando…',
       faviconRemove: 'Usar o padrão',
       faviconFailed: 'Não foi possível enviar esse ícone.',
+      logo: 'Logo',
+      logoHint: 'Aparece na navbar e no rodapé. Vazio usa o ícone padrão.',
+      logoFailed: 'Não foi possível enviar esse logo.',
+      showName: 'Nome do site ao lado do logo',
+      showNameHint: 'Desative quando o logo já traz o nome escrito.',
+      home: 'Página inicial',
+      homeHint: 'O que o endereço / faz.',
+      homeRedirect: 'Redirecionar / para',
+      homeRedirectHint:
+        'Um caminho como /docs, ou uma URL completa. Vazio mostra a página inicial com as seções.',
+      startUrl: 'Botão de início',
+      startUrlHint: 'Para onde leva o botão principal da página inicial. Vazio usa /docs.',
       theme: 'Tema',
       accent: 'Cor de destaque',
       accentHint:
@@ -989,7 +1028,11 @@ const ptBr: Strings = {
       repositoryUrl: 'URL do repositório',
       repositoryUrlHint: 'Aparece como um botão no fim da navbar.',
       customLinks: 'Links personalizados',
-      customLinksHint: 'Adicionados depois dos links das seções.',
+      customLinksHint:
+        'Um caminho deste site ou uma URL completa de outro. Os links vêm depois dos links das seções; os botões ficam no fim da barra.',
+      css: 'CSS personalizado',
+      cssHint:
+        'Carregado depois dos estilos do site, então os sobrescreve. A barra é #nd-nav na página inicial e #nd-subnav nas páginas da documentação; o logo é .site-logo e um link em botão é .nav-button.',
     },
 
     footer: {
@@ -1007,6 +1050,9 @@ const ptBr: Strings = {
       customColumn: 'Coluna personalizada',
       customColumnHint: 'Só aparece depois que tiver um link.',
       heading: 'Título',
+      css: 'CSS personalizado',
+      cssHint:
+        'Carregado depois dos estilos do site, então os sobrescreve. O rodapé é #site-footer.',
     },
 
     pages: {
@@ -1114,6 +1160,14 @@ const ptBr: Strings = {
       remove: 'Remover o link',
       add: 'Adicionar link',
       note: 'Um link com rótulo ou URL vazio é descartado ao salvar.',
+      style: 'Estilo',
+      styles: {
+        link: 'Link',
+        outline: 'Botão com borda',
+        solid: 'Botão preenchido',
+      },
+      color: 'Cor do botão',
+      colorPlaceholder: 'Destaque',
     },
   },
 };
