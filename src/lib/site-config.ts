@@ -26,6 +26,8 @@ export {
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { slugify } from './slug';
+
 /**
  * Publication settings for the docs site, stored in `docs.config.json` at the
  * project root and edited from the editor's Settings panel.
@@ -110,10 +112,16 @@ export interface SiteConfig {
     docsAtRoot: boolean;
     /**
      * With `docsAtRoot`, leave `/` to the home page instead of giving it to
-     * the docs index. The index is then the one page that keeps `/docs` --
-     * two pages cannot share an address, and it has no other to move to.
+     * the docs index, which then answers at `indexSlug`.
      */
     keepHome: boolean;
+    /**
+     * The address of the docs index while the home page keeps `/`: one path
+     * segment, `index` by default, so `/index`. It used to stay on `/docs`,
+     * which left the one address the setting exists to remove as the first
+     * thing every "start here" button led to.
+     */
+    indexSlug: string;
     /** The hero's main button. Empty uses the built-in "Start here". */
     startLabel: string;
     /**
@@ -248,6 +256,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
     startUrl: '',
     docsAtRoot: false,
     keepHome: false,
+    indexSlug: 'index',
     startLabel: '',
     helpUrl: '',
     helpLabel: '',
@@ -478,6 +487,7 @@ export function normalise(input: unknown): SiteConfig {
       startUrl: linkUrl(home.startUrl),
       docsAtRoot: flag(home.docsAtRoot, false),
       keepHome: flag(home.keepHome, false),
+      indexSlug: slugify(text(home.indexSlug, '')) || DEFAULT_CONFIG.home.indexSlug,
       startLabel: text(home.startLabel, ''),
       helpUrl: linkUrl(home.helpUrl),
       helpLabel: text(home.helpLabel, ''),
@@ -582,10 +592,10 @@ export function keepsHome(config: SiteConfig): boolean {
  * The address of the docs index page.
  *
  * The base itself, except when the prefix is off and the home page has been
- * kept: then `/` is taken, and the index stays at `/docs`.
+ * kept: then `/` is taken, and the index answers at its own slug.
  */
 export function docsIndexFor(config: SiteConfig): string {
-  return keepsHome(config) ? docsRoute : docsBaseFor(config);
+  return keepsHome(config) ? `/${config.home.indexSlug}` : docsBaseFor(config);
 }
 
 /** Where the home page's "start" buttons lead. */

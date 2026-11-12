@@ -24,6 +24,7 @@ import { Checkbox } from './Checkbox';
 import { askConfirm } from './dialogs';
 import { Select } from './Select';
 import { Logomark } from '@/components/site/logo';
+import { slugify } from '@/lib/slug';
 import {
   DARK_PRESETS,
   DEFAULT_FAVICON,
@@ -435,6 +436,19 @@ function HomeTab({ draft, patch }: TabProps) {
               checked={home.keepHome}
               onChange={(keepHome) => set({ keepHome })}
             />
+            {home.keepHome ? (
+              <Field
+                label={site.indexSlug}
+                hint={site.indexSlugHint(`/${slugify(home.indexSlug) || 'index'}`)}
+              >
+                <Input
+                  value={home.indexSlug}
+                  onChange={(indexSlug) => set({ indexSlug })}
+                  placeholder="index"
+                  mono
+                />
+              </Field>
+            ) : null}
           </>
         ) : null}
         {hasHome ? (

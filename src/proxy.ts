@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { isMarkdownPreferred, rewritePath } from 'fumadocs-core/negotiation';
 import { docsPathAtRoot } from '@/lib/docs-path';
 import { LOCALE_PREFIXES, MAIN_LOCALE_SEGMENT, docsContentRoute, docsRoute } from '@/lib/shared';
-import { readSiteConfig } from '@/lib/site-config';
+import { docsIndexFor, keepsHome, readSiteConfig } from '@/lib/site-config';
 
 const { rewrite: rewriteDocs } = rewritePath(
   `${docsRoute}{/*path}`,
@@ -38,12 +38,16 @@ function localeRewrite(pathname: string): string | null {
   return `/${MAIN_LOCALE_SEGMENT}${pathname === '/' ? '' : pathname}`;
 }
 
-function homeSettings(): { docsAtRoot: boolean; keepHome: boolean } {
+/** Whether the prefix is off, and where the docs index lives if the home page was kept. */
+function homeSettings(): { docsAtRoot: boolean; indexPath?: string } {
   try {
-    const { docsAtRoot, keepHome } = readSiteConfig().home;
-    return { docsAtRoot, keepHome };
+    const config = readSiteConfig();
+    return {
+      docsAtRoot: config.home.docsAtRoot,
+      indexPath: keepsHome(config) ? docsIndexFor(config) : undefined,
+    };
   } catch {
-    return { docsAtRoot: false, keepHome: false };
+    return { docsAtRoot: false };
   }
 }
 
@@ -59,10 +63,10 @@ export default function proxy(request: NextRequest) {
   // Node.js runtime; a settings file that cannot be read leaves the prefix on.
   let pathname = request.nextUrl.pathname;
 
-  const { docsAtRoot, keepHome } = homeSettings();
+  const { docsAtRoot, indexPath } = homeSettings();
 
   if (docsAtRoot) {
-    const mapped = docsPathAtRoot(pathname, LOCALE_PREFIXES, keepHome);
+    const mapped = docsPathAtRoot(pathname, LOCALE_PREFIXES, indexPath);
 
     if ('redirect' in mapped) {
       const target = request.nextUrl.clone();

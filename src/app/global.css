@@ -592,10 +592,30 @@ html > body[data-scroll-locked] {
   background-color: var(--color-fd-border);
 }
 
-/* The marker is the same hairline as the rule it sits on; at one pixel in the
-   accent it barely registers as a different colour. Two reads as "you are
-   here". */
+/* The rules are drawn a shade stronger than the border colour they came in:
+   on a white sidebar the border is close to invisible, and a branch nobody
+   can see is not doing its job. */
+:is(#nd-sidebar, #nd-sidebar-mobile) div[id^='base-ui-']::before {
+  background-color: color-mix(in oklab, var(--color-fd-foreground) 16%, transparent);
+}
+
+/* The current page, inside a folder: its name in the accent and a segment of
+   the branch lit beside it, and no filled row. The fill is what Fumadocs
+   draws everywhere; under a branch it boxed the marker in and hid the line
+   it is supposed to be part of. A page at the top level has no branch to
+   light, so it keeps the fill. */
+:is(#nd-sidebar, #nd-sidebar-mobile) div[id^='base-ui-'] [data-active='true'] {
+  background-color: transparent;
+  font-weight: 500;
+}
+
+:is(#nd-sidebar, #nd-sidebar-mobile) div[id^='base-ui-'] [data-active='true']:hover {
+  background-color: color-mix(in oklab, var(--color-fd-accent) 50%, transparent);
+}
+
 :is(#nd-sidebar, #nd-sidebar-mobile) div[id^='base-ui-'] [data-active='true']::before {
+  /* the full height of the row, so it reads as a piece of the branch */
+  inset-block: 0.125rem;
   width: 2px;
   border-radius: 1px;
   transform: translateX(-0.5px);

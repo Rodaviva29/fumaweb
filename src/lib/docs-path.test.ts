@@ -45,16 +45,21 @@ describe('docs without the /docs prefix', () => {
 });
 
 describe('docs without the prefix, home page kept', () => {
-  const kept = (pathname: string) => docsPathAtRoot(pathname, locales, true);
+  const kept = (pathname: string) => docsPathAtRoot(pathname, locales, '/index');
 
   it('leaves / to the home page', () => {
     expect(kept('/')).toEqual({ path: '/' });
     expect(kept('/en')).toEqual({ path: '/en' });
   });
 
-  it('keeps the docs index at /docs instead of redirecting it onto the home page', () => {
-    expect(kept('/docs')).toEqual({ path: '/docs' });
-    expect(kept('/en/docs')).toEqual({ path: '/en/docs' });
+  it('serves the docs index at its own path, not at /docs', () => {
+    expect(kept('/index')).toEqual({ path: '/docs' });
+    expect(kept('/en/index')).toEqual({ path: '/en/docs' });
+  });
+
+  it('redirects /docs to the index, so the prefix is gone everywhere', () => {
+    expect(kept('/docs')).toEqual({ redirect: '/index' });
+    expect(kept('/en/docs')).toEqual({ redirect: '/en/index' });
   });
 
   it('still moves every other page', () => {
