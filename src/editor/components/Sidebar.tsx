@@ -89,7 +89,7 @@ export function Sidebar() {
   };
 
   return (
-    <aside className="flex w-72 shrink-0 flex-col border-e border-fd-border bg-fd-card/40">
+    <aside className="flex w-80 shrink-0 flex-col border-e border-fd-border bg-fd-card/40">
       <header className="flex h-11 items-center gap-1 border-b border-fd-border px-3">
         <h2 className="flex-1 text-xs font-medium tracking-wide text-fd-muted-foreground uppercase">
           {t.editor.pages}
