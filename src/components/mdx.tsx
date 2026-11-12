@@ -6,7 +6,9 @@ import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
 import { TypeTable } from 'fumadocs-ui/components/type-table';
 import defaultMdxComponents from 'fumadocs-ui/mdx';
 import type { MDXComponents } from 'mdx/types';
+import NextImage from 'next/image';
 import type { ComponentProps, ReactNode } from 'react';
+import { assetSize } from '@/lib/assets';
 import { cn } from '@/lib/cn';
 import { isTextAlign, safeColor } from '@/lib/text-style';
 
@@ -44,8 +46,38 @@ import { isTextAlign, safeColor } from '@/lib/text-style';
  * image through at full width anyway. It also has the property that matters
  * most in an editor -- it is exactly what the canvas draws, so a page looks
  * the same while it is being written as it does once it is published.
+ *
+ * The exception is a picture uploaded through the editor. That one is a file
+ * on this server, so its dimensions can be read here, which removes the first
+ * problem, and it is a local address, which removes the second. Those go
+ * through the optimizer: a screenshot saved as a multi-megabyte PNG is sent
+ * as a WebP a fraction of the size, no wider than the screen showing it, and
+ * with its `width` and `height` in the markup the text below it no longer
+ * jumps when it arrives. SVGs and GIFs are sent as they are -- one has no
+ * pixels to resize, and the other would lose its animation.
  */
 function Image({ className, alt, ...props }: ComponentProps<'img'>) {
+  const src = typeof props.src === 'string' ? props.src : '';
+  const size = assetSize(src);
+
+  if (size) {
+    return (
+      <NextImage
+        src={src}
+        alt={alt ?? ''}
+        title={props.title}
+        width={size.width}
+        height={size.height}
+        // the article column is at most about this wide
+        sizes="(min-width: 1024px) 860px, 100vw"
+        // not lazy, for the reason given below
+        loading="eager"
+        unoptimized={/\.(?:svg|gif|ico)(?:[?#]|$)/i.test(src)}
+        className={cn('rounded-lg', className)}
+      />
+    );
+  }
+
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img

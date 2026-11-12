@@ -63,6 +63,14 @@ export default function proxy(request: NextRequest) {
   // Node.js runtime; a settings file that cannot be read leaves the prefix on.
   let pathname = request.nextUrl.pathname;
 
+  // Uploaded pictures are read from disk by a route rather than served from
+  // `public/`, which only knows the files that were there at start-up.
+  if (pathname.startsWith('/docs-assets/')) {
+    return NextResponse.rewrite(
+      new URL(`/api/asset/${pathname.slice('/docs-assets/'.length)}`, request.nextUrl),
+    );
+  }
+
   const { docsAtRoot, indexPath } = homeSettings();
 
   if (docsAtRoot) {
