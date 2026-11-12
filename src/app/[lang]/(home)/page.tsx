@@ -80,9 +80,13 @@ export default async function HomePage(props: PageProps<'/[lang]'>) {
         : [];
 
   return (
-    // `contents`: the wrapper exists to give the home page's custom CSS
-    // something to aim at, and must not become a box in the layout's column
-    <div id="home" className="contents">
+    // The wrapper gives the home page's custom CSS something to aim at. It
+    // is an ordinary block, not `display: contents`: that was tried, and after
+    // a switch from dark to light the headings and the hero's rule kept the
+    // dark theme's colours -- what the box-less element passes down was not
+    // being recomputed. The layout's column stretches a block to full width
+    // just as it did the two children, so nothing else changes.
+    <div id="home">
       <CustomCss css={home.css} />
 
       <Hero

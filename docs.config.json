@@ -38,6 +38,7 @@
   },
   "footer": {
     "enabled": true,
+    "showOnDocs": true,
     "tagline": "",
     "showSectionColumns": true,
     "showResources": true,

@@ -531,3 +531,72 @@ html > body[data-scroll-locked] {
 .site-credit:hover .credit-heart {
   color: var(--color-fd-primary);
 }
+
+/* Sidebar branches.
+   Fumadocs draws a rule down the left of an open folder's children, and marks
+   the current page with a coloured segment on it. Both are positioned at a
+   fixed 0.625rem, at every depth -- so a folder inside a folder drew its rule
+   on top of its parent's, and the tree read as one level however deep it
+   went.
+
+   Here each level gets its own rule, stepped in by the same 0.75rem its items
+   are indented by, so the rule always sits under the icon of the folder it
+   belongs to. `--fd-branch` is set on the panel and read by its rule and by
+   the marker of whatever is directly inside it, which is why the nearest
+   panel wins without the items having to know their depth.
+
+   A panel is found by the id Base UI gives every collapsible panel: Fumadocs
+   puts no class of its own on it, and what precedes it differs -- a button
+   for a plain folder, a link and a button for one with an index page. */
+:is(#nd-sidebar, #nd-sidebar-mobile) div[id^='base-ui-'] {
+  --fd-branch: 0.625rem;
+}
+
+:is(#nd-sidebar, #nd-sidebar-mobile) div[id^='base-ui-'] div[id^='base-ui-'] {
+  --fd-branch: 1.375rem;
+}
+
+:is(#nd-sidebar, #nd-sidebar-mobile)
+  div[id^='base-ui-']
+  div[id^='base-ui-']
+  div[id^='base-ui-'] {
+  --fd-branch: 2.125rem;
+}
+
+:is(#nd-sidebar, #nd-sidebar-mobile)
+  div[id^='base-ui-']
+  div[id^='base-ui-']
+  div[id^='base-ui-']
+  div[id^='base-ui-'] {
+  --fd-branch: 2.875rem;
+}
+
+:is(#nd-sidebar, #nd-sidebar-mobile) div[id^='base-ui-']::before,
+:is(#nd-sidebar, #nd-sidebar-mobile) div[id^='base-ui-'] [data-active='true']::before {
+  inset-inline-start: var(--fd-branch);
+}
+
+/* Fumadocs only draws the rule for a top-level folder; a folder inside one
+   gets none. So it is drawn here for the nested ones, to the same recipe --
+   a hairline in the border colour, inset a little at both ends so the levels
+   read as separate strokes rather than one bent line. */
+:is(#nd-sidebar, #nd-sidebar-mobile) div[id^='base-ui-'] div[id^='base-ui-'] {
+  position: relative;
+}
+
+:is(#nd-sidebar, #nd-sidebar-mobile) div[id^='base-ui-'] div[id^='base-ui-']::before {
+  content: '';
+  position: absolute;
+  inset-block: 0.25rem;
+  width: 1px;
+  background-color: var(--color-fd-border);
+}
+
+/* The marker is the same hairline as the rule it sits on; at one pixel in the
+   accent it barely registers as a different colour. Two reads as "you are
+   here". */
+:is(#nd-sidebar, #nd-sidebar-mobile) div[id^='base-ui-'] [data-active='true']::before {
+  width: 2px;
+  border-radius: 1px;
+  transform: translateX(-0.5px);
+}

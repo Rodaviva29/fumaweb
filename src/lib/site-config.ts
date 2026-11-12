@@ -173,6 +173,11 @@ export interface SiteConfig {
   };
   footer: {
     enabled: boolean;
+    /**
+     * Draw the footer under docs pages too. Off leaves it on the home page
+     * and the 404, where there is no sidebar for it to sit awkwardly beneath.
+     */
+    showOnDocs: boolean;
     /** Blurb under the logo. Empty falls back to the site description. */
     tagline: string;
     /** A link column per docs section. */
@@ -266,6 +271,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
   },
   footer: {
     enabled: true,
+    showOnDocs: true,
     tagline: '',
     showSectionColumns: true,
     showResources: true,
@@ -500,6 +506,7 @@ export function normalise(input: unknown): SiteConfig {
     },
     footer: {
       enabled: flag(footer.enabled, true),
+      showOnDocs: flag(footer.showOnDocs, true),
       tagline: text(footer.tagline, ''),
       showSectionColumns: flag(footer.showSectionColumns, true),
       showResources: flag(footer.showResources, true),

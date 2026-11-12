@@ -521,6 +521,8 @@ const en = {
     footer: {
       title: 'Footer',
       show: 'Show the footer',
+      showOnDocs: 'On documentation pages too',
+      showOnDocsHint: 'Off keeps the footer on the home page and the 404 only.',
       tagline: 'Tagline',
       taglineHint: 'Under the logo. Empty uses the site description.',
       copyright: 'Copyright',
@@ -1153,6 +1155,8 @@ const ptBr: Strings = {
     footer: {
       title: 'Rodapé',
       show: 'Mostrar o rodapé',
+      showOnDocs: 'Também nas páginas da documentação',
+      showOnDocsHint: 'Desligado, o rodapé fica só na página inicial e no 404.',
       tagline: 'Slogan',
       taglineHint: 'Abaixo do logo. Vazio usa a descrição do site.',
       copyright: 'Direitos autorais',

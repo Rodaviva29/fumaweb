@@ -622,6 +622,14 @@ function FooterTab({ draft, patch }: TabProps) {
     <>
       <Section title={t.title}>
         <Toggle label={t.show} checked={footer.enabled} onChange={(enabled) => set({ enabled })} />
+        {footer.enabled ? (
+          <Toggle
+            label={t.showOnDocs}
+            hint={t.showOnDocsHint}
+            checked={footer.showOnDocs}
+            onChange={(showOnDocs) => set({ showOnDocs })}
+          />
+        ) : null}
 
         <Field label={t.tagline} hint={t.taglineHint}>
           <Input
