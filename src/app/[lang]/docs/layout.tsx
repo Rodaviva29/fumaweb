@@ -3,6 +3,7 @@ import { MaintenanceGate } from '@/components/site/maintenance';
 import { SiteFooter } from '@/components/site/site-footer';
 import { baseOptions } from '@/lib/layout.shared';
 import { resolveLocale, sourceLocale } from '@/lib/locale';
+import { readSiteConfig } from '@/lib/site-config';
 import { getSource } from '@/lib/source';
 
 /**
@@ -27,7 +28,7 @@ export default async function Layout({ children, params }: LayoutProps<'/[lang]/
           are pushed up over its height when it comes into view: they are
           sticky within grid areas that end where the article ends, and
           nothing outside those areas can extend them. */}
-      <SiteFooter locale={locale} />
+      {readSiteConfig().footer.showOnDocs ? <SiteFooter locale={locale} /> : null}
     </MaintenanceGate>
   );
 }
