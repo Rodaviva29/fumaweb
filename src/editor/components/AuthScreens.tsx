@@ -1,9 +1,9 @@
 'use client';
 
-import { Loader2, LockKeyhole, ShieldX } from 'lucide-react';
+import { KeyRound, Loader2, LockKeyhole, ShieldX } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { signInWithDiscord, signOut } from '@/lib/auth/client';
+import { signInWithDiscord, signInWithToken, signOut } from '@/lib/auth/client';
 import { useStrings } from '../strings';
 
 /** Discord's wordmark glyph, so the button is recognisable at a glance. */
@@ -25,19 +25,41 @@ function Screen({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function SignInScreen({ policy }: { policy: string }) {
+export function SignInScreen({
+  policy,
+  methods,
+}: {
+  policy: string;
+  methods: { discord: boolean; token: boolean };
+}) {
   const t = useStrings().auth;
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'discord' | 'token' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [token, setToken] = useState('');
 
   const start = async () => {
-    setBusy(true);
+    setBusy('discord');
     setError(null);
     try {
       await signInWithDiscord('/editor');
     } catch (cause) {
-      setBusy(false);
+      setBusy(null);
       setError(cause instanceof Error ? cause.message : t.signInFailed);
+    }
+  };
+
+  const useToken = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!token.trim()) return;
+
+    setBusy('token');
+    setError(null);
+    try {
+      await signInWithToken(token);
+      window.location.reload();
+    } catch (cause) {
+      setBusy(null);
+      setError(cause instanceof Error ? cause.message : t.tokenInvalid);
     }
   };
 
@@ -50,23 +72,62 @@ export function SignInScreen({ policy }: { policy: string }) {
       <h1 className="text-xl font-semibold tracking-tight">{t.signInTitle}</h1>
       <p className="mt-1 text-sm text-fd-muted-foreground">{policy}</p>
 
-      <button
-        type="button"
-        onClick={start}
-        disabled={busy}
-        className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#5865F2] px-4 py-2.5 font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60"
-      >
-        {busy ? (
-          <Loader2 className="size-4 animate-spin" />
-        ) : (
-          <DiscordMark className="size-4.5" />
-        )}
-        {t.continueWithDiscord}
-      </button>
+      {methods.discord ? (
+        <button
+          type="button"
+          onClick={start}
+          disabled={busy !== null}
+          className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#5865F2] px-4 py-2.5 font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+        >
+          {busy === 'discord' ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <DiscordMark className="size-4.5" />
+          )}
+          {t.continueWithDiscord}
+        </button>
+      ) : null}
+
+      {methods.discord && methods.token ? (
+        <div className="my-5 flex items-center gap-3 text-xs text-fd-muted-foreground">
+          <span className="h-px flex-1 bg-fd-border" />
+          {t.or}
+          <span className="h-px flex-1 bg-fd-border" />
+        </div>
+      ) : null}
+
+      {methods.token ? (
+        <form onSubmit={useToken} className={methods.discord ? '' : 'mt-6'}>
+          <label className="block text-sm font-medium" htmlFor="editor-token">
+            {t.tokenLabel}
+          </label>
+          <div className="mt-1.5 flex gap-2">
+            <input
+              id="editor-token"
+              type="password"
+              autoComplete="current-password"
+              value={token}
+              onChange={(event) => setToken(event.target.value)}
+              placeholder={t.tokenPlaceholder}
+              className="min-w-0 flex-1 rounded-xl border border-fd-border bg-fd-background px-3 py-2 font-mono text-sm outline-none focus:border-fd-primary/50"
+            />
+            <button
+              type="submit"
+              disabled={busy !== null || !token.trim()}
+              className="flex shrink-0 items-center gap-1.5 rounded-xl bg-fd-primary px-4 py-2 text-sm font-medium text-fd-primary-foreground disabled:opacity-50"
+            >
+              {busy === 'token' ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />}
+              {t.signInWithToken}
+            </button>
+          </div>
+        </form>
+      ) : null}
 
       {error ? <p className="mt-3 text-sm text-fd-error">{error}</p> : null}
 
-      <p className="mt-6 text-xs leading-relaxed text-fd-muted-foreground">{t.scope}</p>
+      <p className="mt-6 text-xs leading-relaxed text-fd-muted-foreground">
+        {methods.discord ? t.scope : t.tokenScope}
+      </p>
 
       <Link
         href="/docs"
@@ -165,7 +226,7 @@ export function EditorDisabledScreen({ reason }: { reason: string }) {
       <h1 className="text-xl font-semibold tracking-tight">{t.disabledTitle}</h1>
       <p className="mt-2 text-sm text-fd-muted-foreground">{reason}</p>
       <p className="mt-4 text-xs leading-relaxed text-fd-muted-foreground">
-        {t.disabledHint('DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET')}
+        {t.disabledHint('DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET', 'FUMAWEB_EDITOR_TOKENS')}
       </p>
 
       <Link

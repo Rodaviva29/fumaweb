@@ -140,8 +140,8 @@ const en = {
     somethingWrong: 'Something went wrong.',
     iconsFailed: 'Could not load icons.',
     /** The env names are identifiers, so they read the same in every language. */
-    unprotected: (clientId: string, clientSecret: string) =>
-      `No Discord app is configured, so anyone who can reach this page can edit the docs. Set ${clientId} and ${clientSecret} to require sign-in.`,
+    unprotected: (clientId: string, clientSecret: string, tokens: string) =>
+      `No sign-in is configured, so anyone who can reach this page can edit the docs. Set ${clientId} and ${clientSecret} for Discord, or ${tokens} for tokens, to require it.`,
     pickIcon: 'Pick an icon',
     searchIcons: 'Search icons...',
     removeIcon: 'Remove icon',
@@ -445,6 +445,13 @@ const en = {
     signInTitle: 'Sign in to edit',
     continueWithDiscord: 'Continue with Discord',
     signInFailed: 'Could not start the Discord sign-in.',
+    or: 'or',
+    tokenLabel: 'Editor token',
+    tokenPlaceholder: 'Paste your token',
+    signInWithToken: 'Sign in',
+    tokenInvalid: 'That token is not valid.',
+    tokenScope:
+      'The token is checked once; the browser then keeps a sign-in for 30 days. Ask whoever runs this site for one.',
     scope:
       'The editor reads your membership and roles in one Discord server. It cannot see your other servers, your messages, or anything else.',
     backToDocs: 'Back to the docs',
@@ -452,8 +459,8 @@ const en = {
     roles: (count: number) => `Your roles in that server (${count})`,
     signOut: 'Sign out',
     disabledTitle: 'The editor is turned off',
-    disabledHint: (clientId: string, clientSecret: string) =>
-      `Set ${clientId} and ${clientSecret} to enable sign-in, or run the site locally with pnpm dev.`,
+    disabledHint: (clientId: string, clientSecret: string, tokens: string) =>
+      `Set ${clientId} and ${clientSecret} for Discord sign-in, or ${tokens} for token sign-in -- or run the site locally with pnpm dev.`,
   },
 
   /** The Publication settings panel, grouped by the tab each string is on. */
@@ -973,8 +980,8 @@ const ptBr: Strings = {
     ok: 'OK',
     somethingWrong: 'Algo deu errado.',
     iconsFailed: 'Não foi possível carregar os ícones.',
-    unprotected: (clientId: string, clientSecret: string) =>
-      `Nenhum app do Discord está configurado, então qualquer pessoa que chegar a esta página pode editar a documentação. Defina ${clientId} e ${clientSecret} para exigir login.`,
+    unprotected: (clientId: string, clientSecret: string, tokens: string) =>
+      `Nenhum login está configurado, então qualquer pessoa que chegar a esta página pode editar a documentação. Defina ${clientId} e ${clientSecret} para o Discord, ou ${tokens} para tokens, para exigir login.`,
     pickIcon: 'Escolher um ícone',
     searchIcons: 'Buscar ícones...',
     removeIcon: 'Remover ícone',
@@ -1238,6 +1245,13 @@ const ptBr: Strings = {
     signInTitle: 'Entre para editar',
     continueWithDiscord: 'Continuar com o Discord',
     signInFailed: 'Não foi possível iniciar o login com o Discord.',
+    or: 'ou',
+    tokenLabel: 'Token de editor',
+    tokenPlaceholder: 'Cole o seu token',
+    signInWithToken: 'Entrar',
+    tokenInvalid: 'Esse token não é válido.',
+    tokenScope:
+      'O token é verificado uma vez; depois o navegador mantém o login por 30 dias. Peça um a quem gere este site.',
     scope:
       'O editor lê sua participação e seus cargos em um servidor do Discord. Ele não vê seus outros servidores, suas mensagens, nem qualquer outra coisa.',
     backToDocs: 'Voltar para a documentação',
@@ -1245,8 +1259,8 @@ const ptBr: Strings = {
     roles: (count: number) => `Seus cargos naquele servidor (${count})`,
     signOut: 'Sair',
     disabledTitle: 'O editor está desligado',
-    disabledHint: (clientId: string, clientSecret: string) =>
-      `Defina ${clientId} e ${clientSecret} para habilitar o login, ou rode o site localmente com pnpm dev.`,
+    disabledHint: (clientId: string, clientSecret: string, tokens: string) =>
+      `Defina ${clientId} e ${clientSecret} para o login com Discord, ou ${tokens} para o login por token -- ou rode o site localmente com pnpm dev.`,
   },
 
   settings: {

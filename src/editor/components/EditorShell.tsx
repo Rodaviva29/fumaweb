@@ -259,7 +259,7 @@ function Shell({ identity }: { identity: EditorIdentity | null }) {
       {identity?.unprotected ? (
         <div className="flex items-center gap-2 border-b border-fd-border bg-fd-warning/10 px-3 py-1.5 text-xs text-fd-warning">
           <ShieldAlert className="size-3.5 shrink-0" />
-          <span>{t.editor.unprotected('DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET')}</span>
+          <span>{t.editor.unprotected('DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET', 'FUMAWEB_EDITOR_TOKENS')}</span>
         </div>
       ) : null}
 

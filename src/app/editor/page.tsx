@@ -30,7 +30,7 @@ export default async function EditorPage() {
     case 'anonymous':
       return (
         <StringsProvider locale={locale}>
-          <SignInScreen policy={access.policy} />
+          <SignInScreen policy={access.policy} methods={access.methods} />
         </StringsProvider>
       );
 
