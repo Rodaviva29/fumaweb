@@ -8,7 +8,7 @@ export default async function Layout({ children, params }: LayoutProps<'/[lang]'
   const locale = resolveLocale((await params).lang);
 
   return (
-    <MaintenanceGate>
+    <MaintenanceGate locale={locale}>
       <HomeLayout {...(await baseOptions(locale))} className="flex-1">
         {children}
       </HomeLayout>

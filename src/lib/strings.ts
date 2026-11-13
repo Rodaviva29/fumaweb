@@ -58,6 +58,8 @@ const en = {
     barNotice:
       'Maintenance mode is on. Visitors see a notice instead of the site; you see it because you can edit.',
     barAction: 'Turn it off in Settings',
+    title: 'We will be right back',
+    message: 'The documentation is briefly offline for maintenance. Please check back shortly.',
   },
 
   editor: {
@@ -798,9 +800,9 @@ const en = {
       replace: 'Replace the site with a notice',
       replaceHint: 'Anyone who may use the editor still sees the real pages, with a reminder bar.',
       heading: 'Heading',
-      headingPlaceholder: 'We will be right back',
+      headingHint: 'One per language. An empty one uses "We will be right back" in that language.',
       message: 'Message',
-      messagePlaceholder: 'The documentation is briefly offline for maintenance.',
+      messageHint: 'One per language. An empty one uses the built-in message in that language.',
       warning:
         'Maintenance is on. The pages are also marked noindex while it lasts. In a production build the setting is read at build time, so a deployed site needs rebuilding; the dev server picks it up at once.',
       css: 'Custom CSS',
@@ -903,6 +905,8 @@ const ptBr: Strings = {
     barNotice:
       'O modo de manutenção está ligado. Os visitantes veem um aviso no lugar do site; você vê o site porque pode editar.',
     barAction: 'Desligue em Configurações',
+    title: 'Já voltamos',
+    message: 'A documentação está brevemente fora do ar para manutenção. Volte daqui a pouco.',
   },
 
   editor: {
@@ -1603,9 +1607,9 @@ const ptBr: Strings = {
       replace: 'Substituir o site por um aviso',
       replaceHint: 'Quem pode usar o editor continua vendo as páginas reais, com uma barra de aviso.',
       heading: 'Título',
-      headingPlaceholder: 'Já voltamos',
+      headingHint: 'Um por idioma. Vazio usa "Já voltamos" nesse idioma.',
       message: 'Mensagem',
-      messagePlaceholder: 'A documentação está brevemente fora do ar para manutenção.',
+      messageHint: 'Um por idioma. Vazio usa a mensagem padrão nesse idioma.',
       warning:
         'A manutenção está ligada. As páginas também ficam marcadas como noindex enquanto durar. Num build de produção a configuração é lida na hora do build, então um site publicado precisa ser reconstruído; o servidor de desenvolvimento já pega na hora.',
       css: 'CSS personalizado',

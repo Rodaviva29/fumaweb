@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Wrench } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { getEditorAccess } from '@/lib/auth/access';
-import { readSiteConfig } from '@/lib/site-config';
+import { readSiteConfig, textFor } from '@/lib/site-config';
 import { strings } from '@/lib/strings';
 import { CustomCss } from './custom-css';
 import { Logo, logoProps } from './logo';
@@ -19,8 +19,16 @@ import { Logo, logoProps } from './logo';
  * `/editor` has its own layout and is never gated, so the switch can always
  * be turned back off.
  */
-export async function MaintenanceGate({ children }: { children: ReactNode }) {
+export async function MaintenanceGate({
+  children,
+  locale,
+}: {
+  children: ReactNode;
+  /** The language the page was asked in, for the notice and the bar; the main one without. */
+  locale?: string | null;
+}) {
   const config = readSiteConfig();
+  const language = locale ?? config.i18n.defaultLocale;
   if (!config.maintenance.enabled) {
     return (
       <>
@@ -40,14 +48,14 @@ export async function MaintenanceGate({ children }: { children: ReactNode }) {
   if (access.status === 'allowed' && !access.unprotected) {
     return (
       <>
-        <MaintenanceBar />
+        <MaintenanceBar locale={language} />
         <CustomCss />
         {children}
       </>
     );
   }
 
-  return <MaintenanceScreen />;
+  return <MaintenanceScreen locale={language} />;
 }
 
 /**
@@ -65,8 +73,8 @@ export async function maintenanceHidesContent(): Promise<boolean> {
   return !(access.status === 'allowed' && !access.unprotected);
 }
 
-function MaintenanceBar() {
-  const t = strings(readSiteConfig().i18n.defaultLocale);
+function MaintenanceBar({ locale }: { locale: string }) {
+  const t = strings(locale);
 
   return (
     <div className="border-b border-fd-warning/30 bg-fd-warning/10 px-4 py-2 text-center text-sm text-fd-warning">
@@ -79,14 +87,18 @@ function MaintenanceBar() {
   );
 }
 
-function MaintenanceScreen() {
+function MaintenanceScreen({ locale }: { locale: string }) {
   const config = readSiteConfig();
-  const { title, message } = config.maintenance;
+  const t = strings(locale);
+  // the language's own text, or the built-in wording in that language
+  const title = textFor(config.maintenance.title, locale) || t.maintenance.title;
+  const message = textFor(config.maintenance.message, locale) || t.maintenance.message;
 
   return (
     // the id is for the notice's custom CSS
     <main
       id="maintenance-screen"
+      lang={locale}
       className="flex min-h-dvh flex-col items-center justify-center gap-6 px-6 py-20 text-center"
     >
       <CustomCss css={config.maintenance.css} />

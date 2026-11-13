@@ -18,7 +18,7 @@ export default async function Layout({ children, params }: LayoutProps<'/[lang]/
   const [source, base] = await Promise.all([getSource(), baseOptions(locale)]);
 
   return (
-    <MaintenanceGate>
+    <MaintenanceGate locale={locale}>
       <DocsLayout
         tree={source.getPageTree(lang)}
         {...base}

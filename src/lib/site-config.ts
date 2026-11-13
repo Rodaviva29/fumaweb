@@ -259,8 +259,10 @@ export interface SiteConfig {
   maintenance: {
     /** Replace the site with a notice. Anyone who may edit still sees it. */
     enabled: boolean;
-    title: string;
-    message: string;
+    /** The notice's heading. A missing language uses the built-in "We will be right back". */
+    title: LocalizedText;
+    /** Its message. A missing language uses the built-in one. */
+    message: LocalizedText;
     /** CSS added after the site's own, for restyling the notice. */
     css: string;
   };
@@ -348,8 +350,8 @@ export const DEFAULT_CONFIG: SiteConfig = {
   i18n: { enabled: false, defaultLocale: 'en', locales: ['en'], labels: {} },
   maintenance: {
     enabled: false,
-    title: 'We will be right back',
-    message: 'The documentation is briefly offline for maintenance. Please check back shortly.',
+    title: {},
+    message: {},
     css: '',
   },
   notFound: { css: '' },
@@ -477,6 +479,21 @@ function localizedText(value: unknown, i18n: SiteConfig['i18n']): LocalizedText 
     if (typeof entry === 'string' && entry.trim()) out[code] = entry.trim();
   }
   return out;
+}
+
+/**
+ * The notice's text as configs saved before it had languages hold it: the
+ * English default, written into every config whether or not anyone chose it.
+ * Kept, it would be read as the main language's text and put English on a
+ * Portuguese site; dropped, each language gets the built-in wording in it.
+ */
+const OLD_MAINTENANCE_DEFAULTS = new Set([
+  'We will be right back',
+  'The documentation is briefly offline for maintenance. Please check back shortly.',
+]);
+
+function withoutOldDefault(value: unknown): unknown {
+  return typeof value === 'string' && OLD_MAINTENANCE_DEFAULTS.has(value.trim()) ? '' : value;
 }
 
 /**
@@ -623,8 +640,8 @@ export function normalise(input: unknown): SiteConfig {
     i18n,
     maintenance: {
       enabled: flag(maintenance.enabled, false),
-      title: text(maintenance.title, DEFAULT_CONFIG.maintenance.title),
-      message: text(maintenance.message, DEFAULT_CONFIG.maintenance.message),
+      title: localizedText(withoutOldDefault(maintenance.title), i18n),
+      message: localizedText(withoutOldDefault(maintenance.message), i18n),
       css: css(maintenance.css),
     },
     notFound: { css: css(notFound.css) },
