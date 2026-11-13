@@ -5,8 +5,9 @@ import path from 'node:path';
 /**
  * Editor authentication settings, read from the environment.
  *
- * Discord is the only provider: you sign in with Discord, and access is granted
- * by guild membership and role. Nothing here is sent to the browser.
+ * Two ways in: Discord, where access is granted by guild membership and role,
+ * and a token from `FUMAWEB_EDITOR_TOKENS` -- see `token.ts`. Either, both, or
+ * neither may be set up. Nothing here is sent to the browser.
  */
 
 export const DATA_DIR = path.join(process.cwd(), '.data');
@@ -77,16 +78,27 @@ export const isProduction = process.env.NODE_ENV === 'production';
 export const unauthenticatedAccessAllowed =
   !isProduction || process.env.FUMAWEB_EDITOR === 'enabled';
 
+/** Whether `FUMAWEB_EDITOR_TOKENS` holds any token. Read here, so the policy can say so. */
+function tokensConfigured(): boolean {
+  return Boolean(process.env.FUMAWEB_EDITOR_TOKENS?.trim());
+}
+
 /** A one-line description of the current policy, shown in the editor UI. */
 export function describePolicy(): string {
+  const token = tokensConfigured();
+
   if (!authConfig.configured) {
+    if (token) return 'Sign in with an editor token.';
     return unauthenticatedAccessAllowed
-      ? 'No Discord app configured - the editor is unprotected.'
-      : 'No Discord app configured - the editor is disabled.';
+      ? 'No sign-in configured - the editor is unprotected.'
+      : 'No sign-in configured - the editor is disabled.';
   }
 
-  if (!authConfig.guildId) return 'Any Discord account may sign in.';
-  if (authConfig.roleIds.length === 0) return 'Members of the configured Discord guild may edit.';
+  const discord = !authConfig.guildId
+    ? 'Any Discord account may sign in.'
+    : authConfig.roleIds.length === 0
+      ? 'Members of the configured Discord guild may edit.'
+      : `Guild members holding one of ${authConfig.roleIds.length} configured role(s) may edit.`;
 
-  return `Guild members holding one of ${authConfig.roleIds.length} configured role(s) may edit.`;
+  return token ? `${discord} An editor token works too.` : discord;
 }

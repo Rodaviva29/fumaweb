@@ -4,6 +4,7 @@ import { DiscordLookupError, fetchGuildMembership } from './discord';
 import { authConfig, describePolicy, unauthenticatedAccessAllowed } from './options';
 import { evaluateMembership } from './policy';
 import { auth, ensureAuthSchema } from './server';
+import { editorTokens, readTokenSession } from './token';
 
 export interface EditorUser {
   id: string;
@@ -15,12 +16,18 @@ export interface EditorUser {
 export type EditorAccess =
   /** Signed in and authorised, or running locally with no Discord app set up. */
   | { status: 'allowed'; user: EditorUser | null; roles: string[]; unprotected: boolean }
-  /** No session: show the sign-in screen. */
-  | { status: 'anonymous'; policy: string }
+  /** No session: show the sign-in screen, with the ways in that are set up. */
+  | { status: 'anonymous'; policy: string; methods: SignInMethods }
   /** Signed in, but not a member or missing the required role. */
   | { status: 'forbidden'; user: EditorUser; roles: string[]; reason: string; policy: string }
   /** Editing is switched off entirely (production without a Discord app). */
   | { status: 'disabled'; reason: string };
+
+/** The ways in: Discord, a token from `FUMAWEB_EDITOR_TOKENS`, or both. */
+export interface SignInMethods {
+  discord: boolean;
+  token: boolean;
+}
 
 /**
  * The single authority on who may use the editor. The `/editor` page and every
@@ -28,7 +35,10 @@ export type EditorAccess =
  * about who is allowed in.
  */
 export async function getEditorAccess(headers: Headers): Promise<EditorAccess> {
-  if (!authConfig.configured) {
+  const tokens = editorTokens();
+  const methods: SignInMethods = { discord: authConfig.configured, token: tokens.length > 0 };
+
+  if (!methods.discord && !methods.token) {
     if (!unauthenticatedAccessAllowed) {
       return {
         status: 'disabled',
@@ -41,10 +51,25 @@ export async function getEditorAccess(headers: Headers): Promise<EditorAccess> {
     return { status: 'allowed', user: null, roles: [], unprotected: true };
   }
 
+  // A token sign-in is checked first: it needs no database and no Discord.
+  const signedIn = methods.token
+    ? readTokenSession(headers.get('cookie'), authConfig.secret, tokens)
+    : null;
+  if (signedIn) {
+    return {
+      status: 'allowed',
+      user: { id: `token:${signedIn.name}`, name: signedIn.name, email: null, image: null },
+      roles: [],
+      unprotected: false,
+    };
+  }
+
+  if (!methods.discord) return { status: 'anonymous', policy: describePolicy(), methods };
+
   await ensureAuthSchema();
 
   const session = await auth.api.getSession({ headers });
-  if (!session) return { status: 'anonymous', policy: describePolicy() };
+  if (!session) return { status: 'anonymous', policy: describePolicy(), methods };
 
   const user: EditorUser = {
     id: session.user.id,
