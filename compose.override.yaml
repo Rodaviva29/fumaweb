@@ -1,0 +1,10 @@
+# Merged over `compose.yaml` by a bare `docker compose up -d`, so running the
+# site on your own machine publishes it on http://localhost:3000.
+#
+# A platform that deploys with `-f compose.yaml` (Coolify does) never reads
+# this file: it routes to the exposed port through its own proxy, and a
+# published host port would only collide with whatever already holds it.
+services:
+  site:
+    ports:
+      - '${FUMAWEB_PORT:-3000}:3000'

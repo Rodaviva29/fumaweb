@@ -40,8 +40,14 @@ services:
       context: .
       target: runner
     image: fumaweb:latest
-    ports:
-      - '${FUMAWEB_PORT:-3000}:3000'
+    # Exposed to the compose network, not published on the host: a platform
+    # such as Coolify routes to it through its own proxy, and a published port
+    # fails the deploy -- "Bind for :::3000 failed: port is already allocated"
+    # -- the moment anything else, the previous deploy included, holds it.
+    # Run locally, `compose.override.yaml` publishes it; Coolify passes
+    # `-f compose.yaml`, which leaves the override out.
+    expose:
+      - '3000'
     env_file: *env
     environment:
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:${FUMAWEB_PORT:-3000}}

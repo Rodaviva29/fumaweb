@@ -47,8 +47,14 @@ site. After that the volume is the source of truth and is never written over.
 See `docker-entrypoint.sh`.
 
 Put Discord credentials and `BETTER_AUTH_URL` in a `.env` beside
-`compose.yaml`; it is picked up if present and ignored if not. `FUMAWEB_PORT`
-changes the published port.
+`compose.yaml`; it is picked up if present and ignored if not.
+
+`compose.yaml` only exposes port 3000 to the compose network; it publishes
+nothing on the host. Locally, `compose.override.yaml` -- merged in by a bare
+`docker compose up` -- publishes it, and `FUMAWEB_PORT` changes which host port.
+On Coolify, which deploys with `-f compose.yaml` and so skips the override,
+set the domain on the service and its proxy routes to port 3000; a published
+port there fails the deploy with *"port is already allocated"*.
 
 ### Publishing an edit
 

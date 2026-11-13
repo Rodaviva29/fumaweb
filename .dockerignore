@@ -30,4 +30,5 @@ README.md
 AGENTS.md
 Dockerfile
 compose.yaml
+compose.override.yaml
 .dockerignore
