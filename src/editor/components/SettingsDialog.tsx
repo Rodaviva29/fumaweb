@@ -10,6 +10,7 @@ import {
   Globe,
   Heart,
   Home,
+  Image as ImageIcon,
   Languages,
   Loader2,
   Minus,
@@ -308,6 +309,15 @@ interface TabProps {
 
 function SiteTab({ draft, patch }: TabProps) {
   const t = useStrings().settings.site;
+  // changes when a save lands, which is when the drawn card can have changed
+  const saved = useEditorStore((state) => state.siteConfig);
+  const previewKey = useMemo(
+    () => [...JSON.stringify([saved?.site, saved?.social, saved?.theme])].reduce(
+      (hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0,
+      0,
+    ),
+    [saved],
+  );
 
   return (
     <>
@@ -371,6 +381,48 @@ function SiteTab({ draft, patch }: TabProps) {
             onChange={(showName) => patch({ site: { ...draft.site, showName } })}
           />
         ) : null}
+      </Section>
+
+      <Section title={t.social} hint={t.socialHint}>
+        <ImageField
+          label={t.socialImage}
+          hint={t.socialImageHint}
+          failed={t.socialImageFailed}
+          // no SVG: the apps that draw previews do not render one
+          accept="image/png,image/jpeg"
+          value={draft.social.image}
+          onChange={(image) => patch({ social: { ...draft.social, image } })}
+          placeholder="/og/site.png"
+          empty={<ImageIcon className="size-4 text-fd-muted-foreground" />}
+        />
+        {/* the card's own words, which an uploaded picture does not use --
+            but the text beside the picture in the preview still does */}
+        <Field label={t.socialTitle}>
+          <Input
+            value={draft.social.title}
+            onChange={(title) => patch({ social: { ...draft.social, title } })}
+            placeholder={draft.site.title || draft.site.name}
+          />
+        </Field>
+        <Field label={t.socialDescription}>
+          <Input
+            value={draft.social.description}
+            onChange={(description) => patch({ social: { ...draft.social, description } })}
+            placeholder={draft.site.description}
+          />
+        </Field>
+        <Field
+          label={t.socialPreview}
+          hint={draft.social.image ? undefined : t.socialPreviewHint}
+        >
+          <img
+            // the saved settings' fingerprint, so the picture is fetched again
+            // after a save rather than served from the browser's copy
+            src={draft.social.image || `/og/site.png?t=${previewKey}`}
+            alt=""
+            className="aspect-[1200/630] w-full max-w-sm rounded-md border border-fd-border bg-fd-muted object-cover"
+          />
+        </Field>
       </Section>
 
       <Section title={t.theme}>

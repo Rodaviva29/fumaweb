@@ -99,6 +99,7 @@ const en = {
     name: 'Name',
     pressKey: 'Press',
     blocksHint: 'for blocks',
+    linkHint: 'for a page link',
     headingPlaceholder: 'Heading',
     writePlaceholder: "Write, or press '/' for blocks",
     draft: 'Draft',
@@ -332,6 +333,7 @@ const en = {
     basic: 'Basic',
     components: 'Components',
     noMatch: 'No blocks match.',
+    noPage: 'No pages match.',
     items: {
       text: { title: 'Text', hint: 'Plain paragraph' },
       h1: { title: 'Heading 1', hint: '# Section title' },
@@ -513,6 +515,17 @@ const en = {
       logoFailed: 'That logo could not be uploaded.',
       showName: 'Site name beside the logo',
       showNameHint: 'Turn off when the logo already spells the name out.',
+      social: 'Link preview',
+      socialHint:
+        'What Discord, Slack and the rest show under a pasted link to the home page. Docs pages draw their own card, from their title and folder.',
+      socialImage: 'Image',
+      socialImageHint:
+        'PNG or JPG, 1200 × 630. Empty draws a card from the title and description.',
+      socialImageFailed: 'That image could not be uploaded.',
+      socialTitle: 'Title',
+      socialDescription: 'Description',
+      socialPreview: 'Preview',
+      socialPreviewHint: 'The card as last saved. Apps keep a preview for a while after it changes.',
       home: 'Home page',
       homeHint: 'What the address / does.',
       docsAtRoot: 'Documentation without /docs',
@@ -946,6 +959,7 @@ const ptBr: Strings = {
     name: 'Nome',
     pressKey: 'Pressione',
     blocksHint: 'para blocos',
+    linkHint: 'para um link de página',
     headingPlaceholder: 'Título',
     writePlaceholder: "Escreva, ou pressione '/' para blocos",
     draft: 'Rascunho',
@@ -1151,6 +1165,7 @@ const ptBr: Strings = {
     basic: 'Básico',
     components: 'Componentes',
     noMatch: 'Nenhum bloco corresponde.',
+    noPage: 'Nenhuma página corresponde.',
     items: {
       text: { title: 'Texto', hint: 'Parágrafo simples' },
       h1: { title: 'Título 1', hint: '# Título de seção' },
@@ -1319,6 +1334,18 @@ const ptBr: Strings = {
       logoFailed: 'Não foi possível enviar esse logo.',
       showName: 'Nome do site ao lado do logo',
       showNameHint: 'Desative quando o logo já traz o nome escrito.',
+      social: 'Prévia do link',
+      socialHint:
+        'O que o Discord, o Slack e os demais mostram sob um link colado para a página inicial. As páginas da documentação desenham o próprio cartão, com o título e a pasta.',
+      socialImage: 'Imagem',
+      socialImageHint:
+        'PNG ou JPG, 1200 × 630. Vazio desenha um cartão com o título e a descrição.',
+      socialImageFailed: 'Não foi possível enviar essa imagem.',
+      socialTitle: 'Título',
+      socialDescription: 'Descrição',
+      socialPreview: 'Prévia',
+      socialPreviewHint:
+        'O cartão como foi salvo pela última vez. Os aplicativos guardam a prévia por um tempo depois que ela muda.',
       home: 'Página inicial',
       homeHint: 'O que o endereço / faz.',
       docsAtRoot: 'Documentação sem /docs',

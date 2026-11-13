@@ -350,6 +350,10 @@ export function Toolbar({ editor }: { editor: Editor }) {
         {strings.editor.pressKey}{' '}
         <kbd className="rounded border border-fd-border px-1">/</kbd>{' '}
         {strings.editor.blocksHint}
+        <span className="hidden lg:inline">
+          {' · '}
+          <kbd className="rounded border border-fd-border px-1">[[</kbd> {strings.editor.linkHint}
+        </span>
       </span>
     </div>
 

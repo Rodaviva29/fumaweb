@@ -11,6 +11,9 @@ import {
   metadataBaseFor,
   readableOn,
   readSiteConfig,
+  socialDescriptionFor,
+  socialImageFor,
+  socialTitleFor,
 } from '@/lib/site-config';
 import { fumadocsText } from '@/lib/strings';
 import { siteImageRoute } from '@/lib/shared';
@@ -49,9 +52,10 @@ export function generateMetadata(): Metadata {
       type: 'website',
       url: '/',
       siteName: title,
-      title,
-      description: config.site.description,
-      images: siteImageRoute,
+      // its own wording when Settings gives it one, and its own picture
+      title: socialTitleFor(config),
+      description: socialDescriptionFor(config),
+      images: socialImageFor(config, siteImageRoute),
     },
     // While the real content is hidden, a crawler that arrives should not
     // record the maintenance notice as the site.

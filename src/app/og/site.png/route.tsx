@@ -1,31 +1,36 @@
-import { generateOGImage } from 'fumadocs-ui/og';
-import { browserTitleFor, metadataBaseFor, readSiteConfig } from '@/lib/site-config';
+import { cardResponse } from '@/lib/og-card';
+import {
+  metadataBaseFor,
+  readSiteConfig,
+  socialDescriptionFor,
+  socialTitleFor,
+} from '@/lib/site-config';
 
 /**
  * The link preview image for every page that is not a docs page.
  *
  * The home above all, which is the URL people actually paste into Discord or
- * Slack: without this it had no `og:image` at all and the preview came out as
- * two lines of text, while every `/docs` page had a proper card.
+ * Slack. Drawn from the same settings the page itself uses, so renaming the
+ * site or changing the accent in the editor changes the preview with it --
+ * and replaced outright by an uploaded picture when Settings names one, in
+ * which case the page's metadata points there and this is never asked for.
  *
- * Drawn from the same settings the page itself uses, so renaming the site or
- * changing the accent in the editor changes the preview with it.
+ * Per request, not once at build: the settings are a file on a volume, and
+ * the build only ever sees the copy committed to the repository. Baked, a
+ * deployed wiki went on showing that copy's name on its card whatever was
+ * saved in the editor.
  */
-export const revalidate = false;
+export const dynamic = 'force-dynamic';
 
 export function GET() {
   const config = readSiteConfig();
-  const { accentColor } = config.theme;
 
-  return generateOGImage({
-    title: browserTitleFor(config),
-    description: config.site.description,
+  return cardResponse({
     // The host rather than the name, which the title already carries: the
-    // label beside the mark is there to say where the link goes, and the
-    // mark is drawn with or without it.
-    site: metadataBaseFor(config)?.host ?? config.site.name,
-    // Unset means the preset is in charge of the colour, so the image should
-    // keep the library's own rather than invent one the site never uses.
-    ...(accentColor ? { primaryColor: accentColor, primaryTextColor: accentColor } : {}),
+    // label is there to say where the link goes.
+    eyebrow: metadataBaseFor(config)?.host ?? config.site.name,
+    title: socialTitleFor(config),
+    description: socialDescriptionFor(config),
+    accent: config.theme.accentColor,
   });
 }

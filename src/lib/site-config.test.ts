@@ -5,6 +5,9 @@ import {
   docsIndexFor,
   isSectionHidden,
   normalise,
+  socialDescriptionFor,
+  socialImageFor,
+  socialTitleFor,
   startUrlFor,
   textFor,
 } from './site-config';
@@ -167,6 +170,30 @@ describe('home', () => {
 describe('logo', () => {
   it('defaults to the bundled mark with the name beside it', () => {
     expect(normalise({}).site).toMatchObject({ logo: '', showName: true });
+  });
+});
+
+describe('link preview', () => {
+  it('falls back to the tab title and the site description', () => {
+    const config = normalise({ site: { name: 'Wiki', title: 'Wiki | Home', description: 'About' } });
+
+    expect(socialTitleFor(config)).toBe('Wiki | Home');
+    expect(socialDescriptionFor(config)).toBe('About');
+  });
+
+  it('uses the uploaded picture as it is', () => {
+    const config = normalise({ social: { image: ' /docs-assets/card-1234abcd.png ' } });
+
+    expect(socialImageFor(config, '/og/site.png')).toBe('/docs-assets/card-1234abcd.png');
+  });
+
+  it('gives the drawn card a new address when what it shows changes', () => {
+    const before = socialImageFor(normalise({ site: { name: 'Old' } }), '/og/site.png');
+    const after = socialImageFor(normalise({ site: { name: 'New' } }), '/og/site.png');
+
+    expect(before).toMatch(/^\/og\/site\.png\?v=[0-9a-f]{8}$/);
+    expect(after).not.toBe(before);
+    expect(socialImageFor(normalise({ site: { name: 'Old' } }), '/og/site.png')).toBe(before);
   });
 });
 
