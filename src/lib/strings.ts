@@ -651,6 +651,11 @@ const en = {
       openWithHint:
         'View as Markdown, open in an AI chat, and Edit on GitHub when a repository is set.',
       note: 'Reading time and the last-updated date stay on the page either way.',
+      sidebar: 'Sidebar',
+      sidebarHint: 'The list of pages beside every docs page.',
+      openFolders: 'Every folder open',
+      openFoldersHint:
+        'The whole tree is in view from the start. Off, only the folder of the page being read opens, and the rest open on a click.',
       notFound: '404 page',
       notFoundHint: 'Shown for an address that matches no page.',
       notFoundCss: 'Custom CSS',
@@ -1451,6 +1456,11 @@ const ptBr: Strings = {
       openWithHint:
         'Ver como Markdown, abrir num chat de IA e Editar no GitHub quando houver um repositório configurado.',
       note: 'O tempo de leitura e a data de atualização continuam na página de qualquer forma.',
+      sidebar: 'Barra lateral',
+      sidebarHint: 'A lista de páginas ao lado de cada página da documentação.',
+      openFolders: 'Todas as pastas abertas',
+      openFoldersHint:
+        'A árvore inteira fica à vista desde o início. Desligado, só abre a pasta da página que está a ser lida, e as outras abrem com um clique.',
       notFound: 'Página 404',
       notFoundHint: 'Aparece para um endereço que não corresponde a nenhuma página.',
       notFoundCss: 'CSS personalizado',

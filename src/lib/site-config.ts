@@ -233,6 +233,15 @@ export interface SiteConfig {
     /** The "Open" popover: view as Markdown, open in an AI chat, edit on GitHub. */
     viewOptions: boolean;
   };
+  /** The docs pages' sidebar. */
+  sidebar: {
+    /**
+     * Every folder starts open, so the whole tree is in view. Off, only the
+     * folder holding the page being read opens. A folder's own `defaultOpen`
+     * in `meta.json` still decides for that folder.
+     */
+    openFolders: boolean;
+  };
   i18n: {
     /** Serve the site in more than one language. */
     enabled: boolean;
@@ -335,6 +344,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
     css: '',
   },
   pageActions: { copyMarkdown: true, viewOptions: true },
+  sidebar: { openFolders: true },
   i18n: { enabled: false, defaultLocale: 'en', locales: ['en'], labels: {} },
   maintenance: {
     enabled: false,
@@ -606,6 +616,9 @@ export function normalise(input: unknown): SiteConfig {
     pageActions: {
       copyMarkdown: flag(pageActions.copyMarkdown, true),
       viewOptions: flag(pageActions.viewOptions, true),
+    },
+    sidebar: {
+      openFolders: flag(record(root.sidebar).openFolders, DEFAULT_CONFIG.sidebar.openFolders),
     },
     i18n,
     maintenance: {
