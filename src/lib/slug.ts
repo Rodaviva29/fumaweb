@@ -20,6 +20,15 @@ export function slugify(value: string): string {
 }
 
 /**
+ * A path typed into a setting, as segments: `/informations/faq ` becomes
+ * `informations/faq`. Each segment is slugified on its own, so the slashes
+ * between them survive -- slugifying the whole thing turned them into dashes.
+ */
+export function slugifyPath(value: string): string {
+  return value.split('/').map(slugify).filter(Boolean).join('/');
+}
+
+/**
  * The directory a folder should have once its title is `title`.
  *
  * The directory follows the title only while it was derived from it. A folder

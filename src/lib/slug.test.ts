@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { folderSlugFor, slugify } from './slug';
+import { folderSlugFor, slugify, slugifyPath } from './slug';
+
+describe('slugifyPath', () => {
+  it('keeps the slashes between segments, and drops the outer and doubled ones', () => {
+    expect(slugifyPath('/informations/faq')).toBe('informations/faq');
+    expect(slugifyPath(' /Informações//Perguntas Frequentes/ ')).toBe('informacoes/perguntas-frequentes');
+    expect(slugifyPath('index')).toBe('index');
+    expect(slugifyPath('/')).toBe('');
+  });
+});
 
 describe('slugify', () => {
   it('folds accents instead of dropping the letters', () => {

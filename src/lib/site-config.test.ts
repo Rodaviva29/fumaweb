@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { splitLocale } from './shared';
-import { customCssFor, isSectionHidden, normalise, startUrlFor, textFor } from './site-config';
+import {
+  customCssFor,
+  docsIndexFor,
+  isSectionHidden,
+  normalise,
+  startUrlFor,
+  textFor,
+} from './site-config';
 
 describe('home page text per language', () => {
   const i18n = { enabled: true, defaultLocale: 'pt-br', locales: ['pt-br', 'en'] };
@@ -139,6 +146,16 @@ describe('home', () => {
 
     expect(config.home).toMatchObject({ redirect: '', startUrl: '', docsAtRoot: false });
     expect(startUrlFor(config)).toBe('/docs');
+  });
+
+  it('keeps a page path as the docs index address', () => {
+    const config = normalise({
+      home: { docsAtRoot: true, keepHome: true, indexSlug: '/informations/faq' },
+    });
+
+    expect(config.home.indexSlug).toBe('informations/faq');
+    expect(docsIndexFor(config)).toBe('/informations/faq');
+    expect(normalise({ home: { indexSlug: '/' } }).home.indexSlug).toBe('index');
   });
 
   it('drops a redirect of / onto itself', () => {

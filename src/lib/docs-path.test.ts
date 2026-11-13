@@ -66,4 +66,13 @@ describe('docs without the prefix, home page kept', () => {
     expect(kept('/guides/intro')).toEqual({ path: '/docs/guides/intro' });
     expect(kept('/docs/guides/intro')).toEqual({ redirect: '/guides/intro' });
   });
+
+  it('takes a page path as the index address', () => {
+    const atPage = (pathname: string) => docsPathAtRoot(pathname, locales, '/informations/faq');
+
+    expect(atPage('/informations/faq')).toEqual({ path: '/docs' });
+    expect(atPage('/en/informations/faq')).toEqual({ path: '/en/docs' });
+    expect(atPage('/docs')).toEqual({ redirect: '/informations/faq' });
+    expect(atPage('/informations/changelog')).toEqual({ path: '/docs/informations/changelog' });
+  });
 });
