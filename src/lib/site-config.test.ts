@@ -22,6 +22,33 @@ describe('home page text per language', () => {
   });
 });
 
+describe('the maintenance notice per language', () => {
+  const i18n = { enabled: true, defaultLocale: 'pt-br', locales: ['pt-br', 'en'] };
+
+  it('drops the old English default, so each language gets its own built-in text', () => {
+    const { maintenance } = normalise({
+      i18n,
+      maintenance: {
+        title: 'We will be right back',
+        message: 'The documentation is briefly offline for maintenance. Please check back shortly.',
+      },
+    });
+
+    expect(maintenance.title).toEqual({});
+    expect(maintenance.message).toEqual({});
+  });
+
+  it('keeps a text somebody wrote, as the main language, and one per language', () => {
+    expect(normalise({ i18n, maintenance: { title: 'Em obras' } }).maintenance.title).toEqual({
+      'pt-br': 'Em obras',
+    });
+    expect(
+      normalise({ i18n, maintenance: { message: { 'pt-br': 'Voltamos já', en: 'Back soon' } } })
+        .maintenance.message,
+    ).toEqual({ 'pt-br': 'Voltamos já', en: 'Back soon' });
+  });
+});
+
 describe('languages added in Settings', () => {
   it('keeps a new language and its name', () => {
     const { i18n } = normalise({

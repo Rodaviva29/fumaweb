@@ -1028,19 +1028,19 @@ function MaintenanceTab({ draft, patch }: TabProps) {
         onChange={(enabled) => set({ enabled })}
       />
 
-      <Field label={t.heading}>
-        <Input
+      <Field label={t.heading} hint={t.headingHint}>
+        <LocalizedInput
           value={maintenance.title}
           onChange={(title) => set({ title })}
-          placeholder={t.headingPlaceholder}
+          i18n={draft.i18n}
         />
       </Field>
 
-      <Field label={t.message}>
-        <Input
+      <Field label={t.message} hint={t.messageHint}>
+        <LocalizedInput
           value={maintenance.message}
           onChange={(message) => set({ message })}
-          placeholder={t.messagePlaceholder}
+          i18n={draft.i18n}
         />
       </Field>
 
