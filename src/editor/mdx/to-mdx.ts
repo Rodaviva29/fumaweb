@@ -206,10 +206,13 @@ function listItemToMdast(item: TiptapNode) {
 }
 
 function tableToMdast(node: TiptapNode): RootContent {
+  if (node.attrs?.html === true) return htmlTableToMdast(node);
+
   const rows = node.content ?? [];
-  const align = Array.isArray(node.attrs?.align)
-    ? (node.attrs.align as (string | null)[]).map(normaliseAlign)
-    : null;
+  // A column's alignment is its cells': the toolbar sets it on every cell of
+  // the column, and a column added in the editor has to line up with them.
+  const columns = (rows[0]?.content ?? []).map((cell) => normaliseAlign(asString(cell.attrs?.align)));
+  const align = columns.some(Boolean) ? columns : null;
 
   return {
     type: 'table',
@@ -245,6 +248,120 @@ function normaliseAlign(value: string | null): 'left' | 'right' | 'center' | nul
 }
 
 /* -------------------------------------------------------------------------- */
+/*  HTML tables                                                               */
+/* -------------------------------------------------------------------------- */
+
+interface HtmlAttribute {
+  name: string;
+  value: string | null;
+}
+
+function element(
+  name: string,
+  attributes: HtmlAttribute[],
+  children: PhrasingContent[],
+): PhrasingContent {
+  return {
+    type: 'mdxJsxTextElement',
+    name,
+    attributes: attributes.map((attribute) => ({
+      type: 'mdxJsxAttribute',
+      name: attribute.name,
+      value: attribute.value,
+    })),
+    children,
+  } as unknown as PhrasingContent;
+}
+
+function attributeList(value: unknown): HtmlAttribute[] {
+  return Array.isArray(value)
+    ? value.filter(
+        (item): item is HtmlAttribute =>
+          typeof item?.name === 'string' && (typeof item.value === 'string' || item.value === null),
+      )
+    : [];
+}
+
+/**
+ * The table as the HTML it was read from: on one line, inside a paragraph,
+ * which is how GitBook writes it and how it was found.
+ */
+function htmlTableToMdast(node: TiptapNode): RootContent {
+  const rows = node.content ?? [];
+  const elements = rows.map((row) =>
+    element('tr', attributeList(row.attrs?.htmlAttrs), (row.content ?? []).map(htmlCell)),
+  );
+
+  let children = elements;
+  if (node.attrs?.sections === true) {
+    // the rows the file had in `<thead>`; anything after the first other row
+    // -- one added in the editor -- belongs to the body
+    const head: PhrasingContent[] = [];
+    let index = 0;
+    while (index < rows.length && rows[index].attrs?.section === 'head') head.push(elements[index++]);
+    const body = elements.slice(index);
+
+    children = [
+      ...(head.length > 0 ? [element('thead', [], head)] : []),
+      ...(body.length > 0 ? [element('tbody', [], body)] : []),
+    ];
+  }
+
+  return {
+    type: 'paragraph',
+    children: [element('table', attributeList(node.attrs?.htmlAttrs), children)],
+  };
+}
+
+function htmlCell(cell: TiptapNode): PhrasingContent {
+  const align = asString(cell.attrs?.align);
+  const span = (name: string) => {
+    const value = toNumber(cell.attrs?.[name]);
+    return value !== null && value > 1 ? String(value) : null;
+  };
+  // what the editor edits, written where the file had it, or added at the end
+  const managed: Record<string, string | null> = {
+    align: align && /^(left|right|center|justify)$/.test(align) ? align : null,
+    colspan: span('colspan'),
+    rowspan: span('rowspan'),
+  };
+
+  const attributes: HtmlAttribute[] = [];
+  for (const attribute of attributeList(cell.attrs?.htmlAttrs)) {
+    if (attribute.name in managed) {
+      const value = managed[attribute.name];
+      if (value) attributes.push({ name: attribute.name, value });
+      delete managed[attribute.name];
+      continue;
+    }
+    attributes.push(attribute);
+  }
+  for (const [name, value] of Object.entries(managed)) {
+    if (value) attributes.push({ name, value });
+  }
+
+  const blocks = cell.content ?? [];
+  const wrapped = cell.attrs?.wrapped === true || blocks.length > 1;
+
+  // a cell is phrasing in HTML too: one paragraph is the cell's text, several
+  // are `<p>` each
+  const children = wrapped
+    ? blocks.map((block) => element('p', [], inlineToMdast(cellInline(block), 0, true)))
+    : inlineToMdast(cellInline(blocks[0]), 0, true);
+
+  return element(cell.type === 'tableHeader' ? 'th' : 'td', attributes, children);
+}
+
+/** A block in a cell as the inline content HTML can hold; a list pasted in keeps its text. */
+function cellInline(block: TiptapNode | undefined): TiptapNode[] {
+  if (!block) return [];
+  if (block.type === 'paragraph' || block.type === 'heading') return block.content ?? [];
+
+  const text = collectText(block.content ?? []);
+  return text ? [{ type: 'text', text }] : [];
+}
+
+/* -------------------------------------------------------------------------- */
 /*  Registered Fumadocs components                                            */
 /* -------------------------------------------------------------------------- */
 
@@ -272,14 +389,20 @@ function registeredNodeToMdast(node: TiptapNode): MdxJsxFlowElement | null {
  * apply them has to be deterministic. Links go outermost, `code` is handled at
  * the leaf because `inlineCode` cannot contain other nodes.
  */
-const MARK_NESTING = ['link', 'bold', 'italic', 'strike', 'underline', 'textColor'] as const;
+// A highlight sits outside bold and the rest: pages imported from GitBook
+// write `<mark>**Title**</mark>`, and the other way round would rewrite them.
+const MARK_NESTING = ['link', 'highlight', 'bold', 'italic', 'strike', 'underline', 'textColor'] as const;
 
 function wrappersOf(node: TiptapNode): TiptapMark[] {
   const marks = node.marks ?? [];
   return MARK_NESTING.flatMap((type) => marks.filter((mark) => mark.type === type));
 }
 
-function inlineToMdast(nodes: TiptapNode[], depth = 0): PhrasingContent[] {
+/**
+ * `html` writes the marks as the HTML tags an HTML table cell is formatted
+ * with -- `<strong>`, `<code>`, `<a href>` -- rather than as Markdown.
+ */
+function inlineToMdast(nodes: TiptapNode[], depth = 0, html = false): PhrasingContent[] {
   const out: PhrasingContent[] = [];
   let index = 0;
 
@@ -289,7 +412,7 @@ function inlineToMdast(nodes: TiptapNode[], depth = 0): PhrasingContent[] {
     const mark = wrappers[depth];
 
     if (!mark) {
-      out.push(...leafToMdast(node));
+      out.push(...leafToMdast(node, html));
       index++;
       continue;
     }
@@ -302,7 +425,7 @@ function inlineToMdast(nodes: TiptapNode[], depth = 0): PhrasingContent[] {
       end++;
     }
 
-    out.push(wrapMark(mark, inlineToMdast(nodes.slice(index, end), depth + 1)));
+    out.push(wrapMark(mark, inlineToMdast(nodes.slice(index, end), depth + 1, html), html));
     index = end;
   }
 
@@ -312,14 +435,31 @@ function inlineToMdast(nodes: TiptapNode[], depth = 0): PhrasingContent[] {
 function sameMark(a: TiptapMark, b: TiptapMark): boolean {
   if (a.type !== b.type) return false;
   // two colours side by side are two runs, not one
-  if (a.type === 'underline' || a.type === 'textColor') {
+  if (a.type === 'underline' || a.type === 'textColor' || a.type === 'highlight') {
     return safeColor(a.attrs?.color) === safeColor(b.attrs?.color);
   }
   if (a.type !== 'link') return true;
   return a.attrs?.href === b.attrs?.href && (a.attrs?.title ?? null) === (b.attrs?.title ?? null);
 }
 
-function wrapMark(mark: TiptapMark, children: PhrasingContent[]): PhrasingContent {
+function wrapMark(mark: TiptapMark, children: PhrasingContent[], html = false): PhrasingContent {
+  if (html) {
+    const tag = { bold: 'strong', italic: 'em', strike: 's' }[mark.type as string];
+    if (tag) return element(tag, [], children);
+
+    if (mark.type === 'link') {
+      const title = asString(mark.attrs?.title);
+      return element(
+        'a',
+        [
+          { name: 'href', value: asString(mark.attrs?.href) ?? '' },
+          ...(title ? [{ name: 'title', value: title }] : []),
+        ],
+        children,
+      );
+    }
+  }
+
   switch (mark.type) {
     case 'bold':
       return { type: 'strong', children };
@@ -334,6 +474,13 @@ function wrapMark(mark: TiptapMark, children: PhrasingContent[]): PhrasingConten
         title: asString(mark.attrs?.title) ?? null,
         children,
       };
+    case 'highlight': {
+      // plain stays `<mark>`; a colour is the `Highlight` component
+      const color = safeColor(mark.attrs?.color);
+      return color
+        ? element('Highlight', [{ name: 'color', value: color }], children)
+        : element('mark', [], children);
+    }
     case 'underline': {
       // plain stays `<u>`, which every Markdown renderer already knows
       const color = safeColor(mark.attrs?.color);
@@ -360,17 +507,19 @@ function wrapMark(mark: TiptapMark, children: PhrasingContent[]): PhrasingConten
   }
 }
 
-function leafToMdast(node: TiptapNode): PhrasingContent[] {
+function leafToMdast(node: TiptapNode, html = false): PhrasingContent[] {
   switch (node.type) {
     case 'text': {
       const text = node.text ?? '';
       if (!text) return [];
       const isCode = (node.marks ?? []).some((mark) => mark.type === 'code');
+      if (isCode && html) return [element('code', [], [{ type: 'text', value: text }])];
       return [isCode ? { type: 'inlineCode', value: text } : { type: 'text', value: text }];
     }
 
     case 'hardBreak':
-      return [{ type: 'break' }];
+      // a Markdown break is a trailing backslash, which inside HTML is text
+      return html ? [element('br', [], [])] : [{ type: 'break' }];
 
     case 'image':
       return [

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isMarkdownPreferred, rewritePath } from 'fumadocs-core/negotiation';
 import { docsPathAtRoot } from '@/lib/docs-path';
-import { LOCALE_PREFIXES, MAIN_LOCALE_SEGMENT, docsContentRoute, docsRoute } from '@/lib/shared';
+import { MAIN_LOCALE_SEGMENT, docsContentRoute, docsRoute } from '@/lib/shared';
 import { docsIndexFor, keepsHome, readSiteConfig } from '@/lib/site-config';
 
 const { rewrite: rewriteDocs } = rewritePath(
@@ -13,9 +13,22 @@ const { rewrite: rewriteSuffix } = rewritePath(
   `${docsContentRoute}{/*path}/content.md`,
 );
 
+/**
+ * The languages a URL may start with: the ones in Settings, which can be
+ * added to at any time. Read per request -- the file is cached by mtime -- and
+ * none at all if it cannot be read, so every path is the main language's.
+ */
+function localePrefixes(): string[] {
+  try {
+    return readSiteConfig().i18n.locales;
+  } catch {
+    return [];
+  }
+}
+
 /** `/pt-br/docs/x` is already addressed to a language. */
 function hasLocalePrefix(pathname: string): boolean {
-  return LOCALE_PREFIXES.some(
+  return localePrefixes().some(
     (locale) => pathname === `/${locale}` || pathname.startsWith(`/${locale}/`),
   );
 }
@@ -74,7 +87,7 @@ export default function proxy(request: NextRequest) {
   const { docsAtRoot, indexPath } = homeSettings();
 
   if (docsAtRoot) {
-    const mapped = docsPathAtRoot(pathname, LOCALE_PREFIXES, indexPath);
+    const mapped = docsPathAtRoot(pathname, localePrefixes(), indexPath);
 
     if ('redirect' in mapped) {
       const target = request.nextUrl.clone();

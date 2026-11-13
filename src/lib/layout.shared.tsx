@@ -5,7 +5,7 @@ import { GithubIcon } from '@/components/site/icons';
 import { LanguageSwitch } from '@/components/site/language-switch';
 import { Logo, logoProps } from '@/components/site/logo';
 import type { CSSProperties } from 'react';
-import { LOCALES, isExternalUrl } from './shared';
+import { isExternalUrl, localeLabel } from './shared';
 import { readSiteConfig, readableOn, type NavLink } from './site-config';
 import { getWikiSections } from './wiki';
 
@@ -56,7 +56,9 @@ export async function baseOptions(locale?: string | null): Promise<BaseLayoutPro
                 <LanguageSwitch
                   locales={config.i18n.locales}
                   defaultLocale={config.i18n.defaultLocale}
-                  labels={Object.fromEntries(LOCALES.map((l) => [l.code, l.label]))}
+                  labels={Object.fromEntries(
+                    config.i18n.locales.map((code) => [code, localeLabel(code, config.i18n.labels)]),
+                  )}
                 />
               ),
             },

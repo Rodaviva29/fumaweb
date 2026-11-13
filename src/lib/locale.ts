@@ -1,4 +1,4 @@
-import { LOCALE_CODES, MAIN_LOCALE_SEGMENT, type Locale } from './shared';
+import { MAIN_LOCALE_SEGMENT, type Locale } from './shared';
 import { readSiteConfig } from './site-config';
 
 /**
@@ -14,8 +14,7 @@ export function resolveLocale(segment: string | undefined): Locale | null {
   const { locales, defaultLocale } = readSiteConfig().i18n;
   if (!segment || segment === MAIN_LOCALE_SEGMENT) return defaultLocale;
 
-  const known = (LOCALE_CODES as string[]).includes(segment);
-  return known && locales.includes(segment as Locale) ? (segment as Locale) : null;
+  return locales.includes(segment) ? segment : null;
 }
 
 /**

@@ -4,10 +4,23 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { ReactNode } from 'react';
 import type * as PageTree from 'fumadocs-core/page-tree';
+import { sourceLocale } from './locale';
 import { fileUpdatedAt } from './page-meta';
 import { docsIndexFor, readSiteConfig } from './site-config';
 import { getSource } from './source';
 import { strings } from './strings';
+
+type Source = Awaited<ReturnType<typeof getSource>>;
+
+/** The language to read the content in, as the loader names it: `undefined` with one language. */
+function contentLocale(locale?: string | null): string | undefined {
+  return sourceLocale(locale ?? readSiteConfig().i18n.defaultLocale);
+}
+
+/** The docs index as a reader of `locale` reaches it -- `/en/docs`, not the main language's `/docs`. */
+function indexUrlFor(source: Source, locale?: string | null): string {
+  return source.getPage([], contentLocale(locale))?.url ?? docsIndexFor(readSiteConfig());
+}
 
 /**
  * The data behind the wiki home page.
@@ -136,9 +149,9 @@ function rootTitle(tree: PageTree.Root, locale?: string | null): ReactNode {
  */
 export async function getWikiSections(locale?: string | null): Promise<WikiSection[]> {
   const source = await getSource();
-  const tree = source.getPageTree();
+  const tree = source.getPageTree(contentLocale(locale));
   const sections: WikiSection[] = [];
-  const docsRoute = docsIndexFor(readSiteConfig());
+  const docsRoute = indexUrlFor(source, locale);
 
   const rootCards = tree.children
     .filter(isPage)
@@ -191,7 +204,7 @@ export async function getWikiFolders(
   locale?: string | null,
 ): Promise<WikiSection & { ids: string[] }> {
   const source = await getSource();
-  const tree = source.getPageTree();
+  const tree = source.getPageTree(contentLocale(locale));
 
   const folders = tree.children.filter(isFolder).flatMap((node, index) => {
     const card = toCard(node);
@@ -202,7 +215,7 @@ export async function getWikiFolders(
     id: 'folders',
     title: rootTitle(tree, locale),
     description: tree.description,
-    url: docsIndexFor(readSiteConfig()),
+    url: indexUrlFor(source, locale),
     cards: folders.map((folder) => folder.card),
     ids: folders.map((folder) => folder.id),
   };
@@ -235,10 +248,10 @@ function sectionOf(
 /** Pages ordered by when their file last changed. See `fileUpdatedAt`. */
 export async function getRecentPages(limit = 5, locale?: string | null): Promise<RecentPage[]> {
   const source = await getSource();
-  const tree = source.getPageTree();
+  const tree = source.getPageTree(contentLocale(locale));
 
   return source
-    .getPages()
+    .getPages(contentLocale(locale))
     .map((page) => {
       return {
         title: page.data.title,
@@ -252,12 +265,15 @@ export async function getRecentPages(limit = 5, locale?: string | null): Promise
 }
 
 /** A handful of pages to offer as shortcuts under the hero search. */
-export async function getPopularPages(limit = 4): Promise<{ title: ReactNode; url: string }[]> {
+export async function getPopularPages(
+  limit = 4,
+  locale?: string | null,
+): Promise<{ title: ReactNode; url: string }[]> {
   const source = await getSource();
-  const docsRoute = docsIndexFor(readSiteConfig());
+  const docsRoute = indexUrlFor(source, locale);
 
   return source
-    .getPages()
+    .getPages(contentLocale(locale))
     .filter((page) => page.url !== docsRoute)
     .slice(0, limit)
     .map((page) => ({ title: page.data.title, url: page.url }));

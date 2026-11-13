@@ -4,8 +4,11 @@ import { handler, readBody, requireString } from '@/lib/editor/respond';
 export const dynamic = 'force-dynamic';
 
 export const GET = handler(async (request) => {
-  const dir = new URL(request.url).searchParams.get('dir') ?? '';
-  return { dir, meta: await readMetaFile(dir) };
+  const params = new URL(request.url).searchParams;
+  const dir = params.get('dir') ?? '';
+  // a language's own meta file (`meta.en.json`); the main one without
+  const locale = params.get('locale') || undefined;
+  return { dir, meta: await readMetaFile(dir, locale) };
 });
 
 /**
@@ -27,6 +30,7 @@ export const PUT = handler(async (request) => {
     throw new ContentError('Expected "meta.pages" to be an array of strings.', 400);
   }
 
-  await writeMetaFile(dir, meta as Record<string, unknown>);
+  const locale = requireString(body, 'locale', { optional: true }) || undefined;
+  await writeMetaFile(dir, meta as Record<string, unknown>, locale);
   return { ok: true };
 });

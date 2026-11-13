@@ -8,7 +8,13 @@ import { maintenanceHidesContent } from '@/components/site/maintenance';
 import { resolveLocale } from '@/lib/locale';
 import { strings } from '@/lib/strings';
 import { cn } from '@/lib/cn';
-import { isSectionHidden, readSiteConfig, startUrlFor } from '@/lib/site-config';
+import {
+  isSectionHidden,
+  readSiteConfig,
+  startUrlFor,
+  textFor,
+  type SiteConfig,
+} from '@/lib/site-config';
 import { formatUpdatedAt } from '@/lib/page-meta';
 import type { Strings } from '@/lib/strings';
 import { MAIN_LOCALE_SEGMENT, isExternalUrl } from '@/lib/shared';
@@ -44,22 +50,18 @@ export default async function HomePage(props: PageProps<'/[lang]'>) {
   // docs has no use for a front page. A path keeps the language it was asked
   // in, so `/en` lands on `/en/docs` rather than on the main language's.
   if (config.home.redirect) {
-    const target = config.home.redirect;
-    const prefixed =
-      target.startsWith('/') && !isExternalUrl(target) && lang !== config.i18n.defaultLocale;
-
-    redirect(prefixed ? `/${lang}${target}` : target);
+    redirect(inLanguage(config.home.redirect, lang, config));
   }
 
-  const startUrl = startUrlFor(config);
+  const startUrl = inLanguage(startUrlFor(config), lang, config);
   const { home } = config;
-  const startLabel = home.startLabel || t.home.ctaStart;
+  const startLabel = textFor(home.startLabel, lang) || t.home.ctaStart;
   // one await, not three: they each read the same loader output
   const [sections, folders, recent, popular] = await Promise.all([
     getWikiSections(lang),
     getWikiFolders(lang),
     getRecentPages(5, lang),
-    getPopularPages(4),
+    getPopularPages(4, lang),
   ]);
 
   // Which parts appear is a setting (Settings > Home page). The sections are
@@ -150,16 +152,34 @@ export default async function HomePage(props: PageProps<'/[lang]'>) {
 
         {home.showHelp ? (
           <HelpCta
-            helpUrl={home.helpUrl || config.navigation.githubUrl}
-            helpLabel={home.helpLabel || t.home.ctaIssue}
-            startUrl={startUrl}
-            startLabel={startLabel}
-            t={t}
+            heading={textFor(home.helpHeading, lang) || t.home.ctaHeading}
+            body={textFor(home.helpBody, lang) || t.home.ctaBody}
+            helpUrl={inLanguage(home.helpUrl || config.navigation.githubUrl, lang, config)}
+            helpLabel={textFor(home.helpLabel, lang) || t.home.ctaIssue}
+            startUrl={home.helpActionUrl ? inLanguage(home.helpActionUrl, lang, config) : startUrl}
+            startLabel={textFor(home.helpActionLabel, lang) || startLabel}
           />
         ) : null}
       </div>
     </div>
   );
+}
+
+/**
+ * A path on this site as a reader of `lang` should follow it.
+ *
+ * Settings hold one address, written the way the main language reaches it --
+ * `/docs`. Followed as-is from the English home page it lands on the main
+ * language's docs, so every other language gets its prefix. Full URLs, and
+ * paths already carrying a language, are left alone.
+ */
+function inLanguage(url: string, lang: string, config: SiteConfig): string {
+  if (!url.startsWith('/') || isExternalUrl(url) || lang === config.i18n.defaultLocale) return url;
+
+  const first = url.split('/')[1] ?? '';
+  if ((config.i18n.locales as string[]).includes(first)) return url;
+
+  return `/${lang}${url === '/' ? '' : url}`;
 }
 
 function Hero({
@@ -302,18 +322,21 @@ function Card({ card, t }: { card: WikiCard; t: Strings }) {
 }
 
 function HelpCta({
+  heading,
+  body,
   helpUrl,
   helpLabel,
   startUrl,
   startLabel,
-  t,
 }: {
+  heading: string;
+  body: string;
   /** The first button: the configured link, or the repository. May be empty. */
   helpUrl: string;
   helpLabel: string;
+  /** The second button: the panel's own action, or the hero's main button. */
   startUrl: string;
   startLabel: string;
-  t: Strings;
 }) {
   return (
     <section id="home-help" className="py-14">
@@ -323,9 +346,9 @@ function HelpCta({
         </span>
 
         <div className="flex-1">
-          <h2 className="text-xl font-bold tracking-[-0.02em]">{t.home.ctaHeading}</h2>
+          <h2 className="text-xl font-bold tracking-[-0.02em]">{heading}</h2>
           <p className="mt-1.5 text-fd-muted-foreground">
-            {t.home.ctaBody}
+            {body}
           </p>
         </div>
 

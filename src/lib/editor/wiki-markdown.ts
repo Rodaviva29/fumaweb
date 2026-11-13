@@ -25,6 +25,8 @@
  * and `src/components/mdx.tsx` is the list of what "works" means.
  */
 
+import { parseMarkStyle } from '../text-style';
+
 /* -------------------------------------------------------------------------- */
 /*  The index                                                                 */
 /* -------------------------------------------------------------------------- */
@@ -747,8 +749,21 @@ function normaliseTags(text: string): string {
   out = out.replace(
     /<([a-z][\w-]*)((?:\s[^<>]*?)?)(\/?)>/g,
     (_match, tag: string, attrs: string, slash: string) => {
+      // GitBook colours text and highlights with `<mark style="color: red">`:
+      // the colours are kept, in a style with nothing else in it, which the
+      // site turns into its `Mark` component at compile time
+      const markStyle =
+        tag === 'mark' ? /\sstyle\s*=\s*(["'])([\s\S]*?)\1/.exec(attrs)?.[2] : undefined;
+      const colours = markStyle ? parseMarkStyle(markStyle) : null;
+      const kept = [
+        colours?.color ? `color: ${colours.color}` : '',
+        colours?.background ? `background-color: ${colours.background}` : '',
+      ]
+        .filter(Boolean)
+        .join('; ');
+
       const next = attrs
-        .replace(/\sstyle\s*=\s*(["'])[\s\S]*?\1/g, '')
+        .replace(/\sstyle\s*=\s*(["'])[\s\S]*?\1/g, kept ? ` style="${kept}"` : '')
         .replace(/\sstyle\s*=\s*\{[^{}]*\}/g, '')
         .replace(/\sclass(?=\s*=)/g, ' className')
         // a string here is an error React raises rather than a handler it

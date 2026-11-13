@@ -15,6 +15,7 @@ import {
   Settings,
   ShieldAlert,
   X,
+  CloudUpload,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -30,6 +31,7 @@ import { FrontmatterBar } from './FrontmatterBar';
 import { MdxPanel } from './MdxPanel';
 import { StringsProvider, useStrings } from '../strings';
 import { DialogHost } from './dialogs';
+import { GithubPanel } from './GithubPanel';
 import { HistoryPanel } from './HistoryPanel';
 import { PublishPanel } from './PublishPanel';
 import { SettingsDialog } from './SettingsDialog';
@@ -66,6 +68,8 @@ function Shell({ identity }: { identity: EditorIdentity | null }) {
   const [showSettings, setShowSettings] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showPublishing, setShowPublishing] = useState(false);
+  const [showGithub, setShowGithub] = useState(false);
+  const githubMode = useEditorStore((state) => state.siteConfig?.publishing.mode === 'github');
   const [showPalette, setShowPalette] = useState(false);
   const bootstrapped = useRef(false);
 
@@ -191,6 +195,18 @@ function Shell({ identity }: { identity: EditorIdentity | null }) {
             {t.editor.mdx}
           </button>
 
+          {githubMode ? (
+            <button
+              type="button"
+              title={t.github.buttonHint}
+              onClick={() => setShowGithub(true)}
+              className="flex items-center gap-1 rounded-md border border-fd-border px-2 py-1 text-sm hover:bg-fd-accent"
+            >
+              <CloudUpload className="size-3.5" />
+              {t.github.button}
+            </button>
+          ) : null}
+
           <button
             type="button"
             title={t.publish.title}
@@ -299,6 +315,8 @@ function Shell({ identity }: { identity: EditorIdentity | null }) {
       {showSettings ? <SettingsDialog onClose={() => setShowSettings(false)} /> : null}
 
       {showPublishing ? <PublishPanel onClose={() => setShowPublishing(false)} /> : null}
+
+      {showGithub ? <GithubPanel onClose={() => setShowGithub(false)} /> : null}
 
       {showHistory && activePath ? (
         <HistoryPanel path={activePath} onClose={() => setShowHistory(false)} />

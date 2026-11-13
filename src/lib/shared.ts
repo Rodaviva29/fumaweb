@@ -26,26 +26,76 @@ export const MAIN_LOCALE_SEGMENT = '_';
 export const FALLBACK_LOCALE = 'en';
 
 /**
- * Every language the editor can publish.
+ * The languages the site's own interface is written in -- "Search", "On
+ * this page", the editor -- and their names.
  *
- * A fixed catalogue rather than free text: each needs a label for the
- * switcher and a `lang` attribute, and an unknown code would silently
- * produce pages nothing can read. It lives here so the Edge proxy and the
- * editor's client components can both see it.
+ * Not the limit on what can be published: Settings can add any other
+ * language (`i18n.labels` holds its name), whose pages are its own and whose
+ * interface falls back to English. It lives here so the editor's client
+ * components can see it too.
  */
 export const LOCALES = [
   { code: 'en', label: 'English' },
   { code: 'pt-br', label: 'Português (Brasil)' },
 ] as const;
 
-export type Locale = (typeof LOCALES)[number]['code'];
+/** A language code: one of `LOCALES`, or one added in Settings. */
+export type Locale = string;
 
-export const LOCALE_CODES = LOCALES.map((locale) => locale.code) as Locale[];
+/** The languages with interface text of their own. */
+export const LOCALE_CODES: string[] = LOCALES.map((locale) => locale.code);
 
-export const LOCALE_PREFIXES = LOCALE_CODES;
+/**
+ * First path segments a language may not take, because a route already has
+ * them: `/api/...` and `/og/...` would stop answering.
+ */
+const RESERVED_SEGMENTS = new Set(['api', 'og', 'docs', MAIN_LOCALE_SEGMENT]);
 
-export function localeLabel(code: string): string {
-  return LOCALES.find((locale) => locale.code === code)?.label ?? code;
+/**
+ * Whether `value` can name a language: `es`, `fr`, `pt-pt`, `zh-hans` --
+ * lower case, because it becomes a URL prefix and a file suffix
+ * (`intro.es.mdx`), and both are matched as written.
+ */
+export function isLocaleCode(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(value) &&
+    !RESERVED_SEGMENTS.has(value)
+  );
+}
+
+/**
+ * A language's name: the one given in Settings, the built-in one, or the
+ * code itself.
+ */
+export function localeLabel(code: string, labels?: Record<string, string>): string {
+  return labels?.[code] || LOCALES.find((locale) => locale.code === code)?.label || code;
+}
+
+/**
+ * A page file's name split into what its translations share and the language
+ * it is written in -- the same reading Fumadocs' `dot` parser makes:
+ * `essencial.en` is the English `essencial`, and a name with no language
+ * suffix is in `defaultLocale`.
+ *
+ * `locales` is the languages being published; with none (one language, i18n
+ * off) every name is its own key and nothing is treated as a suffix.
+ */
+export function splitLocale(
+  stem: string,
+  locales: readonly string[],
+  defaultLocale: string,
+): { key: string; locale: string } {
+  for (const locale of locales) {
+    if (stem.endsWith(`.${locale}`)) return { key: stem.slice(0, -(locale.length + 1)), locale };
+  }
+
+  return { key: stem, locale: defaultLocale };
+}
+
+/** The suffix a page in `locale` carries before its extension: none for the main language. */
+export function localeSuffix(locale: string, defaultLocale: string): string {
+  return locale === defaultLocale ? '' : `.${locale}`;
 }
 
 /**

@@ -43,6 +43,7 @@ describe('interface text', () => {
       'backup',
       'maintenance',
       'publishing',
+      'ai',
     ]);
   });
 

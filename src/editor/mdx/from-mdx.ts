@@ -12,7 +12,7 @@ import { hasUnsupportedAttributes, toNodeAttrs, type JsxElement } from './attrs'
 import { parseMdast, stringifyNode } from './processor';
 import { CONTAINER_CHILDREN, specByJsx } from './registry';
 import type { Frontmatter, ParsedDocument, TiptapMark, TiptapNode } from './types';
-import { isTextAlign, safeColor } from '@/lib/text-style';
+import { isTextAlign, parseMarkStyle, safeColor } from '@/lib/text-style';
 
 /* -------------------------------------------------------------------------- */
 /*  Entry point                                                               */
@@ -70,6 +70,16 @@ function convertBlocks(nodes: RootContent[]): TiptapNode[] {
     // `<Tab value="a">x</Tab>` on one line parses as inline JSX) is unwrapped
     // so the component becomes a real block in the editor.
     if (node.type === 'paragraph') {
+      // an HTML `<table>` on one line is the same: inline JSX in a paragraph
+      const [only, ...rest] = meaningful(node.children);
+      if (only && rest.length === 0 && isElement(only, 'table')) {
+        const table = convertHtmlTable(only);
+        if (table) {
+          out.push(table);
+          continue;
+        }
+      }
+
       const unwrapped = unwrapJsxParagraph(node.children);
       if (unwrapped) {
         out.push(...unwrapped);
@@ -139,6 +149,11 @@ function convertBlock(node: RootContent): TiptapNode[] {
 
     case 'mdxJsxFlowElement':
     case 'mdxJsxTextElement': {
+      if (node.name === 'table') {
+        const table = convertHtmlTable(node);
+        if (table) return [table];
+      }
+
       const aligned = convertAlign(node);
       if (aligned) return aligned;
 
@@ -215,8 +230,11 @@ function convertTable(node: Table): TiptapNode {
 
   const rows = node.children.map((row, rowIndex) => ({
     type: 'tableRow',
-    content: row.children.map((cell) => ({
+    content: row.children.map((cell, column) => ({
       type: rowIndex === 0 ? 'tableHeader' : 'tableCell',
+      // the column's alignment, on every cell of it, so it draws and edits
+      // the same way an HTML table's per-cell alignment does
+      attrs: { align: align[column] ?? null },
       content: [
         {
           type: 'paragraph',
@@ -232,6 +250,223 @@ function convertTable(node: Table): TiptapNode {
     content: rows.length > 0 ? rows : [emptyTableRow()],
   };
 }
+
+/* -------------------------------------------------------------------------- */
+/*  HTML tables                                                               */
+/* -------------------------------------------------------------------------- */
+
+/** An attribute as written in the file: a string, or `null` for a bare `data-header-hidden`. */
+interface HtmlAttribute {
+  name: string;
+  value: string | null;
+}
+
+type JsxChild = JsxElement['children'][number];
+
+function isElement(node: unknown, name: string): node is JsxElement {
+  const candidate = node as { type?: string; name?: string } | null;
+  return (
+    (candidate?.type === 'mdxJsxTextElement' || candidate?.type === 'mdxJsxFlowElement') &&
+    candidate.name === name
+  );
+}
+
+/** Children without the whitespace between tags, and without MDX's blank paragraphs. */
+function meaningful<T extends { type: string }>(children: T[]): T[] {
+  return children.filter((child) => {
+    if (child.type === 'text') return (child as unknown as { value: string }).value.trim() !== '';
+    if (child.type === 'paragraph') {
+      return (child as unknown as { children: { type: string; value?: string }[] }).children.some(
+        (inner) => inner.type !== 'text' || inner.value?.trim(),
+      );
+    }
+    return true;
+  });
+}
+
+/** An element's attributes, or `null` when one is an expression this cannot write back. */
+function htmlAttributes(element: JsxElement): HtmlAttribute[] | null {
+  const out: HtmlAttribute[] = [];
+
+  for (const attribute of element.attributes) {
+    if (attribute.type !== 'mdxJsxAttribute') return null;
+    if (attribute.value === null || attribute.value === undefined) {
+      out.push({ name: attribute.name, value: null });
+    } else if (typeof attribute.value === 'string') {
+      out.push({ name: attribute.name, value: attribute.value });
+    } else {
+      return null;
+    }
+  }
+
+  return out;
+}
+
+function attributeValue(attributes: HtmlAttribute[], name: string): string | null {
+  return attributes.find((attribute) => attribute.name === name)?.value ?? null;
+}
+
+/**
+ * An HTML `<table>` -- the kind GitBook exports, with `align` and `width` on
+ * its cells and `<code>`, `<strong>`, `<br />` in them -- as an editable
+ * table, carrying what it needs to be written back as the same HTML.
+ *
+ * `null` for anything it could not write back as it found it: a `<tfoot>`,
+ * an attribute that is an expression, a cell holding a list. Those tables
+ * stay raw MDX, exactly as they were.
+ */
+function convertHtmlTable(table: JsxElement): TiptapNode | null {
+  const tableAttributes = htmlAttributes(table);
+  if (!tableAttributes) return null;
+
+  const parts = meaningful(table.children as JsxChild[]);
+  const sections =
+    parts.length > 0 && parts.every((part) => isElement(part, 'thead') || isElement(part, 'tbody'));
+  if (!sections && !parts.every((part) => isElement(part, 'tr'))) return null;
+
+  // a `<thead>` or `<tbody>` with attributes of its own is not something kept
+  if (sections && parts.some((part) => (part as JsxElement).attributes.length > 0)) return null;
+
+  const rows: TiptapNode[] = [];
+  const groups: { section: 'head' | 'body' | null; rows: JsxChild[] }[] = sections
+    ? parts.map((part) => {
+        const element = part as JsxElement;
+        return {
+          section: element.name === 'thead' ? 'head' : 'body',
+          rows: meaningful(element.children as JsxChild[]),
+        };
+      })
+    : [{ section: null, rows: parts }];
+
+  for (const group of groups) {
+    // an empty `<tbody>` has no row to carry it
+    if (group.rows.length === 0) return null;
+
+    for (const part of group.rows) {
+      if (!isElement(part, 'tr')) return null;
+      const rowAttributes = htmlAttributes(part);
+      if (!rowAttributes) return null;
+
+      const cells: TiptapNode[] = [];
+      for (const cell of meaningful(part.children as JsxChild[])) {
+        const converted = convertHtmlCell(cell);
+        if (!converted) return null;
+        cells.push(converted);
+      }
+      if (cells.length === 0) return null;
+
+      rows.push({
+        type: 'tableRow',
+        attrs: {
+          section: group.section,
+          htmlAttrs: rowAttributes.length > 0 ? rowAttributes : null,
+        },
+        content: cells,
+      });
+    }
+  }
+
+  if (rows.length === 0) return null;
+
+  return {
+    type: 'table',
+    attrs: {
+      html: true,
+      htmlAttrs: tableAttributes.length > 0 ? tableAttributes : null,
+      sections,
+    },
+    content: rows,
+  };
+}
+
+function convertHtmlCell(cell: JsxChild): TiptapNode | null {
+  const header = isElement(cell, 'th');
+  if (!header && !isElement(cell, 'td')) return null;
+
+  const attributes = htmlAttributes(cell);
+  if (!attributes) return null;
+
+  const content = convertHtmlCellContent(cell.children);
+  if (!content) return null;
+
+  const span = (name: string) => {
+    const value = Number(attributeValue(attributes, name));
+    return Number.isInteger(value) && value > 1 ? value : 1;
+  };
+
+  return {
+    type: header ? 'tableHeader' : 'tableCell',
+    attrs: {
+      colspan: span('colspan'),
+      rowspan: span('rowspan'),
+      align: attributeValue(attributes, 'align'),
+      htmlAttrs: attributes.length > 0 ? attributes : null,
+      wrapped: content.wrapped,
+    },
+    content: content.blocks,
+  };
+}
+
+/**
+ * What a cell holds: phrasing (`<td>a <strong>b</strong></td>`, one
+ * paragraph), or `<p>` elements (`<td><p>a</p><p>b</p></td>`, one paragraph
+ * each, with `wrapped` remembering that the file wrote them out).
+ */
+function convertHtmlCellContent(
+  children: JsxChild[],
+): { blocks: TiptapNode[]; wrapped: boolean } | null {
+  const items = meaningful(children);
+  if (items.length === 0) return { blocks: [emptyParagraph()], wrapped: false };
+
+  if (items.every((item) => isElement(item, 'p'))) {
+    const blocks: TiptapNode[] = [];
+    for (const item of items as JsxElement[]) {
+      if (item.attributes.length > 0) return null;
+      const content = convertInline(item.children as PhrasingContent[], [], true);
+      blocks.push(content.length > 0 ? { type: 'paragraph', content } : emptyParagraph());
+    }
+    return { blocks, wrapped: true };
+  }
+
+  // a table written over several lines holds Markdown paragraphs instead
+  if (items.every((item) => item.type === 'paragraph')) {
+    return {
+      blocks: (items as unknown as { children: PhrasingContent[] }[]).map((item) => {
+        const content = convertInline(item.children, [], true);
+        return content.length > 0 ? { type: 'paragraph', content } : emptyParagraph();
+      }),
+      wrapped: false,
+    };
+  }
+
+  if (items.some((item) => !PHRASING.has(item.type))) return null;
+
+  const content = convertInline(children as PhrasingContent[], [], true);
+  return { blocks: [content.length > 0 ? { type: 'paragraph', content } : emptyParagraph()], wrapped: false };
+}
+
+const PHRASING = new Set([
+  'text',
+  'mdxJsxTextElement',
+  'strong',
+  'emphasis',
+  'delete',
+  'inlineCode',
+  'link',
+  'image',
+  'break',
+]);
+
+/** HTML tags in a table cell that are plain marks in the editor. */
+const HTML_MARKS: Record<string, TiptapMark['type']> = {
+  strong: 'bold',
+  b: 'bold',
+  em: 'italic',
+  i: 'italic',
+  s: 'strike',
+  del: 'strike',
+  u: 'underline',
+};
 
 /* -------------------------------------------------------------------------- */
 /*  Alignment                                                                 */
@@ -320,7 +555,16 @@ function convertJsxElement(element: JsxElement): TiptapNode | null {
 /*  Inline content                                                            */
 /* -------------------------------------------------------------------------- */
 
-function convertInline(nodes: PhrasingContent[], marks: TiptapMark[] = []): TiptapNode[] {
+/**
+ * `html` is set inside an HTML table's cells, where `<strong>`, `<code>`,
+ * `<a href>` and the rest are how text is formatted -- and are written back
+ * as those tags. Elsewhere they stay raw, as they always have.
+ */
+function convertInline(
+  nodes: PhrasingContent[],
+  marks: TiptapMark[] = [],
+  html = false,
+): TiptapNode[] {
   const out: TiptapNode[] = [];
 
   for (const node of nodes) {
@@ -330,15 +574,15 @@ function convertInline(nodes: PhrasingContent[], marks: TiptapMark[] = []): Tipt
         break;
 
       case 'strong':
-        out.push(...convertInline(node.children, addMark(marks, { type: 'bold' })));
+        out.push(...convertInline(node.children, addMark(marks, { type: 'bold' }), html));
         break;
 
       case 'emphasis':
-        out.push(...convertInline(node.children, addMark(marks, { type: 'italic' })));
+        out.push(...convertInline(node.children, addMark(marks, { type: 'italic' }), html));
         break;
 
       case 'delete':
-        out.push(...convertInline(node.children, addMark(marks, { type: 'strike' })));
+        out.push(...convertInline(node.children, addMark(marks, { type: 'strike' }), html));
         break;
 
       case 'inlineCode':
@@ -353,6 +597,7 @@ function convertInline(nodes: PhrasingContent[], marks: TiptapMark[] = []): Tipt
               type: 'link',
               attrs: { href: node.url, title: node.title ?? null },
             }),
+            html,
           ),
         );
         break;
@@ -379,8 +624,51 @@ function convertInline(nodes: PhrasingContent[], marks: TiptapMark[] = []): Tipt
           break;
         }
         if (node.name === 'u' && node.attributes.length === 0) {
-          out.push(...convertInline(node.children, addMark(marks, { type: 'underline' })));
+          out.push(...convertInline(node.children, addMark(marks, { type: 'underline' }), html));
           break;
+        }
+        // `<mark>`, and `<Highlight color>` for any colour but the default
+        if (node.name === 'mark' && node.attributes.length === 0) {
+          out.push(...convertInline(node.children, addMark(marks, { type: 'highlight' }), html));
+          break;
+        }
+        // GitBook's `<mark style="color: red">` (coloured text) and
+        // `style="background-color: ..."` (a coloured highlight): the same two
+        // marks, saved as `<Color>` and `<Highlight color>`
+        if (node.name === 'mark' && node.attributes.length === 1) {
+          const style = soleAttribute(node, 'style');
+          const { color, background } = style
+            ? parseMarkStyle(style)
+            : { color: null, background: null };
+          if (color || background) {
+            let styled = marks;
+            if (background) {
+              styled = addMark(styled, { type: 'highlight', attrs: { color: background } });
+            }
+            if (color) styled = addMark(styled, { type: 'textColor', attrs: { color } });
+            out.push(...convertInline(node.children, styled, html));
+            break;
+          }
+        }
+        if (node.name === 'Highlight') {
+          const color = safeColor(soleAttribute(node, 'color'));
+          if (color) {
+            out.push(
+              ...convertInline(
+                node.children,
+                addMark(marks, { type: 'highlight', attrs: { color } }),
+                html,
+              ),
+            );
+            break;
+          }
+        }
+        if (html) {
+          const converted = convertHtmlInline(node, marks);
+          if (converted) {
+            out.push(...converted);
+            break;
+          }
         }
         // `<Underline color>` and `<Color value>`: the same marks, with a colour.
         // Anything else on them -- another attribute, a value that is not a
@@ -392,6 +680,7 @@ function convertInline(nodes: PhrasingContent[], marks: TiptapMark[] = []): Tipt
               ...convertInline(
                 node.children,
                 addMark(marks, { type: 'underline', attrs: { color } }),
+                html,
               ),
             );
             break;
@@ -404,6 +693,7 @@ function convertInline(nodes: PhrasingContent[], marks: TiptapMark[] = []): Tipt
               ...convertInline(
                 node.children,
                 addMark(marks, { type: 'textColor', attrs: { color } }),
+                html,
               ),
             );
             break;
@@ -420,6 +710,45 @@ function convertInline(nodes: PhrasingContent[], marks: TiptapMark[] = []): Tipt
   }
 
   return out;
+}
+
+/**
+ * `<strong>`, `<em>`, `<s>`, `<code>` and `<a href>` in a table cell, as the
+ * marks they are. Anything with attributes beyond those is left raw.
+ */
+function convertHtmlInline(node: JsxElement, marks: TiptapMark[]): TiptapNode[] | null {
+  const name = node.name ?? '';
+  const attributes = htmlAttributes(node);
+  if (!attributes) return null;
+
+  const mark = HTML_MARKS[name];
+  if (mark && attributes.length === 0) {
+    return convertInline(node.children as PhrasingContent[], addMark(marks, { type: mark }), true);
+  }
+
+  if (name === 'code' && attributes.length === 0) {
+    // `inlineCode` holds text only; a `<code>` with formatting inside stays raw
+    if (!node.children.every((child) => child.type === 'text')) return null;
+    const text = node.children.map((child) => (child as { value: string }).value).join('');
+    return text ? [withMarks({ type: 'text', text }, addMark(marks, { type: 'code' }))] : [];
+  }
+
+  if (name === 'a') {
+    const href = attributeValue(attributes, 'href');
+    const known = attributes.every((attribute) => attribute.name === 'href' || attribute.name === 'title');
+    if (href === null || !known) return null;
+
+    return convertInline(
+      node.children as PhrasingContent[],
+      addMark(marks, {
+        type: 'link',
+        attrs: { href, title: attributeValue(attributes, 'title') },
+      }),
+      true,
+    );
+  }
+
+  return null;
 }
 
 function addMark(marks: TiptapMark[], mark: TiptapMark): TiptapMark[] {
