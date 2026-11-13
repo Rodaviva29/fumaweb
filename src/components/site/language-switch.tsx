@@ -18,10 +18,12 @@ export function LanguageSwitch({
   locales,
   defaultLocale,
   labels,
+  className,
 }: {
   locales: string[];
   defaultLocale: string;
   labels: Record<string, string>;
+  className?: string;
 }) {
   const pathname = usePathname() || '/';
 
@@ -37,7 +39,15 @@ export function LanguageSwitch({
     locale === defaultLocale ? bare : `/${locale}${bare === '/' ? '' : bare}`;
 
   return (
-    <div className="flex items-center gap-0.5 rounded-full border border-fd-border p-0.5">
+    // Sized to its buttons. As a block it stretched across the mobile menu,
+    // where the bar's items stack, and left its two buttons stranded at one
+    // end of an outline as wide as the screen.
+    <div
+      className={cn(
+        'inline-flex w-fit shrink-0 items-center gap-0.5 self-start rounded-full border border-fd-border p-0.5 md:me-1.5 md:self-auto',
+        className,
+      )}
+    >
       <Languages className="ms-1.5 size-3.5 shrink-0 text-fd-muted-foreground" aria-hidden="true" />
       {locales.map((locale) => (
         <Link
@@ -47,7 +57,9 @@ export function LanguageSwitch({
           aria-current={locale === current ? 'true' : undefined}
           title={labels[locale] ?? locale}
           className={cn(
-            'rounded-full px-2 py-0.5 text-xs font-medium transition-colors',
+            // On a phone, big enough for a finger; beside the navbar, the
+            // compact size.
+            'rounded-full px-2.5 py-1 text-sm font-medium transition-colors md:px-2 md:py-0.5 md:text-xs',
             locale === current
               ? 'bg-fd-primary text-fd-primary-foreground'
               : 'text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground',
