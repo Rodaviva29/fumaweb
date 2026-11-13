@@ -26,7 +26,7 @@ export {
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { slugify } from './slug';
+import { slugifyPath } from './slug';
 
 /**
  * Publication settings for the docs site, stored in `docs.config.json` at the
@@ -129,10 +129,14 @@ export interface SiteConfig {
      */
     keepHome: boolean;
     /**
-     * The address of the docs index while the home page keeps `/`: one path
-     * segment, `index` by default, so `/index`. It used to stay on `/docs`,
-     * which left the one address the setting exists to remove as the first
-     * thing every "start here" button led to.
+     * The address of the docs index while the home page keeps `/`: `index` by
+     * default, so `/index`. It used to stay on `/docs`, which left the one
+     * address the setting exists to remove as the first thing every "start
+     * here" button led to.
+     *
+     * It can be a page's own path, `informations/faq`: that page is then the
+     * index, which is how a wiki with no index page of its own picks the one
+     * it opens on.
      */
     indexSlug: string;
     /** The hero's main button. A missing language uses the built-in "Start here". */
@@ -585,7 +589,7 @@ export function normalise(input: unknown): SiteConfig {
       startUrl: linkUrl(home.startUrl),
       docsAtRoot: flag(home.docsAtRoot, false),
       keepHome: flag(home.keepHome, false),
-      indexSlug: slugify(text(home.indexSlug, '')) || DEFAULT_CONFIG.home.indexSlug,
+      indexSlug: slugifyPath(text(home.indexSlug, '')) || DEFAULT_CONFIG.home.indexSlug,
       startLabel: localizedText(home.startLabel, i18n),
       helpUrl: linkUrl(home.helpUrl),
       helpLabel: localizedText(home.helpLabel, i18n),
