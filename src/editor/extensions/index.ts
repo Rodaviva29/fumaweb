@@ -4,10 +4,13 @@ import { Placeholder } from '@tiptap/extension-placeholder';
 import StarterKit from '@tiptap/starter-kit';
 import { editorStrings } from '../strings';
 import { AccordionNode, AccordionsNode } from './accordions';
+import { BlockKeys } from './block-keys';
 import { CalloutNode } from './callout';
 import { CardNode, CardsNode } from './cards';
 import { CodeBlockNode } from './code-block';
 import { FileNode, FilesNode, FolderNode } from './files';
+import { ImageDrop } from './image-drop';
+import { PageLink } from './page-link';
 import { MdxBlockNode, MdxInlineNode } from './raw-mdx';
 import { SlashMenu } from './slash-menu';
 import { StepNode, StepsNode } from './steps';
@@ -70,6 +73,12 @@ export function createExtensions() {
     MdxInlineNode,
 
     SlashMenu,
+    // `[[` for a link to another page
+    PageLink,
+    // pasted and dropped pictures
+    ImageDrop,
+    // Alt+arrows, Escape and Mod+Enter on whole blocks
+    BlockKeys,
     Placeholder.configure({
       // read per render, so the words follow the editor's language
       placeholder: ({ node }) =>

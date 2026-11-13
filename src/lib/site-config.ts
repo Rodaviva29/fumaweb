@@ -23,6 +23,7 @@ export {
   type NavLinkStyle,
 } from './shared';
 
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -107,6 +108,22 @@ export interface SiteConfig {
      * an uploaded wordmark already says the name, the bundled mark does not.
      */
     showName: boolean;
+  };
+  /**
+   * The preview a pasted link gets -- in Discord, Slack, a search result --
+   * for the home page and every other page that is not a docs page. Docs
+   * pages draw a card of their own, from their title and folder.
+   */
+  social: {
+    /**
+     * Path or URL of a picture used as the preview, usually uploaded from the
+     * editor. Empty draws a card from the title and description below.
+     */
+    image: string;
+    /** The preview's heading. Empty falls back to the browser tab title. */
+    title: string;
+    /** The preview's text. Empty falls back to the site description. */
+    description: string;
   };
   /** What the address `/` does. */
   home: {
@@ -304,6 +321,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
     logo: '',
     showName: true,
   },
+  social: { image: '', title: '', description: '' },
   home: {
     redirect: '',
     startUrl: '',
@@ -535,6 +553,7 @@ function normaliseI18n(raw: Record<string, unknown>): SiteConfig['i18n'] {
 export function normalise(input: unknown): SiteConfig {
   const root = record(input);
   const site = record(root.site);
+  const social = record(root.social);
   const home = record(root.home);
   const theme = record(root.theme);
   const navigation = record(root.navigation);
@@ -583,6 +602,11 @@ export function normalise(input: unknown): SiteConfig {
       favicon: text(site.favicon, ''),
       logo: text(site.logo, ''),
       showName: flag(site.showName, true),
+    },
+    social: {
+      image: text(social.image, ''),
+      title: text(social.title, ''),
+      description: text(social.description, ''),
     },
     home: {
       redirect: homeRedirect(home.redirect),
@@ -670,6 +694,37 @@ export function normalise(input: unknown): SiteConfig {
 /** What the browser tab shows. The navbar and footer keep using `site.name`. */
 export function browserTitleFor(config: SiteConfig): string {
   return config.site.title || config.site.name;
+}
+
+/** The heading of the link preview, on every page that is not a docs page. */
+export function socialTitleFor(config: SiteConfig): string {
+  return config.social.title || browserTitleFor(config);
+}
+
+export function socialDescriptionFor(config: SiteConfig): string {
+  return config.social.description || config.site.description;
+}
+
+/**
+ * The address of the link preview picture: the uploaded one, or the card
+ * drawn at `route`.
+ *
+ * The card's address carries a fingerprint of what is drawn on it. Discord
+ * and the rest keep a picture by its address, for days: without it a renamed
+ * site went on being previewed under its old name, and nothing on this side
+ * could make them look again.
+ */
+export function socialImageFor(config: SiteConfig, route: string): string {
+  if (config.social.image) return config.social.image;
+
+  const drawn = [
+    socialTitleFor(config),
+    socialDescriptionFor(config),
+    config.site.url,
+    config.theme.accentColor,
+  ].join('\n');
+
+  return `${route}?v=${createHash('sha1').update(drawn).digest('hex').slice(0, 8)}`;
 }
 
 export function faviconFor(config: SiteConfig): string {
