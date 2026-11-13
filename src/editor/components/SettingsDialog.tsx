@@ -831,6 +831,15 @@ function PagesTab({ draft, patch }: TabProps) {
       <p className="text-xs text-fd-muted-foreground">{t.note}</p>
     </Section>
 
+    <Section title={t.sidebar} hint={t.sidebarHint}>
+      <Toggle
+        label={t.openFolders}
+        hint={t.openFoldersHint}
+        checked={draft.sidebar.openFolders}
+        onChange={(openFolders) => patch({ sidebar: { ...draft.sidebar, openFolders } })}
+      />
+    </Section>
+
     <Section title={t.notFound} hint={t.notFoundHint}>
       <Field label={t.notFoundCss} hint={t.notFoundCssHint}>
         <CodeArea

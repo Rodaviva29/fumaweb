@@ -19,7 +19,14 @@ export default async function Layout({ children, params }: LayoutProps<'/[lang]/
 
   return (
     <MaintenanceGate>
-      <DocsLayout tree={source.getPageTree(lang)} {...base} nav={{ ...base.nav, mode: 'top' }}>
+      <DocsLayout
+        tree={source.getPageTree(lang)}
+        {...base}
+        nav={{ ...base.nav, mode: 'top' }}
+        // "every folder open" is any depth the tree can have; closed, only the
+        // folders on the way to the page being read open, which is Fumadocs' own
+        sidebar={{ defaultOpenLevel: readSiteConfig().sidebar.openFolders ? 99 : 0 }}
+      >
         {children}
       </DocsLayout>
 
