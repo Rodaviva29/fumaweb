@@ -1,7 +1,7 @@
 import { DocsLayout } from 'fumadocs-ui/layouts/notebook';
 import { MaintenanceGate } from '@/components/site/maintenance';
 import { SiteFooter } from '@/components/site/site-footer';
-import { baseOptions } from '@/lib/layout.shared';
+import { baseOptions, DrawerLanguageSwitch } from '@/lib/layout.shared';
 import { resolveLocale, sourceLocale } from '@/lib/locale';
 import { readSiteConfig } from '@/lib/site-config';
 import { getSource } from '@/lib/source';
@@ -15,7 +15,10 @@ import { getSource } from '@/lib/source';
 export default async function Layout({ children, params }: LayoutProps<'/[lang]/docs'>) {
   const locale = resolveLocale((await params).lang);
   const lang = sourceLocale(locale);
-  const [source, base] = await Promise.all([getSource(), baseOptions(locale)]);
+  const [source, base] = await Promise.all([
+    getSource(),
+    baseOptions(locale, { sidebarMenu: true }),
+  ]);
 
   return (
     <MaintenanceGate locale={locale}>
@@ -25,7 +28,10 @@ export default async function Layout({ children, params }: LayoutProps<'/[lang]/
         nav={{ ...base.nav, mode: 'top' }}
         // "every folder open" is any depth the tree can have; closed, only the
         // folders on the way to the page being read open, which is Fumadocs' own
-        sidebar={{ defaultOpenLevel: readSiteConfig().sidebar.openFolders ? 99 : 0 }}
+        sidebar={{
+          defaultOpenLevel: readSiteConfig().sidebar.openFolders ? 99 : 0,
+          footer: <DrawerLanguageSwitch />,
+        }}
       >
         {children}
       </DocsLayout>

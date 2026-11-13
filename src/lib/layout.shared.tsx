@@ -17,7 +17,20 @@ import { getWikiSections } from './wiki';
  * `content/docs` is what readers see up there -- the same list the home page
  * and the footer are built from.
  */
-export async function baseOptions(locale?: string | null): Promise<BaseLayoutProps> {
+export async function baseOptions(
+  locale?: string | null,
+  {
+    sidebarMenu = false,
+  }: {
+    /**
+     * For the docs layout, whose sidebar lists the bar's links: there a button
+     * link is an ordinary sidebar link, and the language switch leaves the
+     * list for the phone drawer's footer, beside the theme toggle (see
+     * {@link DrawerLanguageSwitch}).
+     */
+    sidebarMenu?: boolean;
+  } = {},
+): Promise<BaseLayoutProps> {
   const config = readSiteConfig();
 
   const sectionLinks: LinkItemType[] = config.navigation.showSectionLinks
@@ -41,12 +54,23 @@ export async function baseOptions(locale?: string | null): Promise<BaseLayoutPro
       ...sectionLinks,
       // Plain links join the section links; buttons go to the end of the
       // bar, where a call to action is looked for.
-      ...config.navigation.links.map(
-        (link): LinkItemType =>
-          link.style === 'link'
-            ? { text: link.text, url: link.url, external: isExternalUrl(link.url) }
-            : { type: 'custom', secondary: true, children: <NavButton link={link} /> },
-      ),
+      ...config.navigation.links.flatMap((link): LinkItemType[] => {
+        const plain: LinkItemType = {
+          text: link.text,
+          url: link.url,
+          external: isExternalUrl(link.url),
+        };
+        if (link.style === 'link') return [plain];
+
+        const button: LinkItemType = {
+          type: 'custom',
+          secondary: true,
+          children: <NavButton link={link} />,
+        };
+        // the button belongs to the bar; in a sidebar's list a coloured pill
+        // among the page links reads as something else, so it is one of them
+        return sidebarMenu ? [{ ...button, on: 'nav' }, { ...plain, on: 'menu' }] : [button];
+      }),
       ...(config.i18n.enabled
         ? [
             {
@@ -54,11 +78,10 @@ export async function baseOptions(locale?: string | null): Promise<BaseLayoutPro
               secondary: true,
               children: (
                 <LanguageSwitch
-                  locales={config.i18n.locales}
-                  defaultLocale={config.i18n.defaultLocale}
-                  labels={Object.fromEntries(
-                    config.i18n.locales.map((code) => [code, localeLabel(code, config.i18n.labels)]),
-                  )}
+                  {...languageSwitchProps()}
+                  // the drawer only opens below `md`; above it the docs
+                  // sidebar still lists the bar's links, the switch with them
+                  className={sidebarMenu ? 'max-md:hidden' : undefined}
                 />
               ),
             },
@@ -99,6 +122,30 @@ export async function baseOptions(locale?: string | null): Promise<BaseLayoutPro
         : []),
     ],
   };
+}
+
+function languageSwitchProps() {
+  const { i18n } = readSiteConfig();
+
+  return {
+    locales: i18n.locales,
+    defaultLocale: i18n.defaultLocale,
+    labels: Object.fromEntries(i18n.locales.map((code) => [code, localeLabel(code, i18n.labels)])),
+  };
+}
+
+/**
+ * The language switch for the docs sidebar's footer, the row with the theme
+ * toggle at the bottom of the phone drawer -- where Fumadocs puts its own
+ * language menu. In the drawer's link list it was a third pill stacked under
+ * the navbar's buttons, a row of its own for two letters.
+ *
+ * The footer is drawn in both sidebars; this one only shows in the drawer.
+ */
+export function DrawerLanguageSwitch() {
+  if (!readSiteConfig().i18n.enabled) return null;
+
+  return <LanguageSwitch {...languageSwitchProps()} className="order-first me-auto md:hidden" />;
 }
 
 /**

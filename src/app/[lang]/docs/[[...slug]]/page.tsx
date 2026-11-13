@@ -72,12 +72,16 @@ export default async function Page(props: PageProps<'/[lang]/docs/[[...slug]]'>)
           <ViewOptionsPopover markdownUrl={markdownUrl} githubUrl={githubUrl} />
         ) : null}
 
-        <p className="ms-auto flex items-center gap-2 text-sm text-fd-muted-foreground">
-          <span>{t.page.readingTime(minutes)}</span>
+        {/* On a phone, a line each and the row to themselves: squeezed beside
+            the buttons, both wrapped mid-phrase around a stranded dot. */}
+        <p className="flex basis-full flex-col items-start gap-0.5 text-sm text-fd-muted-foreground sm:ms-auto sm:basis-auto sm:flex-row sm:items-center sm:gap-2">
+          <span className="whitespace-nowrap">{t.page.readingTime(minutes)}</span>
           {updatedAt ? (
             <>
-              <span aria-hidden="true">·</span>
-              <span>
+              <span aria-hidden="true" className="max-sm:hidden">
+                ·
+              </span>
+              <span className="whitespace-nowrap">
                 {t.page.updated}{' '}
                 <time dateTime={new Date(updatedAt).toISOString()}>
                   {formatUpdatedAt(updatedAt, lang)}
