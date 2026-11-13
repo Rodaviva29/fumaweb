@@ -480,3 +480,86 @@ describe('colour and alignment', () => {
     expect(expectStable(source)).toBe(source);
   });
 });
+
+describe('HTML tables', () => {
+  const table =
+    '<table data-full-width="false" data-header-hidden><thead><tr><th width="244" align="center">Command</th><th align="center">Description</th></tr></thead>' +
+    '<tbody><tr><td align="center"><code>!track \\[x]</code></td><td align="center">Raid <strong>level</strong> of<br />notifications, <a href="./special-forms.mdx">here</a>.</td></tr>' +
+    '<tr><td><p>One</p><p /><p>Two</p></td><td><mark>Marked</mark></td></tr></tbody></table>\n';
+
+  it('becomes an editable table, and is written back as the same HTML', () => {
+    const { doc } = mdxToDocument(table);
+    const node = doc.content?.[0];
+
+    expect(node?.type).toBe('table');
+    expect(node?.attrs?.html).toBe(true);
+    expect(node?.content?.[0].content?.[0].attrs?.align).toBe('center');
+    expect(expectStable(table)).toBe(table);
+  });
+
+  it('writes an alignment changed in the editor where the cell had it', () => {
+    const { frontmatter, doc } = mdxToDocument(table);
+    const firstCell = doc.content![0].content![0].content![0];
+    firstCell.attrs = { ...firstCell.attrs, align: 'right' };
+
+    expect(documentToMdx(doc, frontmatter)).toContain('<th width="244" align="right">Command</th>');
+  });
+
+  it('leaves a table with a <tfoot> as it was', () => {
+    const source = '<table><tfoot><tr><td>x</td></tr></tfoot></table>\n';
+    const { doc } = mdxToDocument(source);
+
+    expect(doc.content?.[0].type).not.toBe('table');
+    expect(expectStable(source)).toBe(source);
+  });
+
+  it('keeps GFM column alignment, read off the cells', () => {
+    const source = '| A | B |\n| :-: | --: |\n| 1 | 2 |\n';
+    const { doc } = mdxToDocument(source);
+
+    expect(doc.content?.[0].content?.[1].content?.[1].attrs?.align).toBe('right');
+    expect(expectStable(source)).toMatch(/\| :-: \| -+: \|/);
+  });
+});
+
+describe('highlights', () => {
+  it('reads <mark> as a highlight and keeps it outside bold', () => {
+    const source = '## <mark>**Essential commands**</mark>\n';
+    const { doc } = mdxToDocument(source);
+    const marks = doc.content?.[0].content?.[0].marks?.map((mark) => mark.type);
+
+    expect(marks).toEqual(['highlight', 'bold']);
+    expect(expectStable(source)).toBe(source);
+  });
+
+  it('writes a coloured highlight as <Highlight color>', () => {
+    const source = 'Some <Highlight color="#22c55e">green</Highlight> and <mark>yellow</mark> text.\n';
+    const { doc } = mdxToDocument(source);
+    const green = doc.content?.[0].content?.[1];
+
+    expect(green?.marks).toEqual([{ type: 'highlight', attrs: { color: '#22c55e' } }]);
+    expect(expectStable(source)).toBe(source);
+  });
+
+  it('keeps a highlight whose colour is not one raw', () => {
+    const source = 'A <Highlight color="red;x">bad</Highlight> one.\n';
+    const { doc } = mdxToDocument(source);
+
+    expect(doc.content?.[0].content?.[1].type).toBe('mdxInline');
+    expect(expectStable(source)).toBe(source);
+  });
+});
+
+describe("GitBook's coloured <mark>", () => {
+  it('reads style="color" as coloured text and style="background-color" as a coloured highlight', () => {
+    const source = 'A <mark style="color: red">red</mark> and <mark style="background-color: $success">green</mark> word.\n';
+    const { doc } = mdxToDocument(source);
+    const [, red, , green] = doc.content?.[0].content ?? [];
+
+    expect(red.marks).toEqual([{ type: 'textColor', attrs: { color: 'red' } }]);
+    expect(green.marks).toEqual([{ type: 'highlight', attrs: { color: '#22c55e' } }]);
+    expect(expectStable(source)).toBe(
+      'A <Color value="red">red</Color> and <Highlight color="#22c55e">green</Highlight> word.\n',
+    );
+  });
+});

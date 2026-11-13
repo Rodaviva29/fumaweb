@@ -230,10 +230,21 @@ describe('convertPage: GitBook', () => {
     expect(parses(body)).toBe(true);
   });
 
-  it('strips the style attribute that would throw at render', () => {
-    const { body } = convertPage('Some <mark style="color:red">text</mark> here.\n', CONTEXT);
+  it("keeps the colours of GitBook's <mark>, which the site draws, and nothing else", () => {
+    const { body } = convertPage(
+      'Some <mark style="color:red">red</mark>, <mark style="background-color:$success;">green</mark> and <mark style="font-weight:bold">plain</mark> text.\n',
+      CONTEXT,
+    );
 
-    expect(body).toContain('<mark>text</mark>');
+    expect(body).toContain('<mark style="color: red">red</mark>');
+    expect(body).toContain('<mark style="background-color: #22c55e">green</mark>');
+    expect(body).toContain('<mark>plain</mark>');
+    expect(parses(body)).toBe(true);
+  });
+
+  it('strips any other style attribute, which would throw at render', () => {
+    const { body } = convertPage('Some <span style="font-size:20px">big</span> text.\n', CONTEXT);
+
     expect(body).not.toContain('style=');
     expect(parses(body)).toBe(true);
   });
@@ -653,6 +664,8 @@ describe('convertPage: a realistic GitBook page', () => {
     expect(body).not.toContain('Documentation Index');
     expect(body).not.toContain('Mintlify');
     expect(body).not.toMatch(/\{%/);
-    expect(body).not.toContain('style=');
+    // a coloured `<mark>` keeps its colour; no other style survives
+    expect(body).toContain('<mark style="color: green">Comandos</mark>');
+    expect(body.replace(/<mark style="[^"]*">/g, '<mark>')).not.toContain('style=');
   });
 });

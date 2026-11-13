@@ -51,26 +51,33 @@
    reader who never leaves light mode sees no difference.
    ========================================================================== */
 
-/* "PokéLX": the dark mode of wiki.pokelx.com, a GitBook site. GitBook tints
-   its dark neutrals towards the primary colour rather than running them grey,
-   which is the whole difference you see -- the same near-black, pulled
-   slightly blue, with a cooler foreground on top.
+/* "PokéLX": the dark mode of wiki.pokelx.com, a GitBook site. Measured off a
+   screenshot of it: one flat neutral grey for the page, the sidebar, the
+   navbar and the cards alike, which are told apart by a hairline rather than
+   by a lighter surface. The blue on that site is its accent colour, which is
+   Settings' to set, not this block's.
 
-   These values are a reconstruction, not a scrape: the site's stylesheet is
-   not readable from here. Every one of them is in this block and nowhere
-   else, so correcting the palette is editing the nine lines below.
-   */
+   Every value is in this block and the rule after it, so correcting the
+   palette is editing these lines and nothing else. */
 .dark[data-dark-theme='pokelx'] {
-  --color-fd-background: #16181d;
-  --color-fd-card: #1b1e24;
-  --color-fd-popover: #1b1e24;
-  --color-fd-muted: #1e2128;
-  --color-fd-secondary: #1e2128;
-  --color-fd-border: #2b2f38;
-  --color-fd-foreground: #e9edf5;
-  --color-fd-muted-foreground: #9aa3b2;
-  --color-fd-accent: #252932;
-  --color-fd-accent-foreground: #e9edf5;
+  --color-fd-background: #1d1d1d;
+  --color-fd-card: #1d1d1d;
+  --color-fd-popover: #232323;
+  --color-fd-muted: #2c2c2c;
+  --color-fd-secondary: #2c2c2c;
+  --color-fd-border: #383a3c;
+  --color-fd-foreground: #feffff;
+  --color-fd-muted-foreground: #adaeb2;
+  --color-fd-accent: #2c2c2c;
+  --color-fd-accent-foreground: #feffff;
+}
+
+/* GitBook draws a hint as a filled panel with no outline, where a card is an
+   outline with no fill. Fumadocs gives both the card surface, so the callout
+   -- the one element carrying `--callout-color` -- gets its own. */
+.dark[data-dark-theme='pokelx'] [style*='--callout-color'] {
+  background-color: #2c2c2c;
+  border-color: transparent;
 }
 
 html {

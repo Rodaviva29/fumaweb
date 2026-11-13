@@ -5,7 +5,11 @@
  *
  *     <Color value="#e11d48">red words</Color>
  *     <Underline color="#2563eb">underlined in blue</Underline>
+ *     <Highlight color="#22c55e">highlighted in green</Highlight>
  *     <Align to="center"> ... paragraphs ... </Align>
+ *
+ * A highlight with no colour is the plain HTML `<mark>`, which is what pages
+ * imported from GitBook already use.
  *
  * Components rather than `<span style="...">`, because in MDX a `style`
  * attribute written as a string is handed to React as a string, and React
@@ -20,6 +24,53 @@ export type TextAlign = (typeof TEXT_ALIGNS)[number];
 
 export function isTextAlign(value: unknown): value is TextAlign {
   return typeof value === 'string' && (TEXT_ALIGNS as readonly string[]).includes(value);
+}
+
+/**
+ * The background a highlight in `color` is drawn with.
+ *
+ * A wash of the colour rather than the colour itself: a solid red behind
+ * text is unreadable in one theme or the other, while a third of it reads in
+ * both and keeps the text's own colour. A plain `<mark>`, with no colour, is
+ * left to the browser's yellow.
+ */
+export function highlightBackground(color: string): string {
+  return `color-mix(in srgb, ${color} 35%, transparent)`;
+}
+
+/**
+ * GitBook's colour tokens, as it writes them in exported pages
+ * (`<mark style="color:$danger;">`), and the colours they stand for.
+ */
+const GITBOOK_COLORS: Record<string, string> = {
+  primary: '#3b82f6',
+  info: '#3b82f6',
+  success: '#22c55e',
+  warning: '#f59e0b',
+  danger: '#ef4444',
+};
+
+/**
+ * The colours in GitBook's `<mark style="...">`: `color` is coloured text,
+ * `background-color` a coloured highlight. Every other declaration is
+ * ignored, and a value that is not a colour is dropped, so nothing but a
+ * colour ever reaches a style.
+ */
+export function parseMarkStyle(style: string): { color: string | null; background: string | null } {
+  let color: string | null = null;
+  let background: string | null = null;
+
+  for (const declaration of style.split(';')) {
+    const [property, ...rest] = declaration.split(':');
+    const name = property?.trim().toLowerCase();
+    const raw = rest.join(':').trim();
+    const value = raw.startsWith('$') ? (GITBOOK_COLORS[raw.slice(1).toLowerCase()] ?? null) : safeColor(raw);
+
+    if (name === 'color') color = value;
+    else if (name === 'background-color' || name === 'background') background = value;
+  }
+
+  return { color, background };
 }
 
 /** The swatches the editor offers; any other colour can be typed. */

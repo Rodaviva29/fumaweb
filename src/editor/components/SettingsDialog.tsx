@@ -3,6 +3,7 @@
 import {
   AlertTriangle,
   Archive,
+  Bot,
   Check,
   Download,
   FileText,
@@ -33,6 +34,8 @@ import {
   HEART_TOKEN,
   LOCALES,
   NAV_LINK_STYLES,
+  isLocaleCode,
+  localeLabel,
   WIKI_PRESETS,
   type DarkPreset,
   type NavLinkStyle,
@@ -40,6 +43,7 @@ import {
 import {
   api,
   type BackupImportResult,
+  type McpStatus,
   type ImportPlan,
   type ImportResult,
   type SiteConfig,
@@ -57,7 +61,8 @@ type TabId =
   | 'import'
   | 'backup'
   | 'maintenance'
-  | 'publishing';
+  | 'publishing'
+  | 'ai';
 
 /** Icons only: the labels are translated, so they come from the dictionary. */
 const TABS: { id: TabId; icon: typeof Globe }[] = [
@@ -71,6 +76,7 @@ const TABS: { id: TabId; icon: typeof Globe }[] = [
   { id: 'backup', icon: Archive },
   { id: 'maintenance', icon: Wrench },
   { id: 'publishing', icon: Upload },
+  { id: 'ai', icon: Bot },
 ];
 
 /**
@@ -245,6 +251,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
               {tab === 'languages' ? <LanguagesTab draft={draft} patch={patch} /> : null}
               {tab === 'maintenance' ? <MaintenanceTab draft={draft} patch={patch} /> : null}
               {tab === 'publishing' ? <PublishingTab draft={draft} patch={patch} /> : null}
+              {tab === 'ai' ? <AiTab siteName={draft.site.name} /> : null}
               {tab === 'backup' ? <BackupTab dirty={dirty} /> : null}
 
               {/* Mounted whether or not it is the visible tab, unlike the
@@ -494,7 +501,11 @@ function HomeTab({ draft, patch }: TabProps) {
               />
             </Field>
             <Field label={t.startLabel} hint={t.startLabelHint}>
-              <Input value={home.startLabel} onChange={(startLabel) => set({ startLabel })} />
+              <LocalizedInput
+                value={home.startLabel}
+                onChange={(startLabel) => set({ startLabel })}
+                i18n={draft.i18n}
+              />
             </Field>
             <Field label={t.helpUrl} hint={t.helpUrlHint}>
               <Input
@@ -505,7 +516,40 @@ function HomeTab({ draft, patch }: TabProps) {
               />
             </Field>
             <Field label={t.helpLabel} hint={t.helpLabelHint}>
-              <Input value={home.helpLabel} onChange={(helpLabel) => set({ helpLabel })} />
+              <LocalizedInput
+                value={home.helpLabel}
+                onChange={(helpLabel) => set({ helpLabel })}
+                i18n={draft.i18n}
+              />
+            </Field>
+            <Field label={t.helpHeading} hint={t.helpHeadingHint}>
+              <LocalizedInput
+                value={home.helpHeading}
+                onChange={(helpHeading) => set({ helpHeading })}
+                i18n={draft.i18n}
+              />
+            </Field>
+            <Field label={t.helpBody} hint={t.helpBodyHint}>
+              <LocalizedInput
+                value={home.helpBody}
+                onChange={(helpBody) => set({ helpBody })}
+                i18n={draft.i18n}
+              />
+            </Field>
+            <Field label={t.helpActionLabel} hint={t.helpActionLabelHint}>
+              <LocalizedInput
+                value={home.helpActionLabel}
+                onChange={(helpActionLabel) => set({ helpActionLabel })}
+                i18n={draft.i18n}
+              />
+            </Field>
+            <Field label={t.helpActionUrl} hint={t.helpActionUrlHint}>
+              <Input
+                value={home.helpActionUrl}
+                onChange={(helpActionUrl) => set({ helpActionUrl })}
+                placeholder={home.startUrl || '/docs'}
+                mono
+              />
             </Field>
           </Section>
 
@@ -804,21 +848,50 @@ function PagesTab({ draft, patch }: TabProps) {
 function LanguagesTab({ draft, patch }: TabProps) {
   const t = useStrings().settings.languages;
   const { i18n } = draft;
+  const [code, setCode] = useState('');
+  const [name, setName] = useState('');
 
-  const setMain = (code: (typeof LOCALES)[number]['code']) => {
+  // the built-in languages, then the ones added here, in the order they were
+  const known = [...new Set([...LOCALES.map((locale) => locale.code as string), ...i18n.locales])];
+  const builtIn = (value: string) => LOCALES.some((locale) => locale.code === value);
+  const labelOf = (value: string) => localeLabel(value, i18n.labels);
+
+  const typed = code.trim().toLowerCase();
+  const problem = !typed ? null : !isLocaleCode(typed) ? t.invalidCode : known.includes(typed) ? t.takenCode : null;
+
+  const setMain = (value: string) => {
     // the main language is always published, or the site would have no pages
-    const locales = [...new Set([code, ...i18n.locales])];
-    patch({ i18n: { ...i18n, defaultLocale: code, locales } });
+    const locales = [...new Set([value, ...i18n.locales])];
+    patch({ i18n: { ...i18n, defaultLocale: value, locales } });
   };
 
-  const togglePublished = (code: (typeof LOCALES)[number]['code'], on: boolean) => {
-    if (code === i18n.defaultLocale) return;
+  const togglePublished = (value: string, on: boolean) => {
+    if (value === i18n.defaultLocale) return;
 
     const locales = on
-      ? [...new Set([...i18n.locales, code])]
-      : i18n.locales.filter((locale) => locale !== code);
+      ? [...new Set([...i18n.locales, value])]
+      : i18n.locales.filter((locale) => locale !== value);
 
     patch({ i18n: { ...i18n, locales } });
+  };
+
+  // An added language is published from the start: adding one is asking for it.
+  const add = () => {
+    if (!typed || problem) return;
+    patch({
+      i18n: {
+        ...i18n,
+        locales: [...i18n.locales, typed],
+        labels: { ...i18n.labels, [typed]: name.trim() || typed },
+      },
+    });
+    setCode('');
+    setName('');
+  };
+
+  const remove = (value: string) => {
+    const { [value]: _removed, ...labels } = i18n.labels;
+    patch({ i18n: { ...i18n, locales: i18n.locales.filter((locale) => locale !== value), labels } });
   };
 
   return (
@@ -834,17 +907,17 @@ function LanguagesTab({ draft, patch }: TabProps) {
 
       <Section title={t.main} hint={t.mainHint}>
         <div className="flex flex-col gap-2">
-          {LOCALES.map((locale) => (
-            <label key={locale.code} className="flex items-start gap-2">
+          {known.map((value) => (
+            <label key={value} className="flex items-start gap-2">
               <input
                 type="radio"
                 name="main-language"
-                checked={i18n.defaultLocale === locale.code}
-                onChange={() => setMain(locale.code)}
+                checked={i18n.defaultLocale === value}
+                onChange={() => setMain(value)}
                 className="mt-0.5 size-4 shrink-0 accent-fd-primary"
               />
               <span className="text-sm">
-                {locale.label}
+                {labelOf(value)}
                 <span className="block font-mono text-xs text-fd-muted-foreground">
                   /docs/intro
                 </span>
@@ -856,40 +929,74 @@ function LanguagesTab({ draft, patch }: TabProps) {
 
       <Section title={t.alsoPublished}>
         <div className="space-y-2">
-          {LOCALES.map((locale) => {
-            const main = locale.code === i18n.defaultLocale;
+          {known.map((value) => {
+            const main = value === i18n.defaultLocale;
+            const removable = !builtIn(value) && !main;
 
             return (
-              <label key={locale.code} className="flex items-start gap-2">
-                <Checkbox
-                  checked={main || i18n.locales.includes(locale.code)}
-                  onChange={(on) => togglePublished(locale.code, on)}
-                  className={cn('mt-px', main && 'opacity-60')}
-                  aria-label={locale.label}
-                />
+              <div key={value} className="flex items-start gap-2">
+                {removable ? (
+                  <button
+                    type="button"
+                    title={t.remove(labelOf(value))}
+                    aria-label={t.remove(labelOf(value))}
+                    onClick={() => remove(value)}
+                    className="mt-px rounded-md p-0.5 text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-error"
+                  >
+                    <Trash className="size-3.5" />
+                  </button>
+                ) : (
+                  <Checkbox
+                    checked={main || i18n.locales.includes(value)}
+                    onChange={(on) => togglePublished(value, on)}
+                    className={cn('mt-px', main && 'opacity-60')}
+                    aria-label={labelOf(value)}
+                  />
+                )}
                 <span className={cn('text-sm', main && 'opacity-60')}>
-                  {locale.label}
+                  {labelOf(value)}
                   {/* monospace is for the URL; the note beside it is prose */}
                   <span
-                    className={cn(
-                      'block text-xs text-fd-muted-foreground',
-                      !main && 'font-mono',
-                    )}
+                    className={cn('block text-xs text-fd-muted-foreground', !main && 'font-mono')}
                   >
-                    {main ? t.alwaysOn : `/${locale.code}/docs/intro`}
+                    {main ? t.alwaysOn : `/${value}/docs/intro`}
                   </span>
                 </span>
-              </label>
+              </div>
             );
           })}
         </div>
+        {known.some((value) => !builtIn(value) && value !== i18n.defaultLocale) ? (
+          <p className="mt-2 text-xs text-fd-muted-foreground">{t.removeHint}</p>
+        ) : null}
+      </Section>
+
+      <Section title={t.add} hint={t.addHint}>
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label={t.code}>
+            <Input value={code} onChange={setCode} placeholder="es" mono onEnter={add} />
+          </Field>
+          <Field label={t.name}>
+            <Input value={name} onChange={setName} placeholder="Español" onEnter={add} />
+          </Field>
+          <button
+            type="button"
+            disabled={!typed || problem !== null}
+            onClick={add}
+            className="inline-flex items-center gap-1 rounded-lg border border-fd-border px-3 py-1.5 text-sm hover:bg-fd-accent disabled:opacity-40"
+          >
+            <Plus className="size-3.5" />
+            {t.addButton}
+          </button>
+        </div>
+        {problem ? <p className="mt-1.5 text-xs text-fd-error">{problem}</p> : null}
       </Section>
 
       <Section title={t.howItWorks}>
         <ul className="space-y-1.5 text-xs leading-relaxed text-fd-muted-foreground">
           <li>{t.fallbackNote}</li>
           <li>{t.mainNote}</li>
-          <li>{t.restartNote}</li>
+          <li>{t.interfaceNote}</li>
         </ul>
       </Section>
     </>
@@ -947,6 +1054,145 @@ function MaintenanceTab({ draft, patch }: TabProps) {
   );
 }
 
+/**
+ * The MCP endpoint, for an AI to edit the site with: on or off, its token,
+ * and what to paste into a client. Not part of the settings draft -- the
+ * token is a secret kept apart from `docs.config.json` -- so the buttons act
+ * at once rather than on Save.
+ */
+function AiTab({ siteName }: { siteName: string }) {
+  const t = useStrings().settings.ai;
+  const [status, setStatus] = useState<McpStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [shown, setShown] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.mcpStatus().then(setStatus, (reason: unknown) => setError(String(reason instanceof Error ? reason.message : reason)));
+  }, []);
+
+  const act = async (action: () => Promise<McpStatus>) => {
+    setError(null);
+    try {
+      setStatus(await action());
+      setShown(true);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
+  };
+
+  const endpoint = typeof window === 'undefined' ? '/api/mcp' : `${window.location.origin}/api/mcp`;
+  const name = slugify(siteName) || 'docs';
+  const token = status?.token ?? '<token>';
+  const claudeCode = `claude mcp add --transport http ${name} ${endpoint} --header "Authorization: Bearer ${token}"`;
+  const json = JSON.stringify(
+    { mcpServers: { [name]: { type: 'http', url: endpoint, headers: { Authorization: `Bearer ${token}` } } } },
+    null,
+    2,
+  );
+
+  const copy = async (key: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(key);
+      setTimeout(() => setCopied((current) => (current === key ? null : current)), 1500);
+    } catch {
+      // a browser without clipboard access still shows the text to select
+    }
+  };
+
+  return (
+    <>
+      <Section title={t.title} hint={t.hint}>
+        {error ? <p className="text-xs text-fd-error">{error}</p> : null}
+        {!status ? (
+          <p className="text-xs text-fd-muted-foreground">…</p>
+        ) : (
+          <div className="space-y-3">
+            <p className="flex items-center gap-2 text-sm">
+              <span className={cn('size-2 rounded-full', status.enabled ? 'bg-fd-success' : 'bg-fd-muted-foreground')} />
+              {status.enabled ? t.on : t.off}
+            </p>
+
+            {status.source === 'env' ? (
+              <p className="text-xs text-fd-muted-foreground">{t.fromEnv}</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (status.enabled && !(await askConfirm({ title: t.regenerate, message: t.regenerateConfirm, confirmLabel: t.regenerate }))) return;
+                    void act(api.mcpGenerate);
+                  }}
+                  className="rounded-lg bg-fd-primary px-3 py-1.5 text-sm font-medium text-fd-primary-foreground"
+                >
+                  {status.enabled ? t.regenerate : t.generate}
+                </button>
+                {status.enabled ? (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (await askConfirm({ title: t.revoke, message: t.revokeConfirm, confirmLabel: t.revoke, danger: true })) {
+                        void act(api.mcpRevoke);
+                      }
+                    }}
+                    className="rounded-lg border border-fd-border px-3 py-1.5 text-sm hover:bg-fd-accent"
+                  >
+                    {t.revoke}
+                  </button>
+                ) : null}
+              </div>
+            )}
+
+            {status.token ? (
+              <Field label={t.token} hint={t.tokenHint}>
+                <span className="flex items-center gap-2">
+                  <code className="min-w-0 flex-1 truncate rounded-md border border-fd-border bg-fd-muted px-2 py-1 font-mono text-xs">
+                    {shown ? status.token : '•'.repeat(24)}
+                  </code>
+                  <button type="button" onClick={() => setShown((value) => !value)} className="shrink-0 rounded-md border border-fd-border px-2 py-1 text-xs hover:bg-fd-accent">
+                    {shown ? t.hide : t.show}
+                  </button>
+                  <button type="button" onClick={() => void copy('token', status.token ?? '')} className="shrink-0 rounded-md border border-fd-border px-2 py-1 text-xs hover:bg-fd-accent">
+                    {copied === 'token' ? t.copied : t.copy}
+                  </button>
+                </span>
+              </Field>
+            ) : null}
+          </div>
+        )}
+      </Section>
+
+      {status?.enabled ? (
+        <>
+          <Section title={t.connect} hint={t.connectHint}>
+            {[
+              { key: 'claude', label: t.claudeCode, text: claudeCode },
+              { key: 'json', label: t.jsonConfig, text: json },
+            ].map((snippet) => (
+              <div key={snippet.key} className="space-y-1">
+                <span className="flex items-center justify-between text-xs font-medium">
+                  {snippet.label}
+                  <button type="button" onClick={() => void copy(snippet.key, snippet.text)} className="rounded-md border border-fd-border px-2 py-0.5 text-xs font-normal hover:bg-fd-accent">
+                    {copied === snippet.key ? t.copied : t.copy}
+                  </button>
+                </span>
+                <pre className="overflow-x-auto rounded-lg border border-fd-border bg-fd-muted p-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+                  {shown || !status.token ? snippet.text : snippet.text.replaceAll(status.token, '<token>')}
+                </pre>
+              </div>
+            ))}
+          </Section>
+
+          <Section title={t.tools} hint={t.toolsHint}>
+            <p className="font-mono text-xs leading-relaxed text-fd-muted-foreground">{status.tools.join(', ')}</p>
+          </Section>
+        </>
+      ) : null}
+    </>
+  );
+}
+
 function PublishingTab({ draft, patch }: TabProps) {
   const t = useStrings().settings.publishing;
 
@@ -961,6 +1207,31 @@ function PublishingTab({ draft, patch }: TabProps) {
             patch({ publishing: { ...draft.publishing, includeDrafts } })
           }
         />
+      </Section>
+
+      <Section title={t.mode} hint={t.modeHint}>
+        <div className="flex flex-col gap-2">
+          {(['local', 'github'] as const).map((mode) => (
+            <label key={mode} className="flex items-start gap-2">
+              <input
+                type="radio"
+                name="publishing-mode"
+                checked={draft.publishing.mode === mode}
+                onChange={() => patch({ publishing: { ...draft.publishing, mode } })}
+                className="mt-0.5 size-4 shrink-0 accent-fd-primary"
+              />
+              <span className="text-sm">
+                {t.modes[mode]}
+                <span className="block text-xs text-fd-muted-foreground">{t.modeHints[mode]}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        {draft.publishing.mode === 'github' ? (
+          <p className="mt-2 rounded-lg border border-fd-border bg-fd-muted px-3 py-2 text-xs text-fd-muted-foreground">
+            {t.tokenNote}
+          </p>
+        ) : null}
       </Section>
 
       <Section title={t.repository} hint={t.repositoryHint}>
@@ -1456,7 +1727,10 @@ function ImportTab({ draft }: { draft: SiteConfig }) {
             value={sourceLocale}
             onChange={setSourceLocale}
             label={t.sourceLocale}
-            options={LOCALES.map((locale) => ({ value: locale.code, label: locale.label }))}
+            options={draft.i18n.locales.map((code) => ({
+              value: code,
+              label: localeLabel(code, draft.i18n.labels),
+            }))}
           />
         </Field>
 
@@ -1931,6 +2205,47 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
       {children}
       {hint ? <span className="block text-xs text-fd-muted-foreground">{hint}</span> : null}
     </label>
+  );
+}
+
+type LocalizedText = SiteConfig['home']['startLabel'];
+
+/**
+ * Text a reader sees, with one field per published language. Each language
+ * left empty uses the built-in wording in that language, so filling in one
+ * never puts its words on the other's pages. With a single language this is
+ * the plain field it always was.
+ */
+function LocalizedInput({
+  value,
+  onChange,
+  i18n,
+}: {
+  value: LocalizedText;
+  onChange: (value: LocalizedText) => void;
+  i18n: SiteConfig['i18n'];
+}) {
+  const locales = i18n.enabled ? i18n.locales : [i18n.defaultLocale];
+  const update = (code: (typeof locales)[number], text: string) => onChange({ ...value, [code]: text });
+
+  if (locales.length === 1) {
+    return <Input value={value[locales[0]] ?? ''} onChange={(text) => update(locales[0], text)} />;
+  }
+
+  return (
+    <span className="block space-y-1.5">
+      {locales.map((code) => (
+        <span key={code} className="flex items-center gap-2">
+          <span
+            title={localeLabel(code, i18n.labels)}
+            className="w-11 shrink-0 text-[11px] font-medium tracking-wide text-fd-muted-foreground uppercase"
+          >
+            {code}
+          </span>
+          <Input value={value[code] ?? ''} onChange={(text) => update(code, text)} />
+        </span>
+      ))}
+    </span>
   );
 }
 

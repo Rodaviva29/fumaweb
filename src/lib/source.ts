@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -10,8 +11,9 @@ import { createGetUrl, dynamicLoader, llms, type LoaderPlugin } from 'fumadocs-c
 import { lucideIconsPlugin } from 'fumadocs-core/source/lucide-icons';
 import { metaSchema, pageSchema } from 'fumadocs-core/source/schema';
 import { z } from 'zod';
-import { FALLBACK_LOCALE, docsRoute } from './shared';
-import { docsBaseFor, docsIndexFor, readSiteConfig } from './site-config';
+import { remarkMarkStyle } from './mdx-plugins';
+import { docsRoute } from './shared';
+import { docsBaseFor, docsIndexFor, readSiteConfig, type SiteConfig } from './site-config';
 
 /**
  * The data behind the published site, read from `content/docs` **at request
@@ -44,6 +46,8 @@ const docs = localMd({
   dir: 'content/docs',
   frontmatterSchema: docsPageSchema,
   metaSchema,
+  // GitBook's `<mark style="...">`, which React would refuse; see the plugin
+  mdxOptions: { remarkPlugins: [remarkMarkStyle] },
 });
 
 /**
@@ -76,8 +80,6 @@ function withoutDrafts(): LoaderPlugin {
   };
 }
 
-const languages = readSiteConfig().i18n;
-
 /**
  * Languages, when more than one is configured.
  *
@@ -85,50 +87,121 @@ const languages = readSiteConfig().i18n;
  * next to `intro.mdx` -- so a page and its translations stay together in the
  * editor's sidebar rather than in a parallel directory tree.
  *
- * `defaultLanguage` here is **which language an unsuffixed file is written
- * in**, and it is deliberately fixed. Which language answers on the bare
- * URLs is a separate, configurable thing (`i18n.defaultLocale`, resolved in
- * `src/lib/locale.ts`). Tying the two together would mean that switching the
- * main language silently reinterpreted every existing `intro.mdx` as being
- * written in the new one -- the English content would simply be relabelled
- * rather than translated.
+ * `defaultLanguage` doubles as two things the underlying loader does not let
+ * be set separately: **which language an unsuffixed file is written in**,
+ * and -- through `hideLocale: 'default-locale'` -- **which language answers
+ * on the bare URLs**. `fumadocs-core`'s `hideLocale` has no option to target
+ * a locale other than `defaultLanguage`, so the two cannot be decoupled here;
+ * it is tied to `i18n.defaultLocale` (the Settings value, resolved the same
+ * way in `src/lib/locale.ts`) rather than fixed to one language, so the pretty,
+ * unprefixed URLs match the language actually configured to have them. This
+ * does mean that changing `i18n.defaultLocale` in Settings reinterprets every
+ * unsuffixed file as being written in the new language -- the content itself
+ * has to be renamed (or re-suffixed) alongside that setting, not just the
+ * other way around.
  *
  * `fallbackLanguage` means an untranslated page still answers instead of
- * 404ing, so turning a language on never breaks a link.
+ * 404ing, so turning a language on never breaks a link. It is the main
+ * language, which is the one every page and `meta.json` exists in: each
+ * other language's files are laid over it, so a folder with no `meta.en.json`
+ * keeps its order and title in English rather than losing them.
  */
-export const i18n = defineI18n({
-  languages: languages.locales,
-  defaultLanguage: FALLBACK_LOCALE,
-  hideLocale: 'default-locale',
-  parser: 'dot',
-  fallbackLanguage: FALLBACK_LOCALE,
-});
+function i18nFor(languages: SiteConfig['i18n']) {
+  return defineI18n({
+    languages: languages.locales,
+    defaultLanguage: languages.defaultLocale,
+    hideLocale: 'default-locale',
+    parser: 'dot',
+    fallbackLanguage: languages.defaultLocale,
+  });
+}
 
-/** `undefined` when only one language is configured, which keeps the single-language page tree shape. */
-export const i18nEnabled = languages.enabled;
+/**
+ * A folder's `meta.en.json` changes what differs in English -- its title, its
+ * description -- and keeps the rest of `meta.json`.
+ *
+ * The loader treats a translated meta file as a replacement: `meta.en.json`
+ * with only a title gave the English folder that title and no `pages` at
+ * all, so its pages fell back to alphabetical order. Laid over the main file
+ * instead, the order, icon and every other field are written once and shared.
+ */
+function localizedMeta(defaultLocale: string): LoaderPlugin {
+  return {
+    name: 'fumaweb:localized-meta',
+    transformStorage({ storage }) {
+      for (const key of storage.getFiles()) {
+        const file = storage.read(key);
+        if (file?.format !== 'meta' || !file.absolutePath) continue;
+
+        const name = path.basename(file.absolutePath);
+        const locale = /^meta\.(.+)\.json$/.exec(name)?.[1];
+        if (!locale || locale === defaultLocale) continue;
+
+        const main = readJson(path.join(path.dirname(file.absolutePath), 'meta.json'));
+        if (main) storage.write(key, { ...file, data: { ...main, ...(file.data as object) } });
+      }
+    },
+  };
+}
+
+function readJson(file: string): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 // Kept rather than inlined: its `invalidate()` is what drops the source's
 // own per-file cache, and the loader only calls it when asked.
 const docsSource = docs.dynamicSource();
 
-const docsLoader = dynamicLoader(docsSource, {
-  baseUrl: docsRoute,
-  i18n: i18nEnabled ? i18n : undefined,
-  // Built per call rather than fixed by `baseUrl`, because the base is a
-  // setting: with the `/docs` prefix turned off every page URL starts at `/`.
-  // The page tree caches what this returns, so saving the settings
-  // invalidates the content -- see the config route.
-  //
-  // The index page is the exception when the home page keeps `/`: it has no
-  // slugs to tell it apart from the home page, so it stays on `/docs`.
-  url: (slugs, locale) => {
-    const config = readSiteConfig();
-    const base = slugs.length === 0 ? docsIndexFor(config) : docsBaseFor(config);
+function createLoader(languages: SiteConfig['i18n']) {
+  // `undefined` when only one language is configured, which keeps the
+  // single-language page tree shape
+  const i18n = languages.enabled ? i18nFor(languages) : undefined;
 
-    return createGetUrl(base, i18nEnabled ? i18n : undefined)(slugs, locale);
-  },
-  plugins: [lucideIconsPlugin(), withoutDrafts()],
-});
+  return dynamicLoader(docsSource, {
+    baseUrl: docsRoute,
+    i18n,
+    // Built per call rather than fixed by `baseUrl`, because the base is a
+    // setting: with the `/docs` prefix turned off every page URL starts at `/`.
+    // The page tree caches what this returns, so saving the settings
+    // invalidates the content -- see the config route.
+    //
+    // The index page is the exception when the home page keeps `/`: it has no
+    // slugs to tell it apart from the home page, so it stays on `/docs`.
+    url: (slugs, locale) => {
+      const config = readSiteConfig();
+      const base = slugs.length === 0 ? docsIndexFor(config) : docsBaseFor(config);
+
+      return createGetUrl(base, i18n)(slugs, locale);
+    },
+    plugins: [localizedMeta(languages.defaultLocale), lucideIconsPlugin(), withoutDrafts()],
+  });
+}
+
+/**
+ * The loader for the languages in Settings right now.
+ *
+ * Built again when they change -- a language added, the main one switched --
+ * rather than once when the server starts: the languages decide how every
+ * file name is read, and a language added in Settings has to serve its pages
+ * without anyone restarting the server.
+ */
+let built: { key: string; loader: ReturnType<typeof createLoader> } | null = null;
+
+function currentLoader(): { loader: ReturnType<typeof createLoader>; rebuilt: boolean } {
+  const { enabled, locales, defaultLocale } = readSiteConfig().i18n;
+  const key = JSON.stringify([enabled, locales, defaultLocale]);
+  if (built?.key === key) return { loader: built.loader, rebuilt: false };
+
+  built = { key, loader: createLoader({ enabled, locales, defaultLocale, labels: {} }) };
+  return { loader: built.loader, rebuilt: true };
+}
 
 /**
  * The loader output, rebuilt only when the content is invalidated.
@@ -183,7 +256,7 @@ async function versionOnDisk(): Promise<string> {
  */
 function forgetContent(): void {
   docsSource.invalidate?.();
-  docsLoader.invalidate();
+  built?.loader.invalidate();
 }
 
 /**
@@ -230,8 +303,10 @@ export async function getSource() {
     changed = true;
   }
 
-  const source = await docsLoader.get();
-  if (changed) warmPages(source);
+  // a loader built for new languages has read nothing yet: as good as changed
+  const { loader, rebuilt } = currentLoader();
+  const source = await loader.get();
+  if (changed || rebuilt) warmPages(source);
 
   return source;
 }
@@ -253,7 +328,7 @@ let warming = 0;
  * wait for every page instead of its own. One page at a time, and a run that
  * has been overtaken by a newer change stops.
  */
-function warmPages(source: Awaited<ReturnType<typeof docsLoader.get>>): void {
+function warmPages(source: Awaited<ReturnType<ReturnType<typeof createLoader>["get"]>>): void {
   const run = ++warming;
 
   const timer = setTimeout(async () => {

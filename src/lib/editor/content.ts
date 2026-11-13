@@ -2,10 +2,29 @@ import { constants } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { stringify as stringifyYaml } from 'yaml';
+import { isLocaleCode, localeSuffix, splitLocale } from '../shared';
+import { readSiteConfig } from '../site-config';
 import { invalidateContent } from '../source';
 import { ContentError } from './errors';
 import { moveHistory, snapshot } from './history';
 import { folderSlugFor, slugify } from '../slug';
+
+/**
+ * The languages pages are published in, for reading a file's language off
+ * its name. With i18n off there are none, so `guide.en.mdx` is simply a page
+ * called `guide.en`, as the site itself would treat it.
+ */
+function publishedLocales(): { locales: string[]; defaultLocale: string } {
+  const { enabled, locales, defaultLocale } = readSiteConfig().i18n;
+  return { locales: enabled ? locales : [], defaultLocale };
+}
+
+/** `essencial.en.mdx` -> `{ key: 'essencial', locale: 'en', extension: '.mdx' }`. */
+function pageLanguage(fileName: string): { key: string; locale: string; extension: string } {
+  const extension = path.extname(fileName);
+  const { locales, defaultLocale } = publishedLocales();
+  return { ...splitLocale(path.basename(fileName, extension), locales, defaultLocale), extension };
+}
 
 /**
  * Server-side filesystem access for the editor.
@@ -35,7 +54,17 @@ export const PUBLIC_DIR = path.join(process.cwd(), 'public');
 export const ASSET_DIRNAME = 'docs-assets';
 
 const PAGE_EXTENSIONS = ['.mdx', '.md'];
-const META_FILENAMES = ['meta.json'];
+/** `meta.json`, and the per-language `meta.en.json` laid over it -- see `localizedMeta` in `source.ts`. */
+function isMetaName(name: string): boolean {
+  if (name === 'meta.json') return true;
+  const code = /^meta\.(.+)\.json$/.exec(name)?.[1];
+  return code !== undefined && isLocaleCode(code);
+}
+
+/** The meta file holding `locale`'s folder text: `meta.json` for the main language. */
+function metaName(locale?: string): string {
+  return locale && locale !== publishedLocales().defaultLocale ? `meta.${locale}.json` : 'meta.json';
+}
 
 export { ContentError } from './errors';
 
@@ -72,7 +101,7 @@ export function isPageFile(name: string): boolean {
 }
 
 export function isMetaFile(name: string): boolean {
-  return META_FILENAMES.includes(name.toLowerCase());
+  return isMetaName(name.toLowerCase());
 }
 
 /** Guard for routes that write: only docs files may be created or changed. */
@@ -101,8 +130,19 @@ export interface TreeEntry {
   icon?: string;
   /** The `description` in a folder's `meta.json`: the line on its home page card. */
   description?: string;
+  /**
+   * For a folder, its title in each other language, from `meta.en.json` and
+   * the like. A language missing here shows `title`, as the site does.
+   */
+  titles?: Record<string, string>;
+  /** For a folder, its description in each other language. */
+  descriptions?: Record<string, string>;
   /** `draft: true` in frontmatter: editable, but kept off the published site. */
   draft?: boolean;
+  /** For a page, the name its translations share: `essencial` for `essencial.en.mdx`. */
+  key?: string;
+  /** For a page, the language it is written in; the main language when the name has no suffix. */
+  locale?: string;
   children?: TreeEntry[];
 }
 
@@ -136,9 +176,9 @@ interface MetaFile {
   root?: boolean;
 }
 
-async function readMeta(dir: string): Promise<MetaFile | null> {
+async function readMeta(dir: string, locale?: string): Promise<MetaFile | null> {
   try {
-    const raw = await fs.readFile(path.join(dir, 'meta.json'), 'utf8');
+    const raw = await fs.readFile(path.join(dir, metaName(locale)), 'utf8');
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === 'object' ? (parsed as MetaFile) : null;
   } catch {
@@ -187,8 +227,13 @@ function applyMetaOrder(entries: TreeEntry[], pages: string[] | undefined): Tree
   return sawRest ? [...before, ...rest, ...after] : [...before, ...rest];
 }
 
+/**
+ * The name `meta.json` lists an entry by. A translation is listed once for
+ * all its languages -- `pages: ["essencial"]` orders `essencial.mdx` and
+ * `essencial.en.mdx` alike -- so the language suffix is not part of it.
+ */
 function basename(entry: TreeEntry): string {
-  return entry.kind === 'folder' ? entry.name : entry.name.replace(/\.mdx?$/i, '');
+  return entry.kind === 'folder' ? entry.name : pageLanguage(entry.name).key;
 }
 
 function sortNaturally(entries: TreeEntry[]): TreeEntry[] {
@@ -199,7 +244,11 @@ function sortNaturally(entries: TreeEntry[]): TreeEntry[] {
     if (aIndex !== bIndex) return aIndex ? -1 : 1;
 
     if (a.kind !== b.kind) return a.kind === 'folder' ? 1 : -1;
-    return a.name.localeCompare(b.name, undefined, { numeric: true });
+    // by shared name first, so a page's translations sort side by side
+    return (
+      basename(a).localeCompare(basename(b), undefined, { numeric: true }) ||
+      a.name.localeCompare(b.name, undefined, { numeric: true })
+    );
   });
 }
 
@@ -235,6 +284,19 @@ async function readDirectory(
 
     if (dirent.isDirectory()) {
       const meta = await readMeta(absolute);
+      const titles: Record<string, string> = {};
+      const descriptions: Record<string, string> = {};
+      const { locales, defaultLocale } = publishedLocales();
+
+      for (const locale of locales) {
+        if (locale === defaultLocale) continue;
+        const translated = await readMeta(absolute, locale);
+        if (typeof translated?.title === 'string' && translated.title) titles[locale] = translated.title;
+        if (typeof translated?.description === 'string' && translated.description) {
+          descriptions[locale] = translated.description;
+        }
+      }
+
       entries.push({
         kind: 'folder',
         name: dirent.name,
@@ -243,6 +305,8 @@ async function readDirectory(
         icon: typeof meta?.icon === 'string' && meta.icon ? meta.icon : undefined,
         description:
           typeof meta?.description === 'string' && meta.description ? meta.description : undefined,
+        titles,
+        descriptions,
         children: await readDirectory(absolute, baseUrl, indexUrl),
       });
       continue;
@@ -252,14 +316,17 @@ async function readDirectory(
 
     const source = await fs.readFile(absolute, 'utf8');
     const summary = readFrontmatterSummary(source);
+    const language = pageLanguage(dirent.name);
 
     entries.push({
       kind: 'page',
       name: dirent.name,
       path: relative,
-      title: summary.title ?? humanise(dirent.name.replace(/\.mdx?$/i, '')),
+      title: summary.title ?? humanise(language.key),
       url: pageUrl(relative, baseUrl, indexUrl),
       draft: summary.draft,
+      key: language.key,
+      locale: language.locale,
     });
   }
 
@@ -332,10 +399,12 @@ export async function createPage(options: {
   dir: string;
   name: string;
   title: string;
+  /** The language the page is written in. The suffix is added here, after slugify would have made the dot a dash. */
+  locale?: string;
 }): Promise<{ path: string }> {
   const slug = slugify(stripPageExtension(options.name)) || 'untitled';
   const dirAbsolute = resolveContentPath(options.dir || '.', { allowRoot: true });
-  const absolute = path.join(dirAbsolute, `${slug}.mdx`);
+  const absolute = path.join(dirAbsolute, `${slug}${suffixFor(options.locale)}.mdx`);
 
   resolveContentPath(toRelative(absolute)); // re-validate the joined path
   if (await exists(absolute)) throw new ContentError('A page with that name already exists.', 409);
@@ -376,9 +445,22 @@ export async function createFolder(options: {
   return contentChanged({ path: toRelative(absolute) });
 }
 
+/** The `.en` a page name carries for `locale`; empty for the main language or none. */
+function suffixFor(locale: string | undefined): string {
+  if (!locale) return '';
+  if (!readSiteConfig().i18n.locales.includes(locale)) {
+    throw new ContentError(`Unknown language "${locale}".`, 400);
+  }
+  return localeSuffix(locale, publishedLocales().defaultLocale);
+}
+
 /**
  * Copy a page next to itself, picking the first free `-copy` name so repeated
  * duplication never overwrites an earlier copy.
+ *
+ * The copy stays in the original's language: `essencial.en.mdx` becomes
+ * `essencial-copy.en.mdx`, not `essencial.en-copy.mdx`, which no longer reads
+ * as English and would land in the main language.
  */
 export async function duplicatePage(relative: string): Promise<{ path: string }> {
   const source = resolveContentPath(relative);
@@ -389,16 +471,45 @@ export async function duplicatePage(relative: string): Promise<{ path: string }>
   });
 
   const directory = path.dirname(source);
-  const extension = path.extname(source);
-  const base = path.basename(source, extension);
+  const { key, locale, extension } = pageLanguage(path.basename(source));
+  const suffix = localeSuffix(locale, publishedLocales().defaultLocale);
 
-  let target = path.join(directory, `${base}-copy${extension}`);
+  let target = path.join(directory, `${key}-copy${suffix}${extension}`);
   for (let index = 2; await exists(target); index++) {
-    target = path.join(directory, `${base}-copy-${index}${extension}`);
+    target = path.join(directory, `${key}-copy-${index}${suffix}${extension}`);
     if (index > 100) throw new ContentError('Too many copies of that page.', 409);
   }
 
   await fs.writeFile(target, withSuffixedTitle(mdx, ' (copy)'), 'utf8');
+  return contentChanged({ path: toRelative(target) });
+}
+
+/**
+ * Start a page's translation into `locale`: its sibling file in that
+ * language, beginning as a copy of the page so there is something to
+ * translate rather than a blank sheet.
+ */
+export async function translatePage(relative: string, locale: string): Promise<{ path: string }> {
+  const source = resolveContentPath(relative);
+  if (!isPageFile(source)) throw new ContentError('Only pages can be translated.', 400);
+
+  const { locales } = publishedLocales();
+  if (!locales.includes(locale)) {
+    throw new ContentError(`"${locale}" is not a published language.`, 400);
+  }
+
+  const mdx = await fs.readFile(source, 'utf8').catch(() => {
+    throw new ContentError('Page not found.', 404);
+  });
+
+  const { key, locale: current, extension } = pageLanguage(path.basename(source));
+  if (current === locale) throw new ContentError('The page is already in that language.', 400);
+
+  const target = path.join(path.dirname(source), `${key}${suffixFor(locale)}${extension}`);
+  resolveContentPath(toRelative(target));
+  if (await exists(target)) throw new ContentError('That translation already exists.', 409);
+
+  await fs.writeFile(target, mdx, 'utf8');
   return contentChanged({ path: toRelative(target) });
 }
 
@@ -480,13 +591,29 @@ export async function moveEntry(from: string, to: string): Promise<{ path: strin
  * the title alone, so typing "Configurações" changed the URL and nothing a
  * reader could see.
  */
-export async function renameFolder(from: string, title: string): Promise<{ path: string }> {
+export async function renameFolder(
+  from: string,
+  title: string,
+  locale?: string,
+): Promise<{ path: string }> {
   const source = resolveContentPath(from);
   const stats = await fs.stat(source).catch(() => null);
   if (!stats?.isDirectory()) throw new ContentError('Folder not found.', 404);
 
   const wanted = title.trim();
   if (!wanted) throw new ContentError('A name is required.', 400);
+
+  // In another language only the title changes. The directory is the URL
+  // every language shares, so it follows the main language's title alone.
+  if (metaName(locale) !== 'meta.json') {
+    const translated = (await readMeta(source, locale)) ?? {};
+    await fs.writeFile(
+      path.join(source, metaName(locale)),
+      `${JSON.stringify({ ...translated, title: wanted }, null, 2)}\n`,
+      'utf8',
+    );
+    return contentChanged({ path: toRelative(source) });
+  }
 
   const name = path.basename(source);
   const meta = (await readMeta(source)) ?? {};
@@ -511,16 +638,29 @@ export async function renameFolder(from: string, title: string): Promise<{ path:
   return contentChanged({ path: toRelative(target) });
 }
 
-export async function readMetaFile(relativeDir: string): Promise<MetaFile> {
+/** A folder's meta file -- `meta.json`, or with `locale` the one for that language. */
+export async function readMetaFile(relativeDir: string, locale?: string): Promise<MetaFile> {
   const dir = resolveContentPath(relativeDir || '.', { allowRoot: true });
-  return (await readMeta(dir)) ?? {};
+  assertKnownLocale(locale);
+  return (await readMeta(dir, locale)) ?? {};
 }
 
-export async function writeMetaFile(relativeDir: string, meta: MetaFile): Promise<void> {
+export async function writeMetaFile(
+  relativeDir: string,
+  meta: MetaFile,
+  locale?: string,
+): Promise<void> {
   const dir = resolveContentPath(relativeDir || '.', { allowRoot: true });
+  assertKnownLocale(locale);
   await fs.mkdir(dir, { recursive: true });
-  await fs.writeFile(path.join(dir, 'meta.json'), `${JSON.stringify(meta, null, 2)}\n`, 'utf8');
+  await fs.writeFile(path.join(dir, metaName(locale)), `${JSON.stringify(meta, null, 2)}\n`, 'utf8');
   await contentChanged(null);
+}
+
+function assertKnownLocale(locale: string | undefined): void {
+  if (locale && !readSiteConfig().i18n.locales.includes(locale)) {
+    throw new ContentError(`Unknown language "${locale}".`, 400);
+  }
 }
 
 /**

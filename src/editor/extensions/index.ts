@@ -1,7 +1,6 @@
 import { Image } from '@tiptap/extension-image';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { Placeholder } from '@tiptap/extension-placeholder';
-import { TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import StarterKit from '@tiptap/starter-kit';
 import { editorStrings } from '../strings';
 import { AccordionNode, AccordionsNode } from './accordions';
@@ -12,9 +11,9 @@ import { FileNode, FilesNode, FolderNode } from './files';
 import { MdxBlockNode, MdxInlineNode } from './raw-mdx';
 import { SlashMenu } from './slash-menu';
 import { StepNode, StepsNode } from './steps';
-import { TableNode } from './table';
+import { TableCellNode, TableHeaderNode, TableNode, TableRowNode } from './table';
 import { TabItemNode, TabsNode } from './tabs';
-import { TextColor, TextStyleAttributes } from './text-style';
+import { Highlight, TextColor, TextStyleAttributes } from './text-style';
 import { TypeTableNode } from './type-table';
 
 /**
@@ -34,8 +33,10 @@ export function createExtensions() {
       },
     }),
 
-    // colour and alignment: `<Color>`, `<Underline color>` and `<Align>` in MDX
+    // colour and alignment: `<Color>`, `<Underline color>`, `<mark>` /
+    // `<Highlight color>` and `<Align>` in MDX
     TextColor,
+    Highlight,
     TextStyleAttributes,
 
     CodeBlockNode,
@@ -45,9 +46,9 @@ export function createExtensions() {
     Image.configure({ inline: true, allowBase64: false }),
 
     TableNode.configure({ resizable: false }),
-    TableRow,
-    TableHeader,
-    TableCell,
+    TableRowNode,
+    TableHeaderNode,
+    TableCellNode,
 
     // Fumadocs components
     CalloutNode,

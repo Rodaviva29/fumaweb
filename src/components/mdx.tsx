@@ -10,7 +10,7 @@ import NextImage from 'next/image';
 import type { ComponentProps, ReactNode } from 'react';
 import { assetSize } from '@/lib/assets';
 import { cn } from '@/lib/cn';
-import { isTextAlign, safeColor } from '@/lib/text-style';
+import { highlightBackground, isTextAlign, safeColor } from '@/lib/text-style';
 
 /**
  * Components available to every MDX page without an import.
@@ -119,6 +119,50 @@ function Underline({ color, children }: { color?: string; children?: ReactNode }
   );
 }
 
+function Highlight({ color, children }: { color?: string; children?: ReactNode }) {
+  const safe = safeColor(color);
+  return (
+    <mark
+      className={safe ? 'rounded-sm px-0.5 text-inherit' : undefined}
+      style={safe ? { backgroundColor: highlightBackground(safe) } : undefined}
+    >
+      {children}
+    </mark>
+  );
+}
+
+/**
+ * GitBook's coloured `<mark>`: `color` is coloured text, `background` a
+ * coloured highlight. Written as `<mark style="...">` in the file and turned
+ * into this at compile time -- see `remarkMarkStyle` -- because React
+ * refuses the string style the file has.
+ */
+function Mark({
+  color,
+  background,
+  children,
+}: {
+  color?: string;
+  background?: string;
+  children?: ReactNode;
+}) {
+  const text = safeColor(color);
+  const fill = safeColor(background);
+
+  return (
+    <mark
+      className={cn('rounded-sm', fill && 'px-0.5')}
+      style={{
+        // without a background it is coloured text, not a highlight
+        backgroundColor: fill ? highlightBackground(fill) : 'transparent',
+        color: text ?? 'inherit',
+      }}
+    >
+      {children}
+    </mark>
+  );
+}
+
 function Align({ to, children }: { to?: string; children?: ReactNode }) {
   return (
     <div
@@ -151,6 +195,8 @@ export function getMDXComponents(components?: MDXComponents) {
     TypeTable,
     Color,
     Underline,
+    Highlight,
+    Mark,
     Align,
     ...components,
   } satisfies MDXComponents;

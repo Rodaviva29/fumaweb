@@ -3,8 +3,8 @@ import 'server-only';
 import {
   DEFAULT_FAVICON,
   FALLBACK_LOCALE,
-  LOCALE_CODES,
   docsRoute,
+  isLocaleCode,
   isDarkPreset,
   isNavLinkStyle,
   type DarkPreset,
@@ -56,6 +56,19 @@ export const SEED_CONFIG_FILE = path.join(process.cwd(), 'docs.config.json');
 export const CONFIG_FILE = process.env.FUMAWEB_CONFIG_FILE
   ? path.resolve(process.env.FUMAWEB_CONFIG_FILE)
   : SEED_CONFIG_FILE;
+
+/**
+ * Words a reader sees, written once per language. A language left out falls
+ * back to the built-in wording for that language, never to another
+ * language's text: an English page showing a Portuguese button is worse than
+ * one showing the default.
+ */
+export type LocalizedText = Partial<Record<Locale, string>>;
+
+/** The text for `locale`, or `''` when that language has none. */
+export function textFor(value: LocalizedText, locale: string): string {
+  return value[locale as Locale] ?? '';
+}
 
 /** A custom navbar link: any URL, drawn as text or as a button. */
 export interface NavLink {
@@ -122,15 +135,23 @@ export interface SiteConfig {
      * thing every "start here" button led to.
      */
     indexSlug: string;
-    /** The hero's main button. Empty uses the built-in "Start here". */
-    startLabel: string;
+    /** The hero's main button. A missing language uses the built-in "Start here". */
+    startLabel: LocalizedText;
     /**
      * The closing panel's first button. Empty falls back to the GitHub
      * repository, and with neither the button is not drawn.
      */
     helpUrl: string;
-    /** Its label. Empty uses the built-in "Open an issue". */
-    helpLabel: string;
+    /** Its label. A missing language uses the built-in "Open an issue". */
+    helpLabel: LocalizedText;
+    /** The closing panel's heading. A missing language uses the built-in "Can't find what you need?". */
+    helpHeading: LocalizedText;
+    /** Its body text. A missing language uses the built-in "Start from the documentation index...". */
+    helpBody: LocalizedText;
+    /** The closing panel's second button. Empty reuses the hero's main button, `startUrl`. */
+    helpActionUrl: string;
+    /** Its label. A missing language reuses `startLabel`. */
+    helpActionLabel: LocalizedText;
     /** The shortcut links under the hero. */
     showPopular: boolean;
     /** The cards, one band per top-level folder. */
@@ -219,6 +240,12 @@ export interface SiteConfig {
     defaultLocale: Locale;
     /** Which languages exist, always including the default. */
     locales: Locale[];
+    /**
+     * The name of each language added in Settings, by code: `{ "es":
+     * "Español" }`. A built-in language needs none, and any name given
+     * here replaces its built-in one.
+     */
+    labels: Record<string, string>;
   };
   maintenance: {
     /** Replace the site with a notice. Anyone who may edit still sees it. */
@@ -236,10 +263,21 @@ export interface SiteConfig {
   publishing: {
     /** Show pages with `draft: true` on the published site. */
     includeDrafts: boolean;
-    /** Powers the "Edit on GitHub" link on each page. */
+    /**
+     * Where the editor's work goes. `local`: saving is publishing, as the site
+     * is served from these files. `github`: the repository below is where the
+     * site lives, and the editor's Publish button commits to it -- see
+     * `src/lib/editor/github.ts`.
+     */
+    mode: PublishingMode;
+    /** Powers the "Edit on GitHub" link on each page, and is what `github` mode commits to. */
     repository: { owner: string; name: string; branch: string };
   };
 }
+
+export const PUBLISHING_MODES = ['local', 'github'] as const;
+
+export type PublishingMode = (typeof PUBLISHING_MODES)[number];
 
 export const DEFAULT_CONFIG: SiteConfig = {
   site: {
@@ -257,9 +295,13 @@ export const DEFAULT_CONFIG: SiteConfig = {
     docsAtRoot: false,
     keepHome: false,
     indexSlug: 'index',
-    startLabel: '',
+    startLabel: {},
     helpUrl: '',
-    helpLabel: '',
+    helpLabel: {},
+    helpHeading: {},
+    helpBody: {},
+    helpActionUrl: '',
+    helpActionLabel: {},
     showPopular: true,
     showSections: true,
     foldersOnly: false,
@@ -293,7 +335,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
     css: '',
   },
   pageActions: { copyMarkdown: true, viewOptions: true },
-  i18n: { enabled: false, defaultLocale: 'en', locales: ['en'] },
+  i18n: { enabled: false, defaultLocale: 'en', locales: ['en'], labels: {} },
   maintenance: {
     enabled: false,
     title: 'We will be right back',
@@ -303,6 +345,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
   notFound: { css: '' },
   publishing: {
     includeDrafts: false,
+    mode: 'local',
     repository: { owner: '', name: '', branch: 'main' },
   },
 };
@@ -407,23 +450,50 @@ function flag(value: unknown, fallback: boolean): boolean {
 }
 
 /**
- * Languages, kept self-consistent: unknown codes are dropped, the default is
- * always one of the locales, and the list is never empty. A config that said
- * "serve pt-br" while listing only English would build a site with no pages.
+ * Per-language text. A plain string is what a config saved before these
+ * fields had languages holds; it was written for the main language, so it is
+ * kept as that language's text rather than spread to all of them.
+ */
+function localizedText(value: unknown, i18n: SiteConfig['i18n']): LocalizedText {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed ? { [i18n.defaultLocale]: trimmed } : {};
+  }
+
+  const raw = record(value);
+  const out: LocalizedText = {};
+  for (const code of i18n.locales) {
+    const entry = raw[code];
+    if (typeof entry === 'string' && entry.trim()) out[code] = entry.trim();
+  }
+  return out;
+}
+
+/**
+ * Languages, kept self-consistent: codes that cannot be a URL prefix are
+ * dropped, the default is always one of the locales, and the list is never
+ * empty. A config that said "serve pt-br" while listing only English would
+ * build a site with no pages.
  */
 function normaliseI18n(raw: Record<string, unknown>): SiteConfig['i18n'] {
-  const known = (value: unknown): value is Locale =>
-    typeof value === 'string' && (LOCALE_CODES as string[]).includes(value);
-
-  const locales = Array.isArray(raw.locales) ? raw.locales.filter(known) : [];
-  const defaultLocale: Locale = known(raw.defaultLocale) ? raw.defaultLocale : FALLBACK_LOCALE;
+  const locales = Array.isArray(raw.locales) ? raw.locales.filter(isLocaleCode) : [];
+  const defaultLocale: Locale = isLocaleCode(raw.defaultLocale) ? raw.defaultLocale : FALLBACK_LOCALE;
 
   const unique = [...new Set<Locale>([defaultLocale, ...locales])];
+
+  // a name is kept for a language that is still there
+  const labels: Record<string, string> = {};
+  for (const [code, label] of Object.entries(record(raw.labels))) {
+    if (isLocaleCode(code) && unique.includes(code) && typeof label === 'string' && label.trim()) {
+      labels[code] = label.trim();
+    }
+  }
 
   return {
     enabled: flag(raw.enabled, false) && unique.length > 1,
     defaultLocale,
     locales: unique,
+    labels,
   };
 }
 
@@ -444,6 +514,7 @@ export function normalise(input: unknown): SiteConfig {
   const notFound = record(root.notFound);
   const publishing = record(root.publishing);
   const repository = record(publishing.repository);
+  const i18n = normaliseI18n(i18nRaw);
 
   /** A link needs both halves to be worth rendering; drop the rest. */
   const linkList = (value: unknown, fallback: { text: string; url: string }[]) =>
@@ -488,9 +559,13 @@ export function normalise(input: unknown): SiteConfig {
       docsAtRoot: flag(home.docsAtRoot, false),
       keepHome: flag(home.keepHome, false),
       indexSlug: slugify(text(home.indexSlug, '')) || DEFAULT_CONFIG.home.indexSlug,
-      startLabel: text(home.startLabel, ''),
+      startLabel: localizedText(home.startLabel, i18n),
       helpUrl: linkUrl(home.helpUrl),
-      helpLabel: text(home.helpLabel, ''),
+      helpLabel: localizedText(home.helpLabel, i18n),
+      helpHeading: localizedText(home.helpHeading, i18n),
+      helpBody: localizedText(home.helpBody, i18n),
+      helpActionUrl: linkUrl(home.helpActionUrl),
+      helpActionLabel: localizedText(home.helpActionLabel, i18n),
       showPopular: flag(home.showPopular, true),
       showSections: flag(home.showSections, true),
       foldersOnly: flag(home.foldersOnly, false),
@@ -532,7 +607,7 @@ export function normalise(input: unknown): SiteConfig {
       copyMarkdown: flag(pageActions.copyMarkdown, true),
       viewOptions: flag(pageActions.viewOptions, true),
     },
-    i18n: normaliseI18n(i18nRaw),
+    i18n,
     maintenance: {
       enabled: flag(maintenance.enabled, false),
       title: text(maintenance.title, DEFAULT_CONFIG.maintenance.title),
@@ -542,6 +617,9 @@ export function normalise(input: unknown): SiteConfig {
     notFound: { css: css(notFound.css) },
     publishing: {
       includeDrafts: flag(publishing.includeDrafts, DEFAULT_CONFIG.publishing.includeDrafts),
+      mode: (PUBLISHING_MODES as readonly unknown[]).includes(publishing.mode)
+        ? (publishing.mode as PublishingMode)
+        : 'local',
       repository: {
         owner: text(repository.owner, ''),
         name: text(repository.name, ''),

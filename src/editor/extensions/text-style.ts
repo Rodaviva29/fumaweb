@@ -1,5 +1,36 @@
 import { Extension, Mark } from '@tiptap/core';
-import { safeColor } from '@/lib/text-style';
+import { highlightBackground, safeColor } from '@/lib/text-style';
+
+/**
+ * Highlighted text: `<mark>` in the file, or `<Highlight color="...">` when it
+ * has a colour other than the browser's yellow.
+ */
+export const Highlight = Mark.create({
+  name: 'highlight',
+
+  addAttributes() {
+    return {
+      color: {
+        default: null,
+        parseHTML: (element: HTMLElement) => safeColor(element.getAttribute('data-color')),
+        renderHTML: (attributes: { color?: string | null }) => {
+          const color = safeColor(attributes.color);
+          return color
+            ? { 'data-color': color, style: `background-color: ${highlightBackground(color)}; color: inherit` }
+            : {};
+        },
+      },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: 'mark' }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ['mark', HTMLAttributes, 0];
+  },
+});
 
 /**
  * Coloured text.

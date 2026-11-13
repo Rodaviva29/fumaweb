@@ -4,7 +4,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { stringify as stringifyYaml } from 'yaml';
 
-import { FALLBACK_LOCALE, LOCALE_CODES } from '../shared';
 import { docsBaseFor, readSiteConfig } from '../site-config';
 import { invalidateContent } from '../source';
 import { CONTENT_DIR, humanise, resolveContentPath, toRelative } from './content';
@@ -294,13 +293,13 @@ export async function planImport(options: ImportOptions): Promise<ImportPlan> {
 
 function targetContext(options: ImportOptions) {
   return {
-    locales: LOCALE_CODES as readonly string[],
-    sourceLocale: LOCALE_CODES.includes(options.sourceLocale as never)
+    locales: readSiteConfig().i18n.locales,
+    sourceLocale: readSiteConfig().i18n.locales.includes(options.sourceLocale)
       ? options.sourceLocale
       : readSiteConfig().i18n.defaultLocale,
-    // fixed by `defineI18n({ defaultLanguage: FALLBACK_LOCALE })` in
-    // `src/lib/source.ts`: an unsuffixed file is written in that language
-    unsuffixedLocale: FALLBACK_LOCALE,
+    // `defineI18n({ defaultLanguage })` in `src/lib/source.ts` is the main
+    // language: an unsuffixed file is written in that one
+    unsuffixedLocale: readSiteConfig().i18n.defaultLocale,
     dir: options.dir,
   };
 }
@@ -352,7 +351,7 @@ export async function runImport(
 
       const { title, body } = convertPage(markdown, {
         origin: plan.origin,
-        locales: LOCALE_CODES as readonly string[],
+        locales: readSiteConfig().i18n.locales,
         docsBase: docsBaseFor(readSiteConfig()),
         dir: options.dir,
       });

@@ -1,5 +1,64 @@
 import { describe, expect, it } from 'vitest';
-import { customCssFor, isSectionHidden, normalise, startUrlFor } from './site-config';
+import { splitLocale } from './shared';
+import { customCssFor, isSectionHidden, normalise, startUrlFor, textFor } from './site-config';
+
+describe('home page text per language', () => {
+  const i18n = { enabled: true, defaultLocale: 'pt-br', locales: ['pt-br', 'en'] };
+
+  it('keeps a text saved before languages existed as the main language only', () => {
+    const { home } = normalise({ i18n, home: { startLabel: 'Começar' } });
+
+    expect(home.startLabel).toEqual({ 'pt-br': 'Começar' });
+    expect(textFor(home.startLabel, 'en')).toBe('');
+  });
+
+  it('keeps each language, and drops empty and unknown ones', () => {
+    const { home } = normalise({
+      i18n,
+      home: { helpHeading: { 'pt-br': ' Ajuda? ', en: '', xx: 'nope' } },
+    });
+
+    expect(home.helpHeading).toEqual({ 'pt-br': 'Ajuda?' });
+  });
+});
+
+describe('languages added in Settings', () => {
+  it('keeps a new language and its name', () => {
+    const { i18n } = normalise({
+      i18n: { enabled: true, defaultLocale: 'pt-br', locales: ['pt-br', 'en', 'es'], labels: { es: 'Español' } },
+    });
+
+    expect(i18n.locales).toEqual(['pt-br', 'en', 'es']);
+    expect(i18n.labels).toEqual({ es: 'Español' });
+  });
+
+  it('drops codes that cannot be a URL prefix, and names of languages that are gone', () => {
+    const { i18n } = normalise({
+      i18n: {
+        enabled: true,
+        defaultLocale: 'pt-br',
+        locales: ['pt-br', 'Es', 'api', 'fr', 'x'],
+        labels: { fr: 'Français', de: 'Deutsch' },
+      },
+    });
+
+    expect(i18n.locales).toEqual(['pt-br', 'fr']);
+    expect(i18n.labels).toEqual({ fr: 'Français' });
+  });
+});
+
+describe('a page file language', () => {
+  const locales = ['pt-br', 'en'];
+
+  it('reads the language suffix, and the main language without one', () => {
+    expect(splitLocale('essencial.en', locales, 'pt-br')).toEqual({ key: 'essencial', locale: 'en' });
+    expect(splitLocale('essencial', locales, 'pt-br')).toEqual({ key: 'essencial', locale: 'pt-br' });
+  });
+
+  it('treats nothing as a suffix with one language', () => {
+    expect(splitLocale('essencial.en', [], 'pt-br')).toEqual({ key: 'essencial.en', locale: 'pt-br' });
+  });
+});
 
 describe('navbar links', () => {
   it('reads a link saved before styles existed as a plain link', () => {

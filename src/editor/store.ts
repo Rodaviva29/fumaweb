@@ -131,16 +131,21 @@ interface EditorStore {
     kind: 'page' | 'folder';
     dir: string;
     name: string;
+    /** A page's language, when it is created inside that language's group. */
+    locale?: string;
   }) => Promise<string | null>;
   duplicateEntry: (path: string) => Promise<void>;
+  /** Start a page's translation into `locale` and open it. */
+  translateEntry: (path: string, locale: string) => Promise<void>;
   renameEntry: (from: string, name: string) => Promise<void>;
-  renameFolder: (from: string, title: string) => Promise<void>;
+  /** With another language's `locale`, only that language's title changes. */
+  renameFolder: (from: string, title: string, locale?: string) => Promise<void>;
   /** The root `meta.json` title: what the documentation as a whole is called. */
   renameRoot: (title: string) => Promise<void>;
   /** Set, or with `undefined` clear, the icon in a folder's `meta.json`. */
   setFolderIcon: (path: string, icon: string | undefined) => Promise<void>;
   /** Set, or with an empty string clear, the description in a folder's `meta.json`. */
-  setFolderDescription: (path: string, description: string) => Promise<void>;
+  setFolderDescription: (path: string, description: string, locale?: string) => Promise<void>;
   deleteEntry: (path: string) => Promise<void>;
   reorder: (dir: string, orderedNames: string[]) => Promise<void>;
   moveInto: (from: string, dir: string) => Promise<void>;
@@ -193,6 +198,58 @@ function parentDir(filePath: string): string {
 function baseName(filePath: string): string {
   const index = filePath.lastIndexOf('/');
   return index === -1 ? filePath : filePath.slice(index + 1);
+}
+
+/**
+ * A page and its translations: the pages beside it that share its name in
+ * every language. Renaming or moving one language alone would break the pair
+ * the site joins them by, so these go together.
+ */
+function withTranslations(tree: TreeEntry[], target: string): TreeEntry[] {
+  const entry = findEntry(tree, target);
+  if (!entry) return [];
+  if (entry.kind !== 'page' || !entry.key) return [entry];
+
+  const dir = parentDir(target);
+  const siblings = dir ? (findEntry(tree, dir)?.children ?? []) : tree;
+  return siblings.filter((sibling) => sibling.kind === 'page' && sibling.key === entry.key);
+}
+
+/** `.en` in `essencial.en.mdx`: what follows the shared name, before the extension. */
+function languagePart(entry: TreeEntry): string {
+  const stem = entry.name.replace(/\.mdx?$/i, '');
+  return entry.key && stem.startsWith(entry.key) ? stem.slice(entry.key.length) : '';
+}
+
+/**
+ * Move several files, then reload the tree and follow the open page if it was
+ * one of them. The tree is reloaded even when a move fails part-way, so the
+ * sidebar shows what actually happened rather than what was asked for.
+ */
+async function moveAll(
+  moves: { from: string; to: string }[],
+  set: (partial: Partial<EditorStore>) => void,
+  get: () => EditorStore,
+): Promise<void> {
+  const moved = new Map<string, string>();
+
+  try {
+    for (const move of moves) {
+      const { path } = await api.move(move.from, move.to);
+      moved.set(move.from, path);
+    }
+  } finally {
+    const { tree } = await api.tree();
+    set({ tree });
+
+    // the canvas still holds this page, only its name changed
+    const active = get().activePath;
+    const next = active ? moved.get(active) : undefined;
+    if (active && next) {
+      if (canvasPath === active) canvasPath = next;
+      set({ activePath: next });
+    }
+  }
 }
 
 /** First page found in the tree, used as the initial selection. */
@@ -351,9 +408,9 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     }
   },
 
-  createEntry: async ({ kind, dir, name }) => {
+  createEntry: async ({ kind, dir, name, locale }) => {
     try {
-      const { path } = await api.create({ kind, dir, name, title: name });
+      const { path } = await api.create({ kind, dir, name, title: name, locale });
       const { tree } = await api.tree();
       set({ tree });
 
@@ -378,12 +435,24 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     }
   },
 
-  setFolderDescription: async (path, description) => {
+  translateEntry: async (path, locale) => {
     try {
-      const { meta } = await api.readMeta(path);
+      const result = await api.translate(path, locale);
+      const { tree } = await api.tree();
+      set({ tree });
+      await get().open(result.path);
+    } catch (error) {
+      set({ error: messageOf(error) });
+      handleAuthError(error);
+    }
+  },
+
+  setFolderDescription: async (path, description, locale) => {
+    try {
+      const { meta } = await api.readMeta(path, locale);
       const { description: _previous, ...rest } = meta;
       const text = description.trim();
-      await api.writeMeta(path, text ? { ...rest, description: text } : rest);
+      await api.writeMeta(path, text ? { ...rest, description: text } : rest, locale);
 
       const { tree } = await api.tree();
       set({ tree });
@@ -418,9 +487,9 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     }
   },
 
-  renameFolder: async (from, title) => {
+  renameFolder: async (from, title, locale) => {
     try {
-      const { path } = await api.renameFolder(from, title);
+      const { path } = await api.renameFolder(from, title, locale);
       const { tree } = await api.tree();
       set({ tree });
 
@@ -439,23 +508,21 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
 
   renameEntry: async (from, name) => {
     try {
-      const extension = /\.mdx?$/i.exec(baseName(from))?.[0] ?? '';
       const dir = parentDir(from);
       // the field holds the name without its extension, but someone typing
       // `guide.mdx` means the same file, not `guide.mdx.mdx`
       const stem = name.replace(/\.mdx?$/i, '');
-      const target = [dir, `${stem}${extension}`].filter(Boolean).join('/');
-      if (target === from) return;
+      const pages = withTranslations(get().tree, from);
+      const moves = (pages.length > 0 ? pages : [{ path: from, name: baseName(from) } as TreeEntry])
+        .map((page) => {
+          const extension = /\.mdx?$/i.exec(page.name)?.[0] ?? '';
+          // each translation keeps its own language suffix
+          return { from: page.path, to: [dir, `${stem}${languagePart(page)}${extension}`].filter(Boolean).join('/') };
+        })
+        .filter((move) => move.to !== move.from);
+      if (moves.length === 0) return;
 
-      const { path } = await api.move(from, target);
-      const { tree } = await api.tree();
-      set({ tree });
-
-      // the canvas still holds this page, only its name changed
-      if (get().activePath === from) {
-        if (canvasPath === from) canvasPath = path;
-        set({ activePath: path });
-      }
+      await moveAll(moves, set, get);
     } catch (error) {
       set({ error: messageOf(error) });
       handleAuthError(error);
@@ -493,18 +560,13 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
 
   moveInto: async (from, dir) => {
     try {
-      const target = [dir, baseName(from)].filter(Boolean).join('/');
-      if (target === from) return;
+      const entries = withTranslations(get().tree, from);
+      const moves = (entries.length > 0 ? entries.map((entry) => entry.path) : [from])
+        .map((path) => ({ from: path, to: [dir, baseName(path)].filter(Boolean).join('/') }))
+        .filter((move) => move.to !== move.from);
+      if (moves.length === 0) return;
 
-      const { path } = await api.move(from, target);
-      const { tree } = await api.tree();
-      set({ tree });
-
-      // the canvas still holds this page, only its name changed
-      if (get().activePath === from) {
-        if (canvasPath === from) canvasPath = path;
-        set({ activePath: path });
-      }
+      await moveAll(moves, set, get);
     } catch (error) {
       set({ error: messageOf(error) });
       handleAuthError(error);
@@ -525,6 +587,9 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     try {
       const saved = await api.writeConfig(config);
       set({ siteConfig: saved.config });
+      // which language a file is in depends on the languages just saved
+      const { tree } = await api.tree();
+      set({ tree });
       return true;
     } catch (error) {
       set({ error: messageOf(error) });

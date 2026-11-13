@@ -22,6 +22,18 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // read at call time, but keeping it here makes the intent obvious.
 process.env.FUMAWEB_IMPORT_ALLOW_PRIVATE = '1';
 
+// The site's languages decide which file a page lands in -- the main one is
+// unsuffixed -- so the test brings its own rather than reading whatever
+// `docs.config.json` the project happens to have: English main, Portuguese
+// beside it.
+const CONFIG = path.join(process.cwd(), '.data', 'import-test-config.json');
+await fs.mkdir(path.dirname(CONFIG), { recursive: true });
+await fs.writeFile(
+  CONFIG,
+  JSON.stringify({ i18n: { enabled: true, defaultLocale: 'en', locales: ['en', 'pt-br'] } }),
+);
+process.env.FUMAWEB_CONFIG_FILE = CONFIG;
+
 const { planImport, runImport } = await import('./import');
 const { CONTENT_DIR } = await import('./content');
 
@@ -140,6 +152,7 @@ afterAll(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
   await new Promise<void>((resolve) => blankServer.close(() => resolve()));
   await fs.rm(ROOT, { recursive: true, force: true });
+  await fs.rm(CONFIG, { force: true });
 });
 
 function options(overrides: Partial<Parameters<typeof runImport>[0]> = {}) {

@@ -6,9 +6,20 @@ import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import {
   Baseline,
+  BetweenHorizontalEnd,
+  BetweenHorizontalStart,
+  BetweenVerticalEnd,
+  BetweenVerticalStart,
   Bold,
   Code,
+  Columns2,
+  Highlighter,
   Image as ImageIcon,
+  PanelTop,
+  Rows2,
+  TableCellsMerge,
+  TableCellsSplit,
+  Trash2,
   Italic,
   Link2,
   Link2Off,
@@ -30,6 +41,7 @@ import { COLOR_PRESETS, safeColor, type TextAlign } from '@/lib/text-style';
 import { cn } from '@/lib/cn';
 import { api } from '../api';
 import { useStrings } from '../strings';
+import { alignCells, cellAlign } from '../table-commands';
 
 const BLOCK_VALUES = ['paragraph', 'h1', 'h2', 'h3', 'h4'] as const;
 
@@ -67,6 +79,12 @@ export function Toolbar({ editor }: { editor: Editor }) {
       underline: instance.isActive('underline'),
       underlineColor: String(instance.getAttributes('underline').color ?? ''),
       textColor: String(instance.getAttributes('textColor').color ?? ''),
+      highlight: instance.isActive('highlight'),
+      highlightColor: String(instance.getAttributes('highlight').color ?? ''),
+      table: instance.isActive('table'),
+      cellAlign: instance.isActive('table') ? cellAlign(instance) : null,
+      canMerge: instance.can().mergeCells(),
+      canSplit: instance.can().splitCell(),
       align: String(
         instance.getAttributes('paragraph').textAlign ??
           instance.getAttributes('heading').textAlign ??
@@ -114,6 +132,18 @@ export function Toolbar({ editor }: { editor: Editor }) {
     editor.chain().focus().setMark('underline', { color }).run();
   };
 
+  // The button is the plain `<mark>`; the palette gives it a colour, and
+  // taking the colour off takes the highlight off with it.
+  const toggleHighlight = () => {
+    if (editor.isActive('highlight')) editor.chain().focus().unsetMark('highlight').run();
+    else editor.chain().focus().setMark('highlight', { color: null }).run();
+  };
+
+  const setHighlightColor = (color: string | null) => {
+    if (color) editor.chain().focus().setMark('highlight', { color }).run();
+    else editor.chain().focus().unsetMark('highlight').run();
+  };
+
   const toggleLink = async () => {
     if (editor.isActive('link')) {
       editor.chain().focus().unsetLink().run();
@@ -156,6 +186,7 @@ export function Toolbar({ editor }: { editor: Editor }) {
     //
     // Solid rather than translucent: `backdrop-filter` creates a stacking
     // context, which would trap the block dropdown inside this bar.
+    <>
     <div className="flex min-h-11 flex-wrap items-center gap-1 border-b border-fd-border bg-fd-background px-3 py-1.5">
       <Select
         value={active.block}
@@ -206,6 +237,19 @@ export function Toolbar({ editor }: { editor: Editor }) {
         value={active.textColor}
         onChange={setTextColor}
         icon={<Baseline className="size-4" />}
+      />
+      <ToolButton
+        active={active.highlight && !active.highlightColor}
+        title={t.highlight}
+        onClick={toggleHighlight}
+      >
+        <Highlighter className="size-4" />
+      </ToolButton>
+      <ColorMenu
+        title={t.highlightColor}
+        value={active.highlightColor}
+        onChange={setHighlightColor}
+        icon={<Highlighter className="size-4" />}
       />
       <ToolButton
         active={active.code}
@@ -307,6 +351,109 @@ export function Toolbar({ editor }: { editor: Editor }) {
         <kbd className="rounded border border-fd-border px-1">/</kbd>{' '}
         {strings.editor.blocksHint}
       </span>
+    </div>
+
+    {active.table ? <TableBar editor={editor} align={active.cellAlign} canMerge={active.canMerge} canSplit={active.canSplit} /> : null}
+    </>
+  );
+}
+
+/**
+ * What can be done to the table the caret is in. Shown only there, under the
+ * main bar, so the tools are where the table is being worked on and nowhere
+ * else.
+ */
+function TableBar({
+  editor,
+  align,
+  canMerge,
+  canSplit,
+}: {
+  editor: Editor;
+  align: string | null;
+  canMerge: boolean;
+  canSplit: boolean;
+}) {
+  const t = useStrings().toolbar;
+  const run = (command: (chain: ReturnType<Editor['chain']>) => ReturnType<Editor['chain']>) =>
+    command(editor.chain().focus()).run();
+
+  return (
+    <div
+      role="toolbar"
+      aria-label={t.tableTools}
+      className="flex min-h-9 flex-wrap items-center gap-1 border-b border-fd-border bg-fd-card px-3 py-1"
+    >
+      <span className="me-1 text-xs font-medium text-fd-muted-foreground">{t.tableTools}</span>
+
+      <ToolButton title={t.addRowAbove} onClick={() => run((chain) => chain.addRowBefore())}>
+        <BetweenHorizontalStart className="size-4" />
+      </ToolButton>
+      <ToolButton title={t.addRowBelow} onClick={() => run((chain) => chain.addRowAfter())}>
+        <BetweenHorizontalEnd className="size-4" />
+      </ToolButton>
+      <ToolButton title={t.addColumnLeft} onClick={() => run((chain) => chain.addColumnBefore())}>
+        <BetweenVerticalStart className="size-4" />
+      </ToolButton>
+      <ToolButton title={t.addColumnRight} onClick={() => run((chain) => chain.addColumnAfter())}>
+        <BetweenVerticalEnd className="size-4" />
+      </ToolButton>
+      <ToolButton title={t.deleteRow} danger onClick={() => run((chain) => chain.deleteRow())}>
+        <Rows2 className="size-4" />
+      </ToolButton>
+      <ToolButton title={t.deleteColumn} danger onClick={() => run((chain) => chain.deleteColumn())}>
+        <Columns2 className="size-4" />
+      </ToolButton>
+
+      <Divider />
+
+      <ToolButton title={t.headerRow} onClick={() => run((chain) => chain.toggleHeaderRow())}>
+        <PanelTop className="size-4" />
+      </ToolButton>
+      <ToolButton
+        title={t.mergeCells}
+        disabled={!canMerge}
+        onClick={() => run((chain) => chain.mergeCells())}
+      >
+        <TableCellsMerge className="size-4" />
+      </ToolButton>
+      <ToolButton
+        title={t.splitCell}
+        disabled={!canSplit}
+        onClick={() => run((chain) => chain.splitCell())}
+      >
+        <TableCellsSplit className="size-4" />
+      </ToolButton>
+
+      <Divider />
+
+      <ToolButton
+        active={!align || align === 'left'}
+        title={t.cellAlignLeft}
+        onClick={() => alignCells(editor, null)}
+      >
+        <TextAlignStart className="size-4" />
+      </ToolButton>
+      <ToolButton
+        active={align === 'center'}
+        title={t.cellAlignCenter}
+        onClick={() => alignCells(editor, 'center')}
+      >
+        <TextAlignCenter className="size-4" />
+      </ToolButton>
+      <ToolButton
+        active={align === 'right'}
+        title={t.cellAlignRight}
+        onClick={() => alignCells(editor, 'right')}
+      >
+        <TextAlignEnd className="size-4" />
+      </ToolButton>
+
+      <Divider />
+
+      <ToolButton title={t.deleteTable} danger onClick={() => run((chain) => chain.deleteTable())}>
+        <Trash2 className="size-4" />
+      </ToolButton>
     </div>
   );
 }
@@ -467,11 +614,15 @@ function ToolButton({
   title,
   onClick,
   active,
+  disabled,
+  danger,
 }: {
   children: React.ReactNode;
   title: string;
   onClick: () => void;
   active?: boolean;
+  disabled?: boolean;
+  danger?: boolean;
 }) {
   return (
     <button
@@ -479,11 +630,13 @@ function ToolButton({
       title={title}
       aria-label={title}
       aria-pressed={active}
+      disabled={disabled}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
       className={cn(
-        'rounded-md p-1.5 text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground',
+        'rounded-md p-1.5 text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground disabled:pointer-events-none disabled:opacity-40',
         active && 'bg-fd-primary/10 text-fd-primary',
+        danger && 'hover:text-fd-error',
       )}
     >
       {children}

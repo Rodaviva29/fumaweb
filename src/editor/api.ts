@@ -5,6 +5,32 @@ import type { PublishResult } from '@/lib/editor/publish';
 import type { SiteConfig } from '@/lib/site-config';
 
 export type { BackupImportResult };
+
+export interface McpStatus {
+  enabled: boolean;
+  /** `env`: set by FUMAWEB_MCP_TOKEN, and not shown. `file`: generated here. */
+  source: 'env' | 'file' | null;
+  token: string | null;
+  tools: string[];
+}
+
+export interface GithubChange {
+  path: string;
+  kind: 'added' | 'modified' | 'deleted';
+}
+
+export type GithubStatusResponse =
+  | { configured: false; missing: 'mode' | 'token' | 'repository' }
+  | {
+      configured: true;
+      repository: string;
+      branch: string;
+      syncedCommit: string | null;
+      headCommit: string;
+      changes: GithubChange[];
+      incoming: GithubChange[];
+      conflicts: string[];
+    };
 export type { ImportOptions, ImportPlan, ImportResult, PublishResult, SiteConfig, TreeEntry };
 
 /** One saved state of a page; `api.versions` returns these newest first. */
@@ -75,10 +101,24 @@ export const api = {
   remove: (path: string) =>
     send<{ ok: true }>(`/api/editor/file?path=${encodeURIComponent(path)}`, { method: 'DELETE' }),
 
-  create: (input: { kind: 'page' | 'folder'; dir: string; name: string; title?: string }) =>
+  create: (input: {
+    kind: 'page' | 'folder';
+    dir: string;
+    name: string;
+    title?: string;
+    /** A page's language; its suffix is added on the server. */
+    locale?: string;
+  }) =>
     send<{ path: string }>('/api/editor/entry', {
       method: 'POST',
       body: JSON.stringify(input),
+    }),
+
+  /** Start a page's translation: its sibling in `locale`, seeded with the page's content. */
+  translate: (from: string, locale: string) =>
+    send<{ path: string }>('/api/editor/entry', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'translate', from, locale }),
     }),
 
   versions: (path: string) =>
@@ -109,20 +149,55 @@ export const api = {
       body: JSON.stringify({ from, to }),
     }),
 
-  /** Give a folder a new title; its directory follows when it was derived from the old one. */
-  renameFolder: (from: string, title: string) =>
+  /**
+   * Give a folder a new title; its directory follows when it was derived from
+   * the old one. With another language's `locale`, only that language's title
+   * changes, and the directory stays.
+   */
+  renameFolder: (from: string, title: string, locale?: string) =>
     send<{ path: string }>('/api/editor/entry', {
       method: 'PATCH',
-      body: JSON.stringify({ from, title }),
+      body: JSON.stringify({ from, title, locale }),
     }),
 
-  readMeta: (dir: string) =>
-    send<{ dir: string; meta: MetaFile }>(`/api/editor/meta?dir=${encodeURIComponent(dir)}`),
+  /** A folder's meta file; with `locale`, that language's own (`meta.en.json`). */
+  readMeta: (dir: string, locale?: string) =>
+    send<{ dir: string; meta: MetaFile }>(
+      `/api/editor/meta?dir=${encodeURIComponent(dir)}${locale ? `&locale=${encodeURIComponent(locale)}` : ''}`,
+    ),
 
-  writeMeta: (dir: string, meta: MetaFile) =>
+  writeMeta: (dir: string, meta: MetaFile, locale?: string) =>
     send<{ ok: true }>('/api/editor/meta', {
       method: 'PUT',
-      body: JSON.stringify({ dir, meta }),
+      body: JSON.stringify({ dir, meta, locale }),
+    }),
+
+  /** Whether the MCP endpoint is on, and its token when it was generated here. */
+  mcpStatus: () => send<McpStatus>('/api/editor/mcp'),
+
+  /** A new MCP token; the previous one stops working at once. */
+  mcpGenerate: () =>
+    send<McpStatus>('/api/editor/mcp', { method: 'POST', body: JSON.stringify({ action: 'generate' }) }),
+
+  /** Turn the MCP endpoint off. */
+  mcpRevoke: () =>
+    send<McpStatus>('/api/editor/mcp', { method: 'POST', body: JSON.stringify({ action: 'revoke' }) }),
+
+  /** What publishing to GitHub would send and bring back, or which setting is missing. */
+  githubStatus: () => send<GithubStatusResponse>('/api/editor/github'),
+
+  /** Commit every change made here to GitHub, in one commit. */
+  githubPublish: (message: string, overwrite = false) =>
+    send<{ commit: string | null; published: GithubChange[]; pulled: GithubChange[] }>(
+      '/api/editor/github',
+      { method: 'POST', body: JSON.stringify({ action: 'publish', message, overwrite }) },
+    ),
+
+  /** Bring down what changed on GitHub and was left alone here. */
+  githubPull: (takeTheirs = false) =>
+    send<{ pulled: GithubChange[]; conflicts: string[] }>('/api/editor/github', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'pull', takeTheirs }),
     }),
 
   /** Publish or unpublish many pages in one request. */
