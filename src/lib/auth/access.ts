@@ -2,7 +2,7 @@ import 'server-only';
 
 import { DiscordLookupError, fetchGuildMembership } from './discord';
 import { authConfig, describePolicy, unauthenticatedAccessAllowed } from './options';
-import { evaluateMembership } from './policy';
+import { evaluateMembership, type PolicySummary } from './policy';
 import { auth, ensureAuthSchema } from './server';
 import { editorTokens, readTokenSession } from './token';
 
@@ -17,7 +17,7 @@ export type EditorAccess =
   /** Signed in and authorised, or running locally with no Discord app set up. */
   | { status: 'allowed'; user: EditorUser | null; roles: string[]; unprotected: boolean }
   /** No session: show the sign-in screen, with the ways in that are set up. */
-  | { status: 'anonymous'; policy: string; methods: SignInMethods }
+  | { status: 'anonymous'; policy: PolicySummary; methods: SignInMethods }
   /** Signed in, but not a member or missing the required role. */
   | {
       status: 'forbidden';
@@ -25,7 +25,7 @@ export type EditorAccess =
       /** Their roles in the guild, which a restricted page is read against. */
       roles: string[];
       reason: string;
-      policy: string;
+      policy: PolicySummary;
       /**
        * Discord answered and the roles are what they are. False when they
        * could not be read -- no token, Discord unreachable -- and `reason`

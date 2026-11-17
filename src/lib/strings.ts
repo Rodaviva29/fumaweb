@@ -490,6 +490,19 @@ const en = {
     scope:
       'The editor reads your membership and roles in one Discord server. It cannot see your other servers, your messages, or anything else.',
     backToDocs: 'Back to the docs',
+    /** Who may edit, under the sign-in title and on the access-denied screen. */
+    policy: {
+      tokenOnly: 'Sign in with an editor token.',
+      unprotected: 'No sign-in configured - the editor is unprotected.',
+      disabled: 'No sign-in configured - the editor is disabled.',
+      anyAccount: 'Any Discord account may sign in.',
+      guildMembers: 'Members of the configured Discord server may edit.',
+      guildRoles: (count: number) =>
+        count === 1
+          ? 'Server members holding the configured role may edit.'
+          : `Server members holding one of the ${count} configured roles may edit.`,
+      tokenToo: 'An editor token works too.',
+    },
     deniedTitle: 'You do not have editor access',
     roles: (count: number) => `Your roles in that server (${count})`,
     signOut: 'Sign out',
@@ -1357,6 +1370,18 @@ const ptBr: Strings = {
     scope:
       'O editor lê sua participação e seus cargos em um servidor do Discord. Ele não vê seus outros servidores, suas mensagens, nem qualquer outra coisa.',
     backToDocs: 'Voltar para a documentação',
+    policy: {
+      tokenOnly: 'Entre com um token de editor.',
+      unprotected: 'Nenhum login configurado - o editor está desprotegido.',
+      disabled: 'Nenhum login configurado - o editor está desligado.',
+      anyAccount: 'Qualquer conta do Discord pode entrar.',
+      guildMembers: 'Os membros do servidor do Discord configurado podem editar.',
+      guildRoles: (count: number) =>
+        count === 1
+          ? 'Os membros do servidor com o cargo configurado podem editar.'
+          : `Os membros do servidor com um dos ${count} cargos configurados podem editar.`,
+      tokenToo: 'Um token de editor também funciona.',
+    },
     deniedTitle: 'Você não tem acesso de edição',
     roles: (count: number) => `Seus cargos naquele servidor (${count})`,
     signOut: 'Sair',

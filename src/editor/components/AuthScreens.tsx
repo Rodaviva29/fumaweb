@@ -5,7 +5,26 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { DiscordIcon } from '@/components/site/icons';
 import { signInWithDiscord, signInWithToken, signOut } from '@/lib/auth/client';
+import type { PolicySummary } from '@/lib/auth/policy';
+import type { Strings } from '@/lib/strings';
 import { useStrings } from '../strings';
+
+/** Who may edit, in the editor's language. */
+function policyText(policy: PolicySummary, t: Strings['auth']['policy']): string {
+  if (policy.discord === 'none') {
+    if (policy.token) return t.tokenOnly;
+    return policy.unprotected ? t.unprotected : t.disabled;
+  }
+
+  const discord =
+    policy.discord === 'account'
+      ? t.anyAccount
+      : policy.discord === 'guild'
+        ? t.guildMembers
+        : t.guildRoles(policy.roleCount);
+
+  return policy.token ? `${discord} ${t.tokenToo}` : discord;
+}
 
 function Screen({ children }: { children: React.ReactNode }) {
   return (
@@ -21,7 +40,7 @@ export function SignInScreen({
   policy,
   methods,
 }: {
-  policy: string;
+  policy: PolicySummary;
   methods: { discord: boolean; token: boolean };
 }) {
   const t = useStrings().auth;
@@ -62,7 +81,7 @@ export function SignInScreen({
       </div>
 
       <h1 className="text-xl font-semibold tracking-tight">{t.signInTitle}</h1>
-      <p className="mt-1 text-sm text-fd-muted-foreground">{policy}</p>
+      <p className="mt-1 text-sm text-fd-muted-foreground">{policyText(policy, t.policy)}</p>
 
       {methods.discord ? (
         <button
@@ -141,7 +160,7 @@ export function AccessDeniedScreen({
   name: string;
   image: string | null;
   reason: string;
-  policy: string;
+  policy: PolicySummary;
   roles: string[];
 }) {
   const t = useStrings().auth;
@@ -173,7 +192,7 @@ export function AccessDeniedScreen({
       </div>
 
       <p className="mt-4 text-sm text-fd-muted-foreground">{reason}</p>
-      <p className="mt-2 text-sm text-fd-muted-foreground">{policy}</p>
+      <p className="mt-2 text-sm text-fd-muted-foreground">{policyText(policy, t.policy)}</p>
 
       {roles.length > 0 ? (
         <details className="mt-4 text-xs text-fd-muted-foreground">
