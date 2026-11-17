@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import type { PolicySummary } from './policy';
 
 /**
  * Editor authentication settings, read from the environment.
@@ -83,22 +84,18 @@ function tokensConfigured(): boolean {
   return Boolean(process.env.FUMAWEB_EDITOR_TOKENS?.trim());
 }
 
-/** A one-line description of the current policy, shown in the editor UI. */
-export function describePolicy(): string {
-  const token = tokensConfigured();
-
-  if (!authConfig.configured) {
-    if (token) return 'Sign in with an editor token.';
-    return unauthenticatedAccessAllowed
-      ? 'No sign-in configured - the editor is unprotected.'
-      : 'No sign-in configured - the editor is disabled.';
-  }
-
-  const discord = !authConfig.guildId
-    ? 'Any Discord account may sign in.'
-    : authConfig.roleIds.length === 0
-      ? 'Members of the configured Discord guild may edit.'
-      : `Guild members holding one of ${authConfig.roleIds.length} configured role(s) may edit.`;
-
-  return token ? `${discord} An editor token works too.` : discord;
+/** The current policy, for the sign-in screens to put into words. */
+export function describePolicy(): PolicySummary {
+  return {
+    discord: !authConfig.configured
+      ? 'none'
+      : !authConfig.guildId
+        ? 'account'
+        : authConfig.roleIds.length === 0
+          ? 'guild'
+          : 'roles',
+    roleCount: authConfig.roleIds.length,
+    token: tokensConfigured(),
+    unprotected: unauthenticatedAccessAllowed,
+  };
 }
