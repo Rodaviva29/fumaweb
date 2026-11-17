@@ -1,12 +1,15 @@
 import type { BaseLayoutProps, LinkItemType } from 'fumadocs-ui/layouts/shared';
 import { ChevronRight, SquarePen } from 'lucide-react';
 import Link from 'next/link';
+import { ViewerButton } from '@/components/site/access-gate';
 import { GithubIcon } from '@/components/site/icons';
 import { LanguageSwitch } from '@/components/site/language-switch';
 import { Logo, logoProps } from '@/components/site/logo';
 import type { CSSProperties } from 'react';
 import { isExternalUrl, localeLabel } from './shared';
+import { viewerSession } from './auth/viewer';
 import { readSiteConfig, readableOn, type NavLink } from './site-config';
+import { strings } from './strings';
 import { getWikiSections } from './wiki';
 
 /**
@@ -32,6 +35,11 @@ export async function baseOptions(
   } = {},
 ): Promise<BaseLayoutProps> {
   const config = readSiteConfig();
+
+  // Only on a site with restricted pages and a Discord server to hold roles
+  // in: `none` otherwise, and the bar is as it always was.
+  const session = await viewerSession();
+  const words = strings(locale ?? config.i18n.defaultLocale).access;
 
   const sectionLinks: LinkItemType[] = config.navigation.showSectionLinks
     ? (await getWikiSections(locale))
@@ -87,6 +95,24 @@ export async function baseOptions(
             },
           ]
         : []),
+      ...(session.state === 'none'
+        ? []
+        : [
+            {
+              type: 'custom' as const,
+              secondary: true,
+              children: (
+                <ViewerButton
+                  signedIn={session.state === 'signed-in'}
+                  label={
+                    session.state === 'signed-in'
+                      ? words.navSignOut(session.name)
+                      : words.navSignIn
+                  }
+                />
+              ),
+            },
+          ]),
       ...(config.navigation.showEditorLink
         ? [
             {

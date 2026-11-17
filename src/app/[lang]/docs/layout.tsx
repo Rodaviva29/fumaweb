@@ -4,7 +4,7 @@ import { SiteFooter } from '@/components/site/site-footer';
 import { baseOptions, DrawerLanguageSwitch } from '@/lib/layout.shared';
 import { resolveLocale, sourceLocale } from '@/lib/locale';
 import { readSiteConfig } from '@/lib/site-config';
-import { getSource } from '@/lib/source';
+import { getViewerSource } from '@/lib/auth/viewer';
 
 /**
  * The notebook layout rather than the default docs one: it puts the navbar
@@ -16,7 +16,8 @@ export default async function Layout({ children, params }: LayoutProps<'/[lang]/
   const locale = resolveLocale((await params).lang);
   const lang = sourceLocale(locale);
   const [source, base] = await Promise.all([
-    getSource(),
+    // the sidebar lists what this reader may open, and nothing else
+    getViewerSource(),
     baseOptions(locale, { sidebarMenu: true }),
   ]);
 

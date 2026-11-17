@@ -104,6 +104,8 @@ interface EditorStore {
 
   autosave: boolean;
   siteConfig: SiteConfig | null;
+  /** Whether the server can read a reader's Discord roles; `null` until the settings load. */
+  discordRoles: boolean | null;
 
   loadTree: () => Promise<void>;
   open: (path: string) => Promise<void>;
@@ -135,6 +137,12 @@ interface EditorStore {
     locale?: string;
   }) => Promise<string | null>;
   duplicateEntry: (path: string) => Promise<void>;
+  /**
+   * Restrict a page or a folder to Discord roles; none opens it to everyone.
+   * Written by the server into the file, like `setPublishedMany`, so a page
+   * that is not open is not loaded to be changed. Resolves to whether it was.
+   */
+  setAccess: (path: string, roles: string[]) => Promise<boolean>;
   /** Start a page's translation into `locale` and open it. */
   translateEntry: (path: string, locale: string) => Promise<void>;
   renameEntry: (from: string, name: string) => Promise<void>;
@@ -275,6 +283,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
   revision: 0,
   autosave: readAutosavePreference(),
   siteConfig: null,
+  discordRoles: null,
 
   loadTree: async () => {
     set({ loadingTree: true });
@@ -405,6 +414,36 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       set({ error: messageOf(error) });
       handleAuthError(error);
       return null;
+    }
+  },
+
+  setAccess: async (path, roles) => {
+    try {
+      // what is on the canvas first: the server rewrites the file, and a
+      // save still pending would put the old one back over it
+      if (get().dirty) await get().save();
+
+      const result = await api.setAccess(path, roles);
+
+      const { tree } = await api.tree();
+      set({ tree });
+
+      // the open page may be the one written -- the page itself, or the
+      // main-language page of the translation that was asked about
+      if (get().activePath === result.path) {
+        set((state) => ({
+          frontmatter: {
+            ...state.frontmatter,
+            roles: result.roles.length > 0 ? result.roles : undefined,
+          },
+        }));
+      }
+
+      return true;
+    } catch (error) {
+      set({ error: messageOf(error) });
+      handleAuthError(error);
+      return false;
     }
   },
 
@@ -575,8 +614,8 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
 
   loadConfig: async () => {
     try {
-      const { config } = await api.readConfig();
-      set({ siteConfig: config });
+      const { config, discordRoles } = await api.readConfig();
+      set({ siteConfig: config, discordRoles });
     } catch (error) {
       set({ error: messageOf(error) });
       handleAuthError(error);

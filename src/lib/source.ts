@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -10,7 +10,16 @@ import { defineI18n } from 'fumadocs-core/i18n';
 import { createGetUrl, dynamicLoader, llms, type LoaderPlugin } from 'fumadocs-core/source';
 import { lucideIconsPlugin } from 'fumadocs-core/source/lucide-icons';
 import { metaSchema, pageSchema } from 'fumadocs-core/source/schema';
+import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
+import {
+  PUBLIC_VIEWER,
+  UNREADABLE_ROLE,
+  mayView,
+  requiredRoles,
+  viewerKey,
+  type Viewer,
+} from './access-rules';
 import { remarkMarkStyle } from './mdx-plugins';
 import { docsRoute } from './shared';
 import { docsBaseFor, docsIndexFor, readSiteConfig, type SiteConfig } from './site-config';
@@ -40,12 +49,23 @@ import { docsBaseFor, docsIndexFor, readSiteConfig, type SiteConfig } from './si
  */
 export const docsPageSchema = pageSchema.extend({
   draft: z.boolean().optional(),
+  /**
+   * The Discord roles that may read the page; see `access-rules.ts`. Left
+   * unvalidated on purpose: a list this cannot read is taken as "nobody"
+   * there, where a schema error would take the whole site down with it.
+   */
+  roles: z.unknown().optional(),
+});
+
+/** A folder's `meta.json`, which can restrict everything inside it the same way. */
+const docsMetaSchema = metaSchema.extend({
+  roles: z.unknown().optional(),
 });
 
 const docs = localMd({
   dir: 'content/docs',
   frontmatterSchema: docsPageSchema,
-  metaSchema,
+  metaSchema: docsMetaSchema,
   // GitBook's `<mark style="...">`, which React would refuse; see the plugin
   mdxOptions: { remarkPlugins: [remarkMarkStyle] },
 });
@@ -138,7 +158,12 @@ function localizedMeta(defaultLocale: string): LoaderPlugin {
         if (!locale || locale === defaultLocale) continue;
 
         const main = readJson(path.join(path.dirname(file.absolutePath), 'meta.json'));
-        if (main) storage.write(key, { ...file, data: { ...main, ...(file.data as object) } });
+        if (!main) continue;
+
+        // Who may read the folder is the one field a translation cannot
+        // change: it is set once, on `meta.json`, for every language.
+        const { roles: _own, ...translated } = file.data as Record<string, unknown>;
+        storage.write(key, { ...file, data: { ...main, ...translated } });
       }
     },
   };
@@ -155,11 +180,158 @@ function readJson(file: string): Record<string, unknown> | null {
   }
 }
 
+/* -------------------------------------------------------------------------- */
+/*  Restricted pages                                                          */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Every role the content names, in any page or folder.
+ *
+ * Only ever added to. A role that is no longer named costs one more copy of
+ * the page tree for whoever holds it, until the server restarts; forgetting
+ * one that still is would hide pages from the people meant to read them.
+ */
+const referencedRoles = new Set<string>();
+
+/** Whether anything is restricted at all. Empty until the content has been read once. */
+export function hasRestrictedContent(): boolean {
+  return referencedRoles.size > 0;
+}
+
+const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---/;
+
+const rolesOnDisk = new Map<string, { mtimeMs: number; roles: string[] | null }>();
+
+/**
+ * The `roles` in a page file's frontmatter, read from disk; `undefined` when
+ * there is no such file.
+ *
+ * For a translation's main-language page, which the storage being filtered
+ * may no longer hold. A file that is there and cannot be read is restricted
+ * to nobody rather than taken as open.
+ */
+function pageRolesOnDisk(file: string): string[] | null | undefined {
+  let mtimeMs: number;
+  try {
+    mtimeMs = statSync(file).mtimeMs;
+  } catch {
+    rolesOnDisk.delete(file);
+    return undefined;
+  }
+
+  const cached = rolesOnDisk.get(file);
+  if (cached?.mtimeMs === mtimeMs) return cached.roles;
+
+  let roles: string[] | null;
+  try {
+    const block = FRONTMATTER.exec(readFileSync(file, 'utf8'));
+    const data: unknown = block ? parseYaml(block[1]) : null;
+    roles = requiredRoles(
+      data && typeof data === 'object' ? (data as { roles?: unknown }).roles : undefined,
+    );
+  } catch {
+    roles = [UNREADABLE_ROLE];
+  }
+
+  rolesOnDisk.set(file, { mtimeMs, roles });
+  return roles;
+}
+
+/**
+ * Drop what `viewer` may not read, before the page tree is built -- so, like
+ * a draft, a restricted page is missing from the tree, search, `llms.txt`
+ * and every other reading of the source at once, rather than hidden in each.
+ *
+ * A translation follows its main-language page: `intro.en.mdx` is restricted
+ * exactly as `intro.mdx` is, whatever its own frontmatter says. Otherwise a
+ * page would open in the one language somebody forgot to mark.
+ */
+function withAccess(viewer: Viewer): LoaderPlugin {
+  return {
+    name: 'fumaweb:access',
+    transformStorage({ storage }) {
+      const folders = new Map<string, (string[] | null)[]>();
+
+      /** The levels of a folder: its own `meta.json` and every one above it. */
+      const levelsOf = (dir: string): (string[] | null)[] => {
+        const known = folders.get(dir);
+        if (known) return known;
+
+        const meta = storage.read(dir ? `${dir}/meta.json` : 'meta.json');
+        const own =
+          meta?.format === 'meta' ? requiredRoles((meta.data as { roles?: unknown }).roles) : null;
+        const levels = dir ? [...levelsOf(parentOf(dir)), own] : [own];
+
+        folders.set(dir, levels);
+        return levels;
+      };
+
+      const denied: string[] = [];
+
+      for (const key of storage.getFiles()) {
+        const file = storage.read(key);
+        if (!file) continue;
+
+        const levels = [...levelsOf(parentOf(key))];
+
+        if (file.format === 'page') {
+          const { frontmatter } = file.data as { frontmatter?: { roles?: unknown } };
+          let own = requiredRoles(frontmatter?.roles);
+
+          // `intro.en.mdx` is stored under `intro.mdx`: a name that differs
+          // from the key is a translation, and its main page decides
+          if (file.absolutePath && path.basename(file.absolutePath) !== path.posix.basename(key)) {
+            const main = pageRolesOnDisk(
+              path.join(path.dirname(file.absolutePath), path.posix.basename(key)),
+            );
+            if (main !== undefined) own = main;
+          }
+
+          levels.push(own);
+        }
+
+        for (const level of levels) for (const role of level ?? []) referencedRoles.add(role);
+        if (!mayView(levels, viewer)) denied.push(key);
+      }
+
+      // after the loop: a folder's `meta.json` goes too, and it is what the
+      // pages beside it were just read against
+      for (const key of denied) storage.delete(key);
+
+      // A folder emptied by this is taken out as well. Left behind, the page
+      // tree drew it from its directory name alone: an empty "Staff" in
+      // everyone's sidebar, which is the folder's existence and its name.
+      const kept = storage.getFiles();
+      const emptied = new Set<string>();
+      for (const key of denied) {
+        for (let dir = parentOf(key); dir !== ''; dir = parentOf(dir)) {
+          if (emptied.has(dir)) break;
+          if (kept.some((file) => file.startsWith(`${dir}/`))) break;
+          emptied.add(dir);
+        }
+      }
+
+      for (const dir of emptied) {
+        storage.folders.delete(dir);
+
+        const siblings = storage.readDir(parentOf(dir));
+        const at = siblings?.indexOf(dir) ?? -1;
+        if (at !== -1) siblings?.splice(at, 1);
+      }
+    },
+  };
+}
+
+function parentOf(key: string): string {
+  const slash = key.lastIndexOf('/');
+  return slash === -1 ? '' : key.slice(0, slash);
+}
+
 // Kept rather than inlined: its `invalidate()` is what drops the source's
 // own per-file cache, and the loader only calls it when asked.
 const docsSource = docs.dynamicSource();
 
-function createLoader(languages: SiteConfig['i18n']) {
+function createLoader(languages: SiteConfig['i18n'], viewer: Viewer) {
   // `undefined` when only one language is configured, which keeps the
   // single-language page tree shape
   const i18n = languages.enabled ? i18nFor(languages) : undefined;
@@ -180,27 +352,67 @@ function createLoader(languages: SiteConfig['i18n']) {
 
       return createGetUrl(base, i18n)(slugs, locale);
     },
-    plugins: [localizedMeta(languages.defaultLocale), lucideIconsPlugin(), withoutDrafts()],
+    plugins: [
+      localizedMeta(languages.defaultLocale),
+      lucideIconsPlugin(),
+      withoutDrafts(),
+      // after the meta files are laid over each other: it reads their `roles`
+      withAccess(viewer),
+    ],
   });
 }
 
 /**
- * The loader for the languages in Settings right now.
+ * The loaders for the languages in Settings right now: one per set of pages
+ * somebody may read.
  *
- * Built again when they change -- a language added, the main one switched --
- * rather than once when the server starts: the languages decide how every
+ * Built again when the languages change -- one added, the main one switched
+ * -- rather than once when the server starts: the languages decide how every
  * file name is read, and a language added in Settings has to serve its pages
  * without anyone restarting the server.
+ *
+ * One per audience rather than one filtered per request, because the page
+ * tree, the search index and `llms.txt` are all derived from a loader and
+ * cached against it. A loader that never held a page cannot leak it through
+ * any of them. They share the compiled pages -- that cache is the source's --
+ * so an audience costs a page tree, not a second copy of the site.
  */
-let built: { key: string; loader: ReturnType<typeof createLoader> } | null = null;
+type Loader = ReturnType<typeof createLoader>;
 
-function currentLoader(): { loader: ReturnType<typeof createLoader>; rebuilt: boolean } {
+let built: { key: string; loaders: Map<string, Loader> } | null = null;
+
+/** More audiences than this and the oldest are rebuilt on demand. The public one always stays. */
+const MAX_AUDIENCES = 32;
+
+function loadersNow(): { languages: SiteConfig['i18n']; loaders: Map<string, Loader> } {
   const { enabled, locales, defaultLocale } = readSiteConfig().i18n;
   const key = JSON.stringify([enabled, locales, defaultLocale]);
-  if (built?.key === key) return { loader: built.loader, rebuilt: false };
+  if (built?.key !== key) built = { key, loaders: new Map() };
 
-  built = { key, loader: createLoader({ enabled, locales, defaultLocale, labels: {} }) };
-  return { loader: built.loader, rebuilt: true };
+  return { languages: { enabled, locales, defaultLocale, labels: {} }, loaders: built.loaders };
+}
+
+function loaderFor(viewer: Viewer, audience: string): { loader: Loader; rebuilt: boolean } {
+  const { languages, loaders } = loadersNow();
+
+  const existing = loaders.get(audience);
+  if (existing) {
+    // most recently used last, so the first one after the public is the oldest
+    if (audience !== '') {
+      loaders.delete(audience);
+      loaders.set(audience, existing);
+    }
+    return { loader: existing, rebuilt: false };
+  }
+
+  if (loaders.size >= MAX_AUDIENCES) {
+    const oldest = [...loaders.keys()].find((name) => name !== '');
+    if (oldest !== undefined) loaders.delete(oldest);
+  }
+
+  const loader = createLoader(languages, viewer);
+  loaders.set(audience, loader);
+  return { loader, rebuilt: true };
 }
 
 /**
@@ -256,7 +468,7 @@ async function versionOnDisk(): Promise<string> {
  */
 function forgetContent(): void {
   docsSource.invalidate?.();
-  built?.loader.invalidate();
+  for (const loader of built?.loaders.values() ?? []) loader.invalidate();
 }
 
 /**
@@ -288,8 +500,13 @@ export async function invalidateContent(): Promise<void> {
  *
  * Every route awaits this instead of importing a ready-made `source`, because
  * the files it describes can change between two requests.
+ *
+ * Without a `viewer` it is the public site: nothing restricted is in it. That
+ * is the default on purpose -- a route that forgets to say who is asking
+ * shows less, never more. Routes that answer a signed-in reader go through
+ * `getViewerSource` in `auth/viewer.ts`.
  */
-export async function getSource() {
+export async function getSource(viewer: Viewer = PUBLIC_VIEWER) {
   const version = await versionOnDisk();
 
   let changed = false;
@@ -303,12 +520,17 @@ export async function getSource() {
     changed = true;
   }
 
-  // a loader built for new languages has read nothing yet: as good as changed
-  const { loader, rebuilt } = currentLoader();
+  // The public one is read first, always: reading it is what finds the roles
+  // the content names, and a visitor's audience is told by those.
+  // A loader built for new languages has read nothing yet: as good as changed.
+  const { loader, rebuilt } = loaderFor(PUBLIC_VIEWER, '');
   const source = await loader.get();
   if (changed || rebuilt) warmPages(source);
 
-  return source;
+  const audience = viewerKey(viewer, referencedRoles);
+  if (audience === '') return source;
+
+  return loaderFor(viewer, audience).loader.get();
 }
 
 let warming = 0;
@@ -328,7 +550,7 @@ let warming = 0;
  * wait for every page instead of its own. One page at a time, and a run that
  * has been overtaken by a newer change stops.
  */
-function warmPages(source: Awaited<ReturnType<ReturnType<typeof createLoader>["get"]>>): void {
+function warmPages(source: Awaited<ReturnType<Loader['get']>>): void {
   const run = ++warming;
 
   const timer = setTimeout(async () => {
@@ -350,8 +572,8 @@ function warmPages(source: Awaited<ReturnType<ReturnType<typeof createLoader>["g
   timer.unref?.();
 }
 
-export async function getDocsLlms() {
-  const source = await getSource();
+export async function getDocsLlms(viewer: Viewer = PUBLIC_VIEWER) {
+  const source = await getSource(viewer);
 
   return llms(source, {
     renderPage: async (page) => `# ${page.data.title} (${page.url})

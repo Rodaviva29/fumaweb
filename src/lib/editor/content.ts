@@ -1,7 +1,8 @@
 import { constants } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { stringify as stringifyYaml } from 'yaml';
+import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
+import { requiredRoles } from '../access-rules';
 import { isLocaleCode, localeSuffix, splitLocale } from '../shared';
 import { readSiteConfig } from '../site-config';
 import { invalidateContent } from '../source';
@@ -139,6 +140,13 @@ export interface TreeEntry {
   descriptions?: Record<string, string>;
   /** `draft: true` in frontmatter: editable, but kept off the published site. */
   draft?: boolean;
+  /**
+   * The Discord roles the entry is restricted to: a page's `roles`
+   * frontmatter, a folder's in its `meta.json`. A translation carries its
+   * main-language page's, which is what the site goes by. Absent when
+   * everyone may read it.
+   */
+  roles?: string[];
   /** For a page, the name its translations share: `essencial` for `essencial.en.mdx`. */
   key?: string;
   /** For a page, the language it is written in; the main language when the name has no suffix. */
@@ -153,7 +161,11 @@ const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---/;
  * block. A full YAML parse is unnecessary here and the tree is read on every
  * editor load.
  */
-function readFrontmatterSummary(source: string): { title?: string; draft: boolean } {
+function readFrontmatterSummary(source: string): {
+  title?: string;
+  draft: boolean;
+  roles?: string[];
+} {
   const block = FRONTMATTER.exec(source);
   if (!block) return { draft: false };
 
@@ -163,7 +175,23 @@ function readFrontmatterSummary(source: string): { title?: string; draft: boolea
   return {
     title: titleLine?.[1].trim().replace(/^["']|["']$/g, '') || undefined,
     draft: draftLine?.[1].trim() === 'true',
+    // a list, so this one does take the parser -- but only in a page that has it
+    roles: /^roles:/m.test(block[1]) ? frontmatterRoles(block[1]) : undefined,
   };
+}
+
+/** The `roles` of a frontmatter block, read the way the site reads them. */
+function frontmatterRoles(yaml: string): string[] | undefined {
+  try {
+    const data: unknown = parseYaml(yaml);
+    const roles = requiredRoles(
+      data && typeof data === 'object' ? (data as { roles?: unknown }).roles : undefined,
+    );
+    return roles ?? undefined;
+  } catch {
+    // the site hides a page whose frontmatter it cannot read; nothing to list
+    return undefined;
+  }
 }
 
 interface MetaFile {
@@ -174,6 +202,8 @@ interface MetaFile {
   /** Shown under the folder's name on its home page card. */
   description?: string;
   root?: boolean;
+  /** The Discord roles that may read what is in the folder. */
+  roles?: unknown;
 }
 
 async function readMeta(dir: string, locale?: string): Promise<MetaFile | null> {
@@ -307,6 +337,7 @@ async function readDirectory(
           typeof meta?.description === 'string' && meta.description ? meta.description : undefined,
         titles,
         descriptions,
+        roles: requiredRoles(meta?.roles) ?? undefined,
         children: await readDirectory(absolute, baseUrl, indexUrl),
       });
       continue;
@@ -325,9 +356,24 @@ async function readDirectory(
       title: summary.title ?? humanise(language.key),
       url: pageUrl(relative, baseUrl, indexUrl),
       draft: summary.draft,
+      roles: summary.roles,
       key: language.key,
       locale: language.locale,
     });
+  }
+
+  // A translation is restricted as its main-language page is, whatever its
+  // own frontmatter says -- see `withAccess` in `source.ts`.
+  const { defaultLocale } = publishedLocales();
+  for (const entry of entries) {
+    if (entry.kind !== 'page' || entry.locale === defaultLocale) continue;
+
+    const main = entries.find(
+      (other) =>
+        other.kind === 'page' &&
+        other.name === `${entry.key}${path.extname(entry.name)}`,
+    );
+    if (main) entry.roles = main.roles;
   }
 
   const meta = await readMeta(dir);
@@ -636,6 +682,80 @@ export async function renameFolder(
   await fs.writeFile(path.join(target, 'meta.json'), `${JSON.stringify(next, null, 2)}\n`, 'utf8');
 
   return contentChanged({ path: toRelative(target) });
+}
+
+/**
+ * Restrict a page or a folder to Discord roles, or with none open it again.
+ *
+ * A folder's go in its `meta.json`, a page's in its frontmatter -- with the
+ * entry, so a rename or a move cannot leave the restriction behind. For a
+ * translation it is the main-language page that is written: that is the one
+ * the site reads, for every language.
+ */
+export async function setAccess(
+  relative: string,
+  roles: string[],
+): Promise<{ path: string; roles: string[] }> {
+  const wanted = requiredRoles(roles) ?? [];
+  const absolute = resolveContentPath(relative);
+
+  const stats = await fs.stat(absolute).catch(() => null);
+  if (!stats) throw new ContentError('Not found.', 404);
+
+  if (stats.isDirectory()) {
+    const { roles: _previous, ...rest } = (await readMeta(absolute)) ?? {};
+    // `pages` when the file is new, so the folder keeps listing its pages
+    const meta = rest.pages ? rest : { ...rest, pages: ['...'] };
+    const next = wanted.length > 0 ? { ...meta, roles: wanted } : meta;
+
+    await fs.writeFile(path.join(absolute, 'meta.json'), `${JSON.stringify(next, null, 2)}\n`, 'utf8');
+    return contentChanged({ path: toRelative(absolute), roles: wanted });
+  }
+
+  if (!isPageFile(absolute)) throw new ContentError('Only pages and folders can be restricted.', 400);
+
+  const { key, extension } = pageLanguage(path.basename(absolute));
+  const main = path.join(path.dirname(absolute), `${key}${extension}`);
+  const target = (await exists(main)) ? main : absolute;
+
+  const mdx = await fs.readFile(target, 'utf8');
+  await writePage(toRelative(target), withRoles(mdx, wanted));
+
+  return { path: toRelative(target), roles: wanted };
+}
+
+/** `mdx` with its frontmatter `roles` set, or removed when there are none. */
+function withRoles(mdx: string, roles: string[]): string {
+  const block = FRONTMATTER.exec(mdx);
+
+  let data: Record<string, unknown> = {};
+  if (block) {
+    let parsed: unknown;
+    try {
+      parsed = parseYaml(block[1]);
+    } catch {
+      parsed = null;
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new ContentError('The page has frontmatter that cannot be read.', 422);
+    }
+    data = { ...(parsed as Record<string, unknown>) };
+  }
+
+  delete data.roles;
+  if (roles.length > 0) data.roles = roles;
+
+  const body = block ? mdx.slice(block[0].length) : `\n\n${mdx}`;
+  if (Object.keys(data).length === 0) return body.replace(/^\s+/, '');
+
+  // the options the editor saves with, so its next save changes nothing
+  const yaml = stringifyYaml(data, {
+    lineWidth: 0,
+    defaultStringType: 'PLAIN',
+    defaultKeyType: 'PLAIN',
+  }).trimEnd();
+
+  return `---\n${yaml}\n---${body}`;
 }
 
 /** A folder's meta file -- `meta.json`, or with `locale` the one for that language. */

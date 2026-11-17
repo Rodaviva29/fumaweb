@@ -1,21 +1,31 @@
 'use client';
 
+import { RolePicker } from './AccessDialog';
 import { Checkbox } from './Checkbox';
 import { IconPicker } from './IconPicker';
 import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/lib/cn';
-import { useEditorStore } from '../store';
+import { requiredRoles } from '@/lib/access-rules';
+import { findEntry, useEditorStore } from '../store';
 import { useStrings } from '../strings';
 
 /** Keys that get a dedicated field; everything else is listed as read-only. */
-const KNOWN_KEYS = ['title', 'description', 'icon', 'full', 'draft'];
+const KNOWN_KEYS = ['title', 'description', 'icon', 'full', 'draft', 'roles'];
 
 export function FrontmatterBar() {
   const t = useStrings().editor.frontmatter;
   const frontmatter = useEditorStore((state) => state.frontmatter);
   const setFrontmatter = useEditorStore((state) => state.setFrontmatter);
   const [open, setOpen] = useState(false);
+
+  // A translation is restricted as its main-language page is, so the field
+  // is offered on that page only -- here it would be a setting that the site
+  // does not read. The lock in the page tree works from either.
+  const entry = useEditorStore((state) => findEntry(state.tree, state.activePath));
+  const mainLocale = useEditorStore((state) => state.siteConfig?.i18n.defaultLocale);
+  const isTranslation =
+    entry?.locale !== undefined && mainLocale !== undefined && entry.locale !== mainLocale;
 
   const extras = Object.entries(frontmatter).filter(([key]) => !KNOWN_KEYS.includes(key));
 
@@ -73,6 +83,15 @@ export function FrontmatterBar() {
               onChange={(value) => setFrontmatter({ draft: value || undefined })}
             />
           </Field>
+
+          {isTranslation ? null : (
+            <Field label="roles" hint={t.rolesHint}>
+              <RolePicker
+                value={requiredRoles(frontmatter.roles) ?? []}
+                onChange={(roles) => setFrontmatter({ roles: roles.length > 0 ? roles : undefined })}
+              />
+            </Field>
+          )}
 
           {extras.length > 0 ? (
             <div className="border-t border-fd-border pt-2">

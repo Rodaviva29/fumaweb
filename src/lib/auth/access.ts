@@ -19,7 +19,20 @@ export type EditorAccess =
   /** No session: show the sign-in screen, with the ways in that are set up. */
   | { status: 'anonymous'; policy: string; methods: SignInMethods }
   /** Signed in, but not a member or missing the required role. */
-  | { status: 'forbidden'; user: EditorUser; roles: string[]; reason: string; policy: string }
+  | {
+      status: 'forbidden';
+      user: EditorUser;
+      /** Their roles in the guild, which a restricted page is read against. */
+      roles: string[];
+      reason: string;
+      policy: string;
+      /**
+       * Discord answered and the roles are what they are. False when they
+       * could not be read -- no token, Discord unreachable -- and `reason`
+       * says what to do about it.
+       */
+      checked: boolean;
+    }
   /** Editing is switched off entirely (production without a Discord app). */
   | { status: 'disabled'; reason: string };
 
@@ -83,12 +96,13 @@ export async function getEditorAccess(headers: Headers): Promise<EditorAccess> {
     return { status: 'allowed', user, roles: [], unprotected: false };
   }
 
-  const forbidden = (reason: string, roles: string[] = []): EditorAccess => ({
+  const forbidden = (reason: string, roles: string[] = [], checked = false): EditorAccess => ({
     status: 'forbidden',
     user,
     roles,
     reason,
     policy: describePolicy(),
+    checked,
   });
 
   let accessToken: string | undefined;
@@ -123,7 +137,7 @@ export async function getEditorAccess(headers: Headers): Promise<EditorAccess> {
   }
 
   const decision = evaluateMembership(membership, authConfig.roleIds);
-  if (!decision.allowed) return forbidden(decision.reason, membership.roles);
+  if (!decision.allowed) return forbidden(decision.reason, membership.roles, true);
 
   return { status: 'allowed', user, roles: membership.roles, unprotected: false };
 }

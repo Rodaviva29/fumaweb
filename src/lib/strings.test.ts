@@ -41,6 +41,7 @@ describe('interface text', () => {
       'languages',
       'import',
       'backup',
+      'access',
       'maintenance',
       'publishing',
       'ai',
