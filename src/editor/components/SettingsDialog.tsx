@@ -13,6 +13,7 @@ import {
   Image as ImageIcon,
   Languages,
   Loader2,
+  Lock,
   Minus,
   PanelBottom,
   Plus,
@@ -28,6 +29,7 @@ import { Checkbox } from './Checkbox';
 import { askConfirm } from './dialogs';
 import { Select } from './Select';
 import { Logomark } from '@/components/site/logo';
+import { isRoleId } from '@/lib/access-rules';
 import { slugify, slugifyPath } from '@/lib/slug';
 import {
   DARK_PRESETS,
@@ -61,6 +63,7 @@ type TabId =
   | 'languages'
   | 'import'
   | 'backup'
+  | 'access'
   | 'maintenance'
   | 'publishing'
   | 'ai';
@@ -75,6 +78,7 @@ const TABS: { id: TabId; icon: typeof Globe }[] = [
   { id: 'languages', icon: Languages },
   { id: 'import', icon: Sparkles },
   { id: 'backup', icon: Archive },
+  { id: 'access', icon: Lock },
   { id: 'maintenance', icon: Wrench },
   { id: 'publishing', icon: Upload },
   { id: 'ai', icon: Bot },
@@ -250,6 +254,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
               {tab === 'footer' ? <FooterTab draft={draft} patch={patch} /> : null}
               {tab === 'pages' ? <PagesTab draft={draft} patch={patch} /> : null}
               {tab === 'languages' ? <LanguagesTab draft={draft} patch={patch} /> : null}
+              {tab === 'access' ? <AccessTab draft={draft} patch={patch} /> : null}
               {tab === 'maintenance' ? <MaintenanceTab draft={draft} patch={patch} /> : null}
               {tab === 'publishing' ? <PublishingTab draft={draft} patch={patch} /> : null}
               {tab === 'ai' ? <AiTab siteName={draft.site.name} /> : null}
@@ -1059,6 +1064,84 @@ function LanguagesTab({ draft, patch }: TabProps) {
           <li>{t.mainNote}</li>
           <li>{t.interfaceNote}</li>
         </ul>
+      </Section>
+    </>
+  );
+}
+
+/**
+ * The Discord roles a page or a folder can be restricted to.
+ *
+ * Only the list to choose from lives here. Which roles a page asks for is
+ * written in the page (a folder's, in its `meta.json`) from the lock in the
+ * page tree, so it moves and is renamed with the page.
+ */
+function AccessTab({ draft, patch }: TabProps) {
+  const t = useStrings().settings.access;
+  const discordRoles = useEditorStore((state) => state.discordRoles);
+  const roles = draft.access.roles;
+  const set = (next: SiteConfig['access']['roles']) => patch({ access: { roles: next } });
+
+  const update = (index: number, next: Partial<(typeof roles)[number]>) =>
+    set(roles.map((role, i) => (i === index ? { ...role, ...next } : role)));
+
+  return (
+    <>
+      <Section title={t.title} hint={t.hint}>
+        {discordRoles === false ? (
+          <p className="rounded-lg border border-fd-warning/30 bg-fd-warning/10 px-3 py-2 text-xs text-fd-warning">
+            {t.notConfigured}
+          </p>
+        ) : null}
+
+        <div className="space-y-2">
+          {roles.map((role, index) => {
+            const invalid = role.id !== '' && !isRoleId(role.id);
+
+            return (
+              <div key={index}>
+                <div className="flex items-center gap-2">
+                  <Input
+                    value={role.name}
+                    onChange={(name) => update(index, { name })}
+                    placeholder={t.namePlaceholder}
+                  />
+                  <Input
+                    value={role.id}
+                    // pasted from Discord, often with a space or a line break
+                    onChange={(id) => update(index, { id: id.trim() })}
+                    placeholder={t.idPlaceholder}
+                    mono
+                  />
+                  <button
+                    type="button"
+                    title={t.remove}
+                    onClick={() => set(roles.filter((_, i) => i !== index))}
+                    className="shrink-0 rounded-md p-1.5 text-fd-muted-foreground hover:text-fd-error"
+                  >
+                    <Trash className="size-3.5" />
+                  </button>
+                </div>
+                {invalid ? <p className="mt-1 text-xs text-fd-error">{t.invalidId}</p> : null}
+              </div>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => set([...roles, { id: '', name: '' }])}
+            className="flex items-center gap-1 rounded-md px-2 py-1 text-sm text-fd-muted-foreground hover:bg-fd-accent"
+          >
+            <Plus className="size-3.5" />
+            {t.add}
+          </button>
+          <p className="text-xs text-fd-muted-foreground">{t.idHint}</p>
+          <p className="text-xs text-fd-muted-foreground">{t.note}</p>
+        </div>
+      </Section>
+
+      <Section title={t.howTitle} hint={t.how}>
+        {null}
       </Section>
     </>
   );

@@ -134,6 +134,9 @@ a minute without a Discord call on every keystroke.
 | set                | unset                     | any member of that server      |
 | set                | set                       | members holding one of them    |
 
+Readers can sign in with Discord too, without being editors: that is how
+[restricted pages](#restricted-pages-and-folders) know which roles they hold.
+
 With **no Discord app configured**, the editor is open on localhost (with a
 warning banner across the top) and disabled in production. `FUMAWEB_EDITOR=enabled`
 forces it open in production — only reasonable behind another layer of
@@ -142,6 +145,54 @@ authentication.
 The `/editor` page and every `/api/editor/*` route call the same
 `getEditorAccess()`, so the UI and the API can never disagree about who is
 allowed in.
+
+## Restricted pages and folders
+
+With Discord sign-in and `DISCORD_GUILD_ID` set, a page or a folder can be
+limited to the readers holding certain roles in that server.
+
+1. **Settings → Access**: list the roles to choose from, each a name and its
+   Discord Role ID.
+2. In the page tree, point at a page or a folder and click the **lock**, then
+   tick the roles that may read it. Holding any one of them is enough; with
+   none ticked it is open to everyone. A page's main-language file also has
+   the field under **Frontmatter**.
+
+What is written is `roles` in the page's frontmatter, or in the folder's
+`meta.json`, so a restriction moves and is renamed with what it restricts:
+
+```yaml
+---
+title: Staff handbook
+roles:
+  - "112233445566778899"
+---
+```
+
+- A folder restricts everything inside it. A restricted page in a restricted
+  folder needs a role from each.
+- A translation follows its main-language page, and `meta.en.json` cannot
+  change a folder's roles: a restriction is set once, for every language.
+- Anyone who may use the editor sees everything.
+- Quote the ids when writing them by hand. An unquoted one is read by YAML as
+  a number and loses its last digits; the page then stays closed to everyone
+  rather than opening.
+
+For a reader without the role the page is not there: it is left out of the
+sidebar, the home page, search, `llms.txt`, the `.md` addresses and the Open
+Graph card. Opened by its address it shows a notice with a Discord sign-in
+button instead of a 404 -- which does give away that a page exists at that
+address, and nothing else about it. The navbar gets a sign-in button once
+anything is restricted.
+
+It fails closed. Without a Discord app and guild configured nobody can be
+shown to hold a role, so restricted pages are visible to editors only (and to
+everyone on an unprotected localhost editor, which already lets anyone edit
+them). A `roles` value that cannot be read restricts to nobody.
+
+Two things it does not cover: **uploaded images** are served to anyone who has
+their address, and in **GitHub publishing mode** the page files -- restricted
+or not -- are committed to the repository like the rest.
 
 ## Publishing
 

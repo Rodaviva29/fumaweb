@@ -44,6 +44,20 @@ const en = {
     updated: 'Updated',
   },
 
+  /** A page restricted to Discord roles, as a reader who may not open it meets it. */
+  access: {
+    title: 'This page is restricted',
+    signInMessage: 'Sign in with Discord to see it, if your roles on the server give you access.',
+    signIn: 'Continue with Discord',
+    signInFailed: 'Could not start the Discord sign-in.',
+    deniedMessage: 'Your Discord roles do not give you access to this page.',
+    editorsOnly: 'Only the editors of this site can open it.',
+    signedInAs: (name: string) => `Signed in as ${name}.`,
+    signOut: 'Sign out',
+    navSignIn: 'Sign in with Discord',
+    navSignOut: (name: string) => `Sign out (${name})`,
+  },
+
   notFound: {
     // The tab name; the root layout's template suffixes it with the site's.
     title: 'Page not found',
@@ -104,6 +118,22 @@ const en = {
     writePlaceholder: "Write, or press '/' for blocks",
     draft: 'Draft',
     draftBadgeHint: 'Draft: excluded from the published site',
+
+    /** Who may read a page or a folder: the lock in the page tree. */
+    access: {
+      action: 'Who can see this',
+      title: (name: string) => `Who can see “${name}”`,
+      pageHint:
+        'Tick the Discord roles that may read this page; holding any one of them is enough. With none ticked, everyone can read it.',
+      folderHint:
+        'Tick the Discord roles that may read what is in this folder; holding any one of them is enough. With none ticked, everyone can.',
+      editorsNote: 'Anyone who may use the editor always sees everything.',
+      translationNote: 'Set once for the page: it applies to every translation of it.',
+      noRoles: 'No roles to choose from yet. Add them in Settings > Access.',
+      unknownRole: (id: string) => `Unknown role ${id}`,
+      everyone: 'Everyone',
+      restrictedTo: (names: string) => `Restricted to: ${names}`,
+    },
     publishHint: 'Remove the draft flag so this page appears on the site',
     unpublishHint: 'Mark as a draft and hide it from the site',
     viewHint: 'Open the published page',
@@ -162,6 +192,7 @@ const en = {
       iconHint: 'Shown beside the page in the sidebar',
       fullHint: 'Hide the table of contents and use the full width',
       draftHint: 'Keep this page out of the published site',
+      rolesHint: 'Discord roles that may read the page. None: everyone',
       otherKeys: 'Other keys, preserved exactly as written:',
     },
   },
@@ -488,9 +519,27 @@ const en = {
       languages: 'Languages',
       import: 'Magic Import',
       backup: 'Export & import',
+      access: 'Access',
       maintenance: 'Maintenance',
       publishing: 'Publishing',
       ai: 'AI (MCP)',
+    },
+
+    access: {
+      title: 'Discord roles',
+      hint: 'The roles a page or a folder can be restricted to. Give each a name to recognise it by; the ID is what is checked.',
+      namePlaceholder: 'Members',
+      idPlaceholder: 'Role ID',
+      idHint:
+        'In Discord, with Developer Mode on: Server Settings > Roles > right-click a role > Copy Role ID.',
+      invalidId: 'A role ID is a long number, 17 to 20 digits.',
+      add: 'Add role',
+      remove: 'Remove role',
+      note: 'A role with no valid ID is dropped when saved. Removing a role here does not open the pages restricted to it.',
+      howTitle: 'Restricting a page or a folder',
+      how: 'In the page tree, point at a page or a folder and click the lock. A restricted page is left out of the sidebar, the search and llms.txt for everyone else, and asks for a Discord sign-in when opened by its address. Uploaded images are not restricted.',
+      notConfigured:
+        'Discord sign-in with a server (DISCORD_GUILD_ID) is not set up here, so nobody can be shown to hold a role: restricted pages are visible to editors only.',
     },
 
     site: {
@@ -922,6 +971,19 @@ const ptBr: Strings = {
     message: 'A documentação está brevemente fora do ar para manutenção. Volte daqui a pouco.',
   },
 
+  access: {
+    title: 'Esta página é restrita',
+    signInMessage: 'Entre com o Discord para vê-la, se os seus cargos no servidor derem acesso.',
+    signIn: 'Continuar com o Discord',
+    signInFailed: 'Não foi possível iniciar o login com o Discord.',
+    deniedMessage: 'Os seus cargos no Discord não dão acesso a esta página.',
+    editorsOnly: 'Só os editores deste site podem abri-la.',
+    signedInAs: (name: string) => `Conectado como ${name}.`,
+    signOut: 'Sair',
+    navSignIn: 'Entrar com o Discord',
+    navSignOut: (name: string) => `Sair (${name})`,
+  },
+
   editor: {
     pages: 'Páginas',
     newPage: 'Nova página',
@@ -964,6 +1026,21 @@ const ptBr: Strings = {
     writePlaceholder: "Escreva, ou pressione '/' para blocos",
     draft: 'Rascunho',
     draftBadgeHint: 'Rascunho: fica fora do site publicado',
+
+    access: {
+      action: 'Quem pode ver',
+      title: (name: string) => `Quem pode ver “${name}”`,
+      pageHint:
+        'Marque os cargos do Discord que podem ler esta página; basta ter um deles. Sem nenhum marcado, todos podem ler.',
+      folderHint:
+        'Marque os cargos do Discord que podem ler o que está nesta pasta; basta ter um deles. Sem nenhum marcado, todos podem.',
+      editorsNote: 'Quem pode usar o editor sempre vê tudo.',
+      translationNote: 'Definido uma vez para a página: vale para todas as traduções dela.',
+      noRoles: 'Ainda não há cargos para escolher. Adicione-os em Configurações > Acesso.',
+      unknownRole: (id: string) => `Cargo desconhecido ${id}`,
+      everyone: 'Todos',
+      restrictedTo: (names: string) => `Restrito a: ${names}`,
+    },
     publishHint: 'Tirar a marca de rascunho para esta página aparecer no site',
     unpublishHint: 'Marcar como rascunho e esconder do site',
     viewHint: 'Abrir a página publicada',
@@ -1018,6 +1095,7 @@ const ptBr: Strings = {
       iconHint: 'Aparece ao lado da página na barra lateral',
       fullHint: 'Esconder o índice e usar a largura toda',
       draftHint: 'Manter esta página fora do site publicado',
+      rolesHint: 'Cargos do Discord que podem ler a página. Nenhum: todos',
       otherKeys: 'Outras chaves, preservadas exatamente como foram escritas:',
     },
   },
@@ -1307,9 +1385,27 @@ const ptBr: Strings = {
       languages: 'Idiomas',
       import: 'Importação mágica',
       backup: 'Exportar e importar',
+      access: 'Acesso',
       maintenance: 'Manutenção',
       publishing: 'Publicação',
       ai: 'IA (MCP)',
+    },
+
+    access: {
+      title: 'Cargos do Discord',
+      hint: 'Os cargos aos quais uma página ou uma pasta pode ser restrita. Dê a cada um um nome para reconhecê-lo; o ID é o que é verificado.',
+      namePlaceholder: 'Membros',
+      idPlaceholder: 'ID do cargo',
+      idHint:
+        'No Discord, com o Modo Desenvolvedor ligado: Configurações do servidor > Cargos > clique direito em um cargo > Copiar ID do cargo.',
+      invalidId: 'O ID de um cargo é um número longo, de 17 a 20 dígitos.',
+      add: 'Adicionar cargo',
+      remove: 'Remover cargo',
+      note: 'Um cargo sem ID válido é descartado ao salvar. Remover um cargo aqui não abre as páginas restritas a ele.',
+      howTitle: 'Restringir uma página ou uma pasta',
+      how: 'Na árvore de páginas, aponte para uma página ou pasta e clique no cadeado. Uma página restrita fica fora da barra lateral, da busca e do llms.txt para todos os outros, e pede login com o Discord quando aberta pelo endereço. As imagens enviadas não são restritas.',
+      notConfigured:
+        'O login com Discord com um servidor (DISCORD_GUILD_ID) não está configurado aqui, então não há como saber quem tem um cargo: as páginas restritas ficam visíveis só para os editores.',
     },
 
     site: {

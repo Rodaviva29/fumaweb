@@ -7,7 +7,8 @@ import type * as PageTree from 'fumadocs-core/page-tree';
 import { sourceLocale } from './locale';
 import { fileUpdatedAt } from './page-meta';
 import { docsIndexFor, readSiteConfig } from './site-config';
-import { getSource } from './source';
+import { getViewerSource } from './auth/viewer';
+import type { getSource } from './source';
 import { strings } from './strings';
 
 type Source = Awaited<ReturnType<typeof getSource>>;
@@ -29,6 +30,9 @@ function indexUrlFor(source: Source, locale?: string | null): string {
  * the hub follows the content: add a folder under `content/docs` and it shows
  * up as a section, with its pages as cards and a live article count. Nothing
  * on the home page is a hand-maintained list.
+ *
+ * Read as whoever is asking: a page restricted to Discord roles is a card,
+ * a recent page or an article in a count only for a reader who may open it.
  */
 
 export interface WikiCard {
@@ -148,7 +152,7 @@ function rootTitle(tree: PageTree.Root, locale?: string | null): ReactNode {
  * meta title, so a flat `content/docs` still produces a usable hub.
  */
 export async function getWikiSections(locale?: string | null): Promise<WikiSection[]> {
-  const source = await getSource();
+  const source = await getViewerSource();
   const tree = source.getPageTree(contentLocale(locale));
   const sections: WikiSection[] = [];
   const docsRoute = indexUrlFor(source, locale);
@@ -203,7 +207,7 @@ export async function getWikiSections(locale?: string | null): Promise<WikiSecti
 export async function getWikiFolders(
   locale?: string | null,
 ): Promise<WikiSection & { ids: string[] }> {
-  const source = await getSource();
+  const source = await getViewerSource();
   const tree = source.getPageTree(contentLocale(locale));
 
   const folders = tree.children.filter(isFolder).flatMap((node, index) => {
@@ -247,7 +251,7 @@ function sectionOf(
 
 /** Pages ordered by when their file last changed. See `fileUpdatedAt`. */
 export async function getRecentPages(limit = 5, locale?: string | null): Promise<RecentPage[]> {
-  const source = await getSource();
+  const source = await getViewerSource();
   const tree = source.getPageTree(contentLocale(locale));
 
   return source
@@ -269,7 +273,7 @@ export async function getPopularPages(
   limit = 4,
   locale?: string | null,
 ): Promise<{ title: ReactNode; url: string }[]> {
-  const source = await getSource();
+  const source = await getViewerSource();
   const docsRoute = indexUrlFor(source, locale);
 
   return source
@@ -280,5 +284,5 @@ export async function getPopularPages(
 }
 
 export async function totalPages(): Promise<number> {
-  return (await getSource()).getPages().length;
+  return (await getViewerSource()).getPages().length;
 }

@@ -27,6 +27,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { isRoleId } from './access-rules';
 import { slugifyPath } from './slug';
 
 /**
@@ -287,6 +288,17 @@ export interface SiteConfig {
     /** CSS added after the site's own, for restyling the notice. */
     css: string;
   };
+  /** Pages and folders that only some Discord roles may read. */
+  access: {
+    /**
+     * The roles a page or a folder can be restricted to, for the editor to
+     * offer by name. Only a list to choose from: what restricts a page is the
+     * `roles` in its own frontmatter (a folder's, in its `meta.json`), which
+     * hold the ids -- so renaming a role here, or removing it, changes who
+     * can read nothing.
+     */
+    roles: AccessRole[];
+  };
   /** The 404 page. */
   notFound: {
     /** CSS added after the site's own, for restyling the 404 page. */
@@ -305,6 +317,12 @@ export interface SiteConfig {
     /** Powers the "Edit on GitHub" link on each page, and is what `github` mode commits to. */
     repository: { owner: string; name: string; branch: string };
   };
+}
+
+/** A Discord role, by the id Discord checks and the name people know it by. */
+export interface AccessRole {
+  id: string;
+  name: string;
 }
 
 export const PUBLISHING_MODES = ['local', 'github'] as const;
@@ -376,6 +394,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
     message: {},
     css: '',
   },
+  access: { roles: [] },
   notFound: { css: '' },
   publishing: {
     includeDrafts: false,
@@ -547,6 +566,23 @@ function normaliseI18n(raw: Record<string, unknown>): SiteConfig['i18n'] {
 }
 
 /**
+ * The roles on offer: an entry without a Discord id is dropped -- there is
+ * nothing to check it against -- and one without a name goes by its id.
+ */
+function accessRoles(value: unknown): AccessRole[] {
+  if (!Array.isArray(value)) return [];
+
+  const roles = new Map<string, AccessRole>();
+  for (const entry of value) {
+    const role = record(entry);
+    const id = text(role.id, '');
+    if (isRoleId(id) && !roles.has(id)) roles.set(id, { id, name: text(role.name, '') || id });
+  }
+
+  return [...roles.values()];
+}
+
+/**
  * Coerce anything into a complete, well-formed config. Unknown keys are
  * dropped rather than carried along, so a typo cannot quietly do nothing.
  */
@@ -672,6 +708,7 @@ export function normalise(input: unknown): SiteConfig {
       message: localizedText(withoutOldDefault(maintenance.message), i18n),
       css: css(maintenance.css),
     },
+    access: { roles: accessRoles(record(root.access).roles) },
     notFound: { css: css(notFound.css) },
     publishing: {
       includeDrafts: flag(publishing.includeDrafts, DEFAULT_CONFIG.publishing.includeDrafts),

@@ -275,3 +275,41 @@ describe('home sections', () => {
     expect(isSectionHidden(config, 'root')).toBe(false);
   });
 });
+
+describe('access roles', () => {
+  it('starts with none', () => {
+    expect(normalise({}).access.roles).toEqual([]);
+  });
+
+  it('keeps a role with a Discord id, named by it when it has no name', () => {
+    const { access } = normalise({
+      access: {
+        roles: [
+          { id: ' 112233445566778899 ', name: ' Staff ' },
+          { id: '998877665544332211' },
+        ],
+      },
+    });
+
+    expect(access.roles).toEqual([
+      { id: '112233445566778899', name: 'Staff' },
+      { id: '998877665544332211', name: '998877665544332211' },
+    ]);
+  });
+
+  it('drops what Discord could not check: no id, not an id, the same id twice', () => {
+    const { access } = normalise({
+      access: {
+        roles: [
+          { id: '', name: 'Empty' },
+          { id: 'staff', name: 'A name, not an id' },
+          { id: 112233445566778899, name: 'A number, already rounded' },
+          { id: '112233445566778899', name: 'First' },
+          { id: '112233445566778899', name: 'Again' },
+        ],
+      },
+    });
+
+    expect(access.roles).toEqual([{ id: '112233445566778899', name: 'First' }]);
+  });
+});

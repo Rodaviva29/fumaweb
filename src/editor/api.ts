@@ -207,7 +207,15 @@ export const api = {
       body: JSON.stringify({ paths, published }),
     }),
 
-  readConfig: () => send<{ config: SiteConfig }>('/api/editor/config'),
+  readConfig: () =>
+    send<{ config: SiteConfig; discordRoles: boolean }>('/api/editor/config'),
+
+  /** Restrict a page or a folder to Discord roles; none opens it to everyone. */
+  setAccess: (path: string, roles: string[]) =>
+    send<{ path: string; roles: string[] }>('/api/editor/access', {
+      method: 'PUT',
+      body: JSON.stringify({ path, roles }),
+    }),
 
   writeConfig: (config: SiteConfig) =>
     send<{ config: SiteConfig }>('/api/editor/config', {

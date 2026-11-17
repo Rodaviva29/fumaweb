@@ -1,4 +1,4 @@
-import { getSource } from '@/lib/source';
+import { getSource, hasRestrictedContent } from '@/lib/source';
 import {
   DocsBody,
   DocsDescription,
@@ -12,7 +12,10 @@ import { notFound } from 'next/navigation';
 import { getMDXComponents } from '@/components/mdx';
 import type { Metadata } from 'next';
 import { createRelativeLink } from 'fumadocs-ui/mdx';
+import { AccessGate } from '@/components/site/access-gate';
 import { maintenanceHidesContent } from '@/components/site/maintenance';
+import { EVERYTHING } from '@/lib/access-rules';
+import { currentViewer, getViewerSource } from '@/lib/auth/viewer';
 import { fileUpdatedAt, formatUpdatedAt } from '@/lib/page-meta';
 import { countWords, readingMinutes } from '@/lib/reading-time';
 import { getPageImageUrl, getPageMarkdownUrl } from '@/lib/shared';
@@ -52,18 +55,60 @@ function findPage(source: Source, slug: string[] | undefined, lang?: string) {
   return source.getPage(slug, lang);
 }
 
+/**
+ * Whether the address is a page after all -- one this reader may not open.
+ *
+ * Asked only once their own reading of the site has no such page, and it
+ * tells a restricted page from one that does not exist: the first asks for a
+ * sign-in, the second is a 404. That much is given away -- that there is a
+ * page here -- and nothing else: not its title, not where it is filed.
+ */
+async function isRestricted(slug: string[] | undefined, lang?: string): Promise<boolean> {
+  if (!hasRestrictedContent()) return false;
+
+  return findPage(await getSource(EVERYTHING), slug, lang) !== undefined;
+}
+
 export default async function Page(props: PageProps<'/[lang]/docs/[[...slug]]'>) {
   const params = await props.params;
   const lang = resolveLocale(params.lang);
   if (!lang) notFound();
 
-  const source = await getSource();
+  // the site as this reader may see it: a page restricted to roles they do
+  // not hold is not in it
+  const source = await getViewerSource();
   const page = findPage(source, params.slug, sourceLocale(lang));
-  if (!page) notFound();
+  if (!page && !(await isRestricted(params.slug, sourceLocale(lang)))) notFound();
 
   // see the home page: the layout shows the notice, this keeps the content
   // from being rendered into the payload at all
   if (await maintenanceHidesContent()) return null;
+
+  if (!page) {
+    const viewer = await currentViewer();
+    const words = strings(lang).access;
+
+    return (
+      <DocsPage full>
+        <AccessGate
+          canSignIn={viewer.canSignIn && !viewer.user}
+          problem={viewer.problem}
+          text={{
+            title: words.title,
+            message: viewer.user
+              ? words.deniedMessage
+              : viewer.canSignIn
+                ? words.signInMessage
+                : words.editorsOnly,
+            signIn: words.signIn,
+            signInFailed: words.signInFailed,
+            signedInAs: viewer.user ? words.signedInAs(viewer.user.name) : null,
+            signOut: words.signOut,
+          }}
+        />
+      </DocsPage>
+    );
+  }
 
   const markdownUrl = getPageMarkdownUrl(page).url;
   const config = readSiteConfig();
@@ -126,9 +171,15 @@ export async function generateMetadata(
   const lang = resolveLocale(params.lang);
   if (!lang) notFound();
 
-  const source = await getSource();
+  const source = await getViewerSource();
   const page = findPage(source, params.slug, sourceLocale(lang));
-  if (!page) notFound();
+
+  if (!page) {
+    if (!(await isRestricted(params.slug, sourceLocale(lang)))) notFound();
+
+    // the gate: nothing of the page, and nothing for a search engine to keep
+    return { title: strings(lang).access.title, robots: { index: false, follow: false } };
+  }
 
   return {
     title: page.data.title,

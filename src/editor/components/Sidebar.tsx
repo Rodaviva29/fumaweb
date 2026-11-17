@@ -12,11 +12,13 @@ import {
   Folder,
   FolderPlus,
   Languages,
+  Lock,
   Pencil,
   Smile,
   Trash,
   X,
 } from 'lucide-react';
+import { AccessDialog, useRoleNames } from './AccessDialog';
 import { IconPicker } from './IconPicker';
 import { useMemo, useState } from 'react';
 import { cn } from '@/lib/cn';
@@ -285,6 +287,8 @@ function TreeNode({
   const setFolderIcon = useEditorStore((state) => state.setFolderIcon);
   const setFolderDescription = useEditorStore((state) => state.setFolderDescription);
   const [pickingIcon, setPickingIcon] = useState(false);
+  const [settingAccess, setSettingAccess] = useState(false);
+  const roleNames = useRoleNames();
   const deleteEntry = useEditorStore((state) => state.deleteEntry);
   const createEntry = useEditorStore((state) => state.createEntry);
   const duplicateEntry = useEditorStore((state) => state.duplicateEntry);
@@ -445,6 +449,9 @@ function TreeNode({
           onClose={() => setPickingIcon(false)}
         />
       ) : null}
+      {settingAccess ? (
+        <AccessDialog entry={entry} onClose={() => setSettingAccess(false)} />
+      ) : null}
       <div
         draggable={!isLanguage}
         onDragStart={(event) => {
@@ -515,6 +522,15 @@ function TreeNode({
           </span>
         ) : null}
 
+        {entry.roles && entry.roles.length > 0 ? (
+          <span
+            title={t.editor.access.restrictedTo(roleNames(entry.roles))}
+            className="shrink-0 text-fd-muted-foreground"
+          >
+            <Lock className="size-3" />
+          </span>
+        ) : null}
+
         {entry.draft ? (
           <span
             title={t.editor.draftBadgeHint}
@@ -561,6 +577,9 @@ function TreeNode({
           ) : null}
           {!isLanguage ? (
             <>
+              <RowButton title={t.editor.access.action} onClick={() => setSettingAccess(true)}>
+                <Lock className="size-3.5" />
+              </RowButton>
               <RowButton title={t.editor.rename} onClick={rename}>
                 <Pencil className="size-3.5" />
               </RowButton>
