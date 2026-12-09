@@ -251,7 +251,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
       <div
         role="dialog"
         aria-label={t.title}
-        className="flex h-[min(85vh,40rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-fd-border bg-fd-background shadow-xl"
+        className="flex h-[min(85vh,40rem)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-fd-border bg-fd-background shadow-xl"
       >
         <header className="flex items-center gap-2 border-b border-fd-border px-5 py-3">
           <h2 className="flex-1 font-semibold">{t.title}</h2>
@@ -274,7 +274,8 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             <nav
               role="tablist"
               aria-label={t.sections}
-              className="flex w-40 shrink-0 flex-col gap-0.5 border-e border-fd-border bg-fd-muted/30 p-2"
+              // wide enough for the longest name on one line, "Exportar e importar"
+              className="flex w-52 shrink-0 flex-col gap-0.5 overflow-y-auto border-e border-fd-border bg-fd-muted/30 p-2"
             >
               {TABS.map(({ id, icon: Icon }) => (
                 <button
@@ -288,7 +289,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                     panel.current?.scrollTo({ top: 0 });
                   }}
                   className={cn(
-                    'flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-sm transition-colors',
+                    'flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-sm whitespace-nowrap transition-colors',
                     tab === id
                       ? 'bg-fd-primary/10 font-medium text-fd-primary'
                       : 'text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground',

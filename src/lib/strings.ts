@@ -484,6 +484,8 @@ const en = {
     or: 'or',
     tokenLabel: 'Editor token',
     tokenPlaceholder: 'Paste your token',
+    showToken: 'Show the token',
+    hideToken: 'Hide the token',
     signInWithToken: 'Sign in',
     tokenInvalid: 'That token is not valid.',
     tokenScope:
@@ -1471,6 +1473,8 @@ const ptBr: Strings = {
     or: 'ou',
     tokenLabel: 'Token de editor',
     tokenPlaceholder: 'Cole o seu token',
+    showToken: 'Mostrar o token',
+    hideToken: 'Esconder o token',
     signInWithToken: 'Entrar',
     tokenInvalid: 'Esse token não é válido.',
     tokenScope:
