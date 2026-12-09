@@ -1597,9 +1597,12 @@ function KeyForm({
                     <span className="min-w-0 text-sm">
                       {t.permissions[permission].label}
                       <span className="block text-xs text-fd-muted-foreground">{t.permissions[permission].hint}</span>
-                      <span className="block font-mono text-[10px] leading-snug text-fd-muted-foreground/80 [overflow-wrap:anywhere]">
-                        {offeredTools(tools, [permission]).join(', ')}
-                      </span>
+                      {/* `pages:private` widens the other tools rather than adding one */}
+                      {offeredTools(tools, [permission]).length > 0 ? (
+                        <span className="block font-mono text-[10px] leading-snug text-fd-muted-foreground/80 [overflow-wrap:anywhere]">
+                          {offeredTools(tools, [permission]).join(', ')}
+                        </span>
+                      ) : null}
                     </span>
                   </label>
                 ))}

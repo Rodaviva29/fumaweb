@@ -26,7 +26,8 @@ import { githubStatus, publishToGithub, pullFromGithub } from '@/lib/editor/gith
 import { localeLabel } from '@/lib/shared';
 import { docsBaseFor, docsIndexFor, readSiteConfig, writeSiteConfig } from '@/lib/site-config';
 import { invalidateContent } from '@/lib/source';
-import { inFolders, type McpGrant, type McpPermission } from './permissions';
+import { inFolders, MCP_PERMISSIONS, type McpGrant, type McpPermission } from './permissions';
+import { mdxMakesPrivate, metaMakesPrivate, Privacy } from './privacy';
 
 /**
  * The editor, for an AI: the Model Context Protocol over plain HTTP.
@@ -41,7 +42,9 @@ import { inFolders, type McpGrant, type McpPermission } from './permissions';
  * Each API key carries what it may do (`./permissions`): a tool it may not use
  * is neither listed nor run, and a key confined to some folders has every
  * path checked -- after `../` is resolved -- before anything is read or
- * written.
+ * written. A key without `pages:private` is kept from drafts and from what
+ * is restricted to Discord roles as the site keeps a reader with no role:
+ * it does not see them, touch them, or make anything private.
  *
  * Stateless: every request stands alone, so there is no session to keep and
  * the endpoint survives a restart mid-conversation.
@@ -69,16 +72,61 @@ interface Tool {
   run: (args: Args, scope: Scope) => Promise<unknown>;
 }
 
+/** The page tree with the site's own URLs, as the editor reads it. */
+function readSiteTree(): Promise<TreeEntry[]> {
+  const config = readSiteConfig();
+  return readTree(docsBaseFor(config), docsIndexFor(config));
+}
+
 /**
  * What the calling key may reach, for the tools to check against: the
  * permission for an action that depends on its arguments (`write_page`
- * creates or replaces), and every path against the key's folders.
+ * creates or replaces), every path against the key's folders, and -- for a
+ * key without `pages:private` -- every page and folder against what is
+ * private.
  */
 class Scope {
+  private privacyCache: Promise<Privacy> | null = null;
+
   constructor(readonly grant: McpGrant) {}
 
   can(permission: McpPermission): boolean {
     return this.grant.permissions.includes(permission);
+  }
+
+  /** Whether the key sees drafts, and what is restricted to Discord roles. */
+  get seesPrivate(): boolean {
+    return this.can('pages:private');
+  }
+
+  /** What is private, read once per call and only by a tool that asks. */
+  privacy(): Promise<Privacy> {
+    this.privacyCache ??= readSiteTree().then((tree) => new Privacy(tree));
+    return this.privacyCache;
+  }
+
+  /** Refuse a private page -- or a path that would be one once written there. */
+  async guardPage(relative: string): Promise<void> {
+    if (!this.seesPrivate && (await this.privacy()).isPrivatePage(relative)) throw hidden(relative);
+  }
+
+  /** Refuse a folder restricted to Discord roles, or inside one that is. */
+  async guardFolder(dir: string): Promise<void> {
+    if (!this.seesPrivate && (await this.privacy()).folderIsPrivate(dir)) throw hidden(dir);
+  }
+
+  /** Refuse a page or folder that is or holds anything private: moving it would move what the key may not see. */
+  async guardBranch(relative: string): Promise<void> {
+    if (!this.seesPrivate && (await this.privacy()).holdsPrivate(relative)) throw hidden(relative);
+  }
+
+  /** Refuse content that would make a page or folder private. */
+  guardContent(makesPrivate: boolean, what: string): void {
+    if (this.seesPrivate || !makesPrivate) return;
+    throw new ContentError(
+      `This API key does not have the "pages:private" permission, so it cannot make ${what} private: no "draft: true" and no "roles".`,
+      403,
+    );
   }
 
   require(permission: McpPermission): void {
@@ -105,6 +153,13 @@ class Scope {
     }
     return resolved;
   }
+}
+
+function hidden(relative: string): ContentError {
+  return new ContentError(
+    `"${relative}" is private -- a draft, or restricted to Discord roles -- and this API key does not have the "pages:private" permission.`,
+    403,
+  );
 }
 
 function denied(needs: McpPermission[]): ContentError {
@@ -235,16 +290,20 @@ const TOOLS: Tool[] = [
     name: 'list_pages',
     title: 'List pages',
     description:
-      'Every page of the documentation: its file path (what the other tools take), title, language, the name its translations share, and its URL.',
+      'Every page of the documentation: its file path (what the other tools take), title, language, the name its translations share, and its URL. "draft" pages are not published; "restricted" ones are only for some Discord roles.',
     inputSchema: schema({ locale: string('Only pages in this language, e.g. "pt-br" or "en".') }),
     readOnly: true,
     needs: ['pages:read'],
     run: async (args, scope) => {
-      const config = readSiteConfig();
-      const pages = (flatten(await readTree(docsBaseFor(config), docsIndexFor(config))) as { path: string; locale?: string }[])
-        .filter((page) => scope.contains(page.path));
+      const tree = await readSiteTree();
+      const privacy = new Privacy(tree);
       const locale = maybe(args, 'locale');
-      return locale ? pages.filter((page) => page.locale === locale) : pages;
+
+      return (flatten(tree) as { path: string; locale?: string }[])
+        .filter((page) => scope.contains(page.path))
+        .filter((page) => scope.seesPrivate || !privacy.isPrivatePage(page.path))
+        .filter((page) => !locale || page.locale === locale)
+        .map((page) => ({ ...page, restricted: privacy.page(page.path).restricted || undefined }));
     },
   },
   {
@@ -254,7 +313,11 @@ const TOOLS: Tool[] = [
     inputSchema: schema({ path: string('Path under content/docs, e.g. "wiki/discord/raids.mdx".') }, ['path']),
     readOnly: true,
     needs: ['pages:read'],
-    run: async (args, scope) => (await readPage(scope.path(need(args, 'path')))).mdx,
+    run: async (args, scope) => {
+      const target = scope.path(need(args, 'path'));
+      await scope.guardPage(target);
+      return (await readPage(target)).mdx;
+    },
   },
   {
     name: 'search_pages',
@@ -265,19 +328,30 @@ const TOOLS: Tool[] = [
     needs: ['pages:read'],
     run: async (args, scope) => {
       const query = need(args, 'query').toLowerCase();
-      const results: { path: string; lines: string[] }[] = [];
+      const privacy = await scope.privacy();
+      const results: { path: string; draft?: true; restricted?: true; lines: string[] }[] = [];
 
       for (const absolute of await walkPages(CONTENT_DIR)) {
-        if (!scope.contains(toRelative(absolute))) continue;
+        const relative = toRelative(absolute);
+        if (!scope.contains(relative)) continue;
 
-        const lines = (await fs.readFile(absolute, 'utf8'))
+        const facts = privacy.page(relative);
+        if (!scope.seesPrivate && (facts.draft || facts.restricted)) continue;
+
+        // a page deleted since the folder was listed is not a result
+        const source = await fs.readFile(absolute, 'utf8').catch(() => null);
+        if (source === null) continue;
+
+        const lines = source
           .split('\n')
           .map((line, index) => ({ line, index }))
           .filter(({ line }) => line.toLowerCase().includes(query));
         if (lines.length === 0) continue;
 
         results.push({
-          path: toRelative(absolute),
+          path: relative,
+          ...(facts.draft ? { draft: true as const } : {}),
+          ...(facts.restricted ? { restricted: true as const } : {}),
           lines: lines.slice(0, 5).map(({ line, index }) => `${index + 1}: ${line.trim().slice(0, 200)}`),
         });
         if (results.length >= 50) break;
@@ -310,9 +384,11 @@ const TOOLS: Tool[] = [
         () => false,
       );
       scope.require(exists ? 'pages:edit' : 'pages:create');
+      await scope.guardPage(target);
 
       const mdx = need(args, 'mdx');
       checkMdx(mdx);
+      scope.guardContent(mdxMakesPrivate(mdx), 'a page');
       return writePage(target, mdx);
     },
   },
@@ -331,13 +407,16 @@ const TOOLS: Tool[] = [
       ['name'],
     ),
     needs: ['pages:create'],
-    run: async (args, scope) =>
-      createPage({
-        dir: scope.path(maybe(args, 'dir') ?? ''),
+    run: async (args, scope) => {
+      const dir = scope.path(maybe(args, 'dir') ?? '');
+      await scope.guardFolder(dir);
+      return createPage({
+        dir,
         name: need(args, 'name'),
         title: maybe(args, 'title') ?? need(args, 'name'),
         locale: maybe(args, 'locale'),
-      }),
+      });
+    },
   },
   {
     name: 'translate_page',
@@ -349,7 +428,11 @@ const TOOLS: Tool[] = [
       ['path', 'locale'],
     ),
     needs: ['pages:create'],
-    run: async (args, scope) => translatePage(scope.path(need(args, 'path')), need(args, 'locale')),
+    run: async (args, scope) => {
+      const source = scope.path(need(args, 'path'));
+      await scope.guardPage(source);
+      return translatePage(source, need(args, 'locale'));
+    },
   },
   {
     name: 'move_page',
@@ -362,7 +445,14 @@ const TOOLS: Tool[] = [
     ),
     destructive: true,
     needs: ['pages:move'],
-    run: async (args, scope) => moveEntry(scope.path(need(args, 'from')), scope.path(need(args, 'to'))),
+    run: async (args, scope) => {
+      const from = scope.path(need(args, 'from'));
+      const to = scope.path(need(args, 'to'));
+      await scope.guardBranch(from);
+      // nor somewhere it would become private
+      await (isPageFile(to) ? scope.guardPage(to) : scope.guardFolder(to));
+      return moveEntry(from, to);
+    },
   },
   {
     name: 'delete_page',
@@ -374,6 +464,7 @@ const TOOLS: Tool[] = [
     run: async (args, scope) => {
       const target = scope.path(need(args, 'path'));
       if (!isPageFile(target)) throw new ContentError('delete_page deletes pages, not folders.', 400);
+      await scope.guardPage(target);
       await removeEntry(target);
       return { deleted: target };
     },
@@ -391,12 +482,15 @@ const TOOLS: Tool[] = [
       ['name'],
     ),
     needs: ['pages:create'],
-    run: async (args, scope) =>
-      createFolder({
-        dir: scope.path(maybe(args, 'dir') ?? ''),
+    run: async (args, scope) => {
+      const dir = scope.path(maybe(args, 'dir') ?? '');
+      await scope.guardFolder(dir);
+      return createFolder({
+        dir,
         name: need(args, 'name'),
         title: maybe(args, 'title') ?? need(args, 'name'),
-      }),
+      });
+    },
   },
   {
     name: 'read_folder_meta',
@@ -406,7 +500,11 @@ const TOOLS: Tool[] = [
     inputSchema: schema({ dir: string('The folder. Empty for the root.'), locale: string('A language other than the main one.') }),
     readOnly: true,
     needs: ['pages:read'],
-    run: async (args, scope) => readMetaFile(scope.path(maybe(args, 'dir') ?? ''), maybe(args, 'locale')),
+    run: async (args, scope) => {
+      const dir = scope.path(maybe(args, 'dir') ?? '');
+      await scope.guardFolder(dir);
+      return readMetaFile(dir, maybe(args, 'locale'));
+    },
   },
   {
     name: 'write_folder_meta',
@@ -426,6 +524,8 @@ const TOOLS: Tool[] = [
     run: async (args, scope) => {
       if (!isPlainObject(args.meta)) throw new ContentError('"meta" must be an object.', 400);
       const dir = scope.path(maybe(args, 'dir') ?? '');
+      await scope.guardFolder(dir);
+      scope.guardContent(metaMakesPrivate(args.meta), 'a folder');
 
       // writing the meta.json of a folder that is not there makes the folder
       if (!(await isDirectory(resolveContentPath(dir, { allowRoot: true })))) scope.require('pages:create');
@@ -525,6 +625,11 @@ function instructions(scope: Scope): string {
     'Text styling: <Color value="#ef4444">, <Underline color="#2563eb">, <mark> (yellow) or <Highlight color="#22c55e"> for a coloured highlight, <Align to="center"> around paragraphs. Never style="..." as a string: React refuses it and the page fails.',
     'MDX is stricter than Markdown: no HTML comments, void tags closed (<br />), and { and < in prose escaped. write_page checks the file and says what is wrong instead of saving a broken page.',
     'Read a page before rewriting it, keep what you were not asked to change, and keep the translations in step when the structure changes.',
+    ...(scope.seesPrivate
+      ? [
+          'Some pages are private: "draft" ones are not published, and "restricted" ones -- roles in their frontmatter, or in a meta.json of a folder they are in -- are only for some Discord roles. Never copy what a private page says into one that is not.',
+        ]
+      : []),
     ...limits(scope),
   ].join('\n\n');
 }
@@ -537,6 +642,11 @@ function limits(scope: Scope): string[] {
   if (!allPermissions(scope)) {
     out.push(
       `This API key is limited to: ${permissions.join(', ')}. Only the tools those allow are offered; for anything else, tell the user an editor can widen the key in Settings > AI (MCP).`,
+    );
+  }
+  if (!scope.seesPrivate) {
+    out.push(
+      'This API key does not see private pages -- drafts, and pages or folders restricted to Discord roles. list_pages and search_pages leave them out, they are refused by path, and it cannot write "draft: true" or "roles".',
     );
   }
   if (folders.length > 0) {
@@ -572,7 +682,7 @@ function failure(id: Message['id'], code: number, message: string): Reply {
 }
 
 function allPermissions(scope: Scope): boolean {
-  return TOOLS.every((tool) => tool.needs.every((permission) => scope.can(permission)));
+  return MCP_PERMISSIONS.every((permission) => scope.can(permission));
 }
 
 /** Whether the key may use the tool at all; finer checks happen as it runs. */

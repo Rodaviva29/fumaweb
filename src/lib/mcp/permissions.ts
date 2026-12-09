@@ -7,10 +7,15 @@
  * `content/docs`. A key with no folders reaches the whole site. Settings and
  * GitHub are site-wide by nature, so the folders do not narrow them: a key
  * confined to a folder that may also publish still publishes everything.
+ *
+ * Private pages -- drafts, and pages or folders restricted to Discord roles
+ * -- are a permission of their own, `pages:private`. Without it a key does
+ * not see them at all, cannot touch them, and cannot make a page private.
  */
 
 export const MCP_PERMISSIONS = [
   'pages:read',
+  'pages:private',
   'pages:create',
   'pages:edit',
   'pages:move',
@@ -26,12 +31,12 @@ export type McpPermission = (typeof MCP_PERMISSIONS)[number];
 
 /** The permissions in the groups the editor shows them in. */
 export const MCP_PERMISSION_GROUPS = {
-  pages: ['pages:read', 'pages:create', 'pages:edit', 'pages:move', 'pages:delete'],
+  pages: ['pages:read', 'pages:private', 'pages:create', 'pages:edit', 'pages:move', 'pages:delete'],
   settings: ['settings:read', 'settings:edit'],
   github: ['github:read', 'github:pull', 'github:publish'],
 } as const satisfies Record<string, readonly McpPermission[]>;
 
-/** Starting points for a new key; anything else is "custom". */
+/** Starting points for a new key; anything else is "custom". Only full access sees private pages. */
 export const MCP_PRESETS = {
   read: ['pages:read', 'settings:read', 'github:read'],
   edit: ['pages:read', 'pages:create', 'pages:edit', 'pages:move', 'settings:read', 'github:read'],

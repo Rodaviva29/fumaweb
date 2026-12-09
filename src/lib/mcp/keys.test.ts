@@ -113,6 +113,22 @@ describe('MCP API keys', () => {
     expect(fs.existsSync(path.join(DATA, 'mcp-token'))).toBe(false);
   });
 
+  it('gives private pages to the keys that had full access before there was a permission for them, and to no other', () => {
+    const before = ['pages:read', 'pages:create', 'pages:edit', 'pages:move', 'pages:delete', 'settings:read', 'settings:edit', 'github:read', 'github:pull', 'github:publish'];
+    const stored = (id: string, permissions: string[]) => ({ id, name: id, token: `fmw_${id}_0123456789abcdef`, permissions, folders: [], createdAt: 1, lastUsedAt: null });
+    fs.mkdirSync(DATA, { recursive: true });
+    fs.writeFileSync(path.join(DATA, 'mcp-keys.json'), JSON.stringify({ keys: [stored('full', before), stored('reader', ['pages:read'])] }));
+
+    const [full, reader] = keys.listKeys();
+    expect(full.permissions).toEqual(FULL_GRANT.permissions);
+    expect(reader.permissions).toEqual(['pages:read']);
+    expect(JSON.parse(fs.readFileSync(path.join(DATA, 'mcp-keys.json'), 'utf8')).version).toBe(2);
+
+    // once: taking it away afterwards sticks
+    keys.updateKey(full.id, { permissions: before });
+    expect(keys.listKeys()[0].permissions).not.toContain('pages:private');
+  });
+
   it('refuses everyone, rather than starting over, when the file is broken', () => {
     fs.mkdirSync(DATA, { recursive: true });
     fs.writeFileSync(path.join(DATA, 'mcp-keys.json'), '{ "keys": [ broken');

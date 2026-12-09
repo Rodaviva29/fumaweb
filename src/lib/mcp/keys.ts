@@ -30,6 +30,16 @@ const KEYS_FILE = path.join(DATA_DIR, 'mcp-keys.json');
 /** Where the single token lived before keys had names; read once, then folded in. */
 const LEGACY_TOKEN_FILE = path.join(DATA_DIR, 'mcp-token');
 
+/**
+ * The shape of the keys file. 2 added `pages:private`: a key from before
+ * that could do everything keeps doing everything, and every other key
+ * stops seeing private pages, which it was never meant to.
+ */
+const VERSION = 2;
+
+/** Every permission there was in version 1: a key that had them all had full access. */
+const V1_FULL = FULL_GRANT.permissions.filter((permission) => permission !== 'pages:private');
+
 /** How often a key's "last used" is written: not on every request of a busy client. */
 const LAST_USED_RESOLUTION = 60_000;
 
@@ -77,7 +87,7 @@ function writeStore(keys: McpKey[]): void {
   // written beside and renamed over, so a crash mid-write cannot leave half
   // a file that locks every client out
   const temporary = `${KEYS_FILE}.${process.pid}.tmp`;
-  fs.writeFileSync(temporary, `${JSON.stringify({ keys }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
+  fs.writeFileSync(temporary, `${JSON.stringify({ version: VERSION, keys }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
   fs.renameSync(temporary, KEYS_FILE);
 }
 
@@ -115,14 +125,26 @@ function readStore(): McpKey[] {
     return migrateLegacyToken();
   }
 
+  let parsed: { version?: unknown; keys?: unknown };
   try {
-    const parsed = JSON.parse(text) as { keys?: unknown };
-    return (Array.isArray(parsed.keys) ? parsed.keys : []).map(sanitise).filter((key): key is McpKey => key !== null);
+    parsed = JSON.parse(text) as typeof parsed;
   } catch {
     // a broken file must not read as "no keys" -- the next key made would
     // overwrite it, and every other client's key with it
     throw new ContentError(`${path.relative(process.cwd(), KEYS_FILE)} cannot be read: fix it or delete it.`, 500);
   }
+
+  const keys = (Array.isArray(parsed.keys) ? parsed.keys : []).map(sanitise).filter((key): key is McpKey => key !== null);
+  if (parsed.version === VERSION) return keys;
+
+  // once, from version 1: full access stays full, private pages included
+  const upgraded = keys.map((key) =>
+    V1_FULL.every((permission) => key.permissions.includes(permission))
+      ? { ...key, permissions: normalisePermissions([...key.permissions, 'pages:private']) }
+      : key,
+  );
+  writeStore(upgraded);
+  return upgraded;
 }
 
 function envToken(): string | null {

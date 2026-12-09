@@ -1,10 +1,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const { handleMessage } = await import('./server');
 const { CONTENT_DIR } = await import('@/lib/editor/content');
-const { FULL_GRANT, MCP_PRESETS } = await import('./permissions');
+const { FULL_GRANT, MCP_PERMISSIONS, MCP_PRESETS } = await import('./permissions');
 
 type Grant = typeof FULL_GRANT;
 
@@ -183,5 +183,97 @@ describe('what an API key may do', () => {
     await expect(fs.access(path.join(CONTENT_DIR, `${DIR}/moved.mdx`))).rejects.toThrow();
     await expect(fs.access(path.join(CONTENT_DIR, 'at-the-root.mdx'))).rejects.toThrow();
     expect(await fs.readFile(path.join(CONTENT_DIR, `${DIR}/outside.mdx`), 'utf8')).toBe(MDX);
+  });
+});
+
+describe('private pages and drafts', () => {
+  const P = `${DIR}/privacy`;
+  const ROLE = '123456789012345678';
+  const noPrivate: Grant = { permissions: MCP_PERMISSIONS.filter((permission) => permission !== 'pages:private'), folders: [] };
+  const page = (frontmatter: string) => `---\ntitle: T\n${frontmatter}---\n\nThe word is quokka.\n`;
+
+  const files: Record<string, string> = {
+    'public.mdx': page(''),
+    'draft.mdx': page('draft: true\n'),
+    'members.mdx': page(`roles: ["${ROLE}"]\n`),
+    'vault/meta.json': JSON.stringify({ title: 'Vault', roles: [ROLE] }),
+    'vault/inside.mdx': page(''),
+    'mixed/open.mdx': page(''),
+    'mixed/hidden.mdx': page(`roles: ["${ROLE}"]\n`),
+  };
+
+  beforeAll(async () => {
+    for (const [name, text] of Object.entries(files)) {
+      await fs.mkdir(path.dirname(path.join(CONTENT_DIR, P, name)), { recursive: true });
+      await fs.writeFile(path.join(CONTENT_DIR, P, name), text);
+    }
+  });
+
+  const read = (name: string) => fs.readFile(path.join(CONTENT_DIR, P, name), 'utf8');
+
+  it('keeps them out of sight of a key without pages:private', async () => {
+    const listed = (await call('list_pages', {}, noPrivate)).content[0].text;
+    expect(listed).toContain(`${P}/public.mdx`);
+    expect(listed).toContain(`${P}/mixed/open.mdx`);
+    for (const name of ['draft.mdx', 'members.mdx', 'vault/inside.mdx', 'mixed/hidden.mdx']) expect(listed).not.toContain(`${P}/${name}`);
+
+    const found = (await call('search_pages', { query: 'quokka' }, noPrivate)).content[0].text;
+    expect(found).toContain(`${P}/public.mdx`);
+    expect(found).not.toContain('members.mdx');
+    expect(found).not.toContain('vault/inside.mdx');
+    expect(found).not.toContain('draft.mdx');
+
+    for (const name of ['draft.mdx', 'members.mdx', 'vault/inside.mdx', 'mixed/hidden.mdx']) {
+      const result = await call('read_page', { path: `${P}/${name}` }, noPrivate);
+      expect(result.isError, name).toBe(true);
+      expect(result.content[0].text).toContain('pages:private');
+    }
+    expect((await call('read_folder_meta', { dir: `${P}/vault` }, noPrivate)).isError).toBe(true);
+    expect((await call('read_page', { path: `${P}/public.mdx` }, noPrivate)).content[0].text).toBe(files['public.mdx']);
+  });
+
+  it('does not let it change them, put anything where it would be private, or make anything private', async () => {
+    for (const [name, args] of [
+      ['write_page', { path: `${P}/members.mdx`, mdx: page('') }],
+      ['write_page', { path: `${P}/vault/new.mdx`, mdx: page('') }],
+      ['write_page', { path: `${P}/public.mdx`, mdx: page('draft: true\n') }],
+      ['write_page', { path: `${P}/public.mdx`, mdx: page(`roles: ["${ROLE}"]\n`) }],
+      ['create_page', { dir: `${P}/vault`, name: 'Sneaky' }],
+      ['create_folder', { dir: `${P}/vault`, name: 'sub' }],
+      ['translate_page', { path: `${P}/members.mdx`, locale: 'en' }],
+      ['delete_page', { path: `${P}/draft.mdx` }],
+      ['move_page', { from: `${P}/mixed`, to: `${P}/elsewhere` }],
+      ['move_page', { from: `${P}/public.mdx`, to: `${P}/vault/public.mdx` }],
+      ['write_folder_meta', { dir: `${P}/vault`, meta: { title: 'Open now' } }],
+      ['write_folder_meta', { dir: `${P}/mixed`, meta: { title: 'Mixed', roles: [ROLE] } }],
+    ] as const) {
+      const result = await call(name, args, noPrivate);
+      expect(result.isError, `${name} ${JSON.stringify(args)}`).toBe(true);
+      expect(result.content[0].text).toContain('pages:private');
+    }
+
+    for (const name of Object.keys(files)) expect(await read(name), name).toBe(files[name]);
+    await expect(fs.access(path.join(CONTENT_DIR, P, 'elsewhere'))).rejects.toThrow();
+
+    // the public pages are its to change as before
+    expect((await call('write_page', { path: `${P}/mixed/open.mdx`, mdx: page('description: Changed\n') }, noPrivate)).isError).toBeUndefined();
+  });
+
+  it('shows a key with pages:private everything, marked, and tells it so', async () => {
+    const listed = JSON.parse((await call('list_pages', {})).content[0].text) as { path: string; draft?: boolean; restricted?: boolean }[];
+    const facts = (name: string) => listed.find((entry) => entry.path === `${P}/${name}`);
+
+    expect(facts('public.mdx')).toBeDefined();
+    expect(facts('public.mdx')?.restricted).toBeUndefined();
+    expect(facts('draft.mdx')).toMatchObject({ draft: true });
+    expect(facts('members.mdx')).toMatchObject({ restricted: true });
+    expect(facts('vault/inside.mdx')).toMatchObject({ restricted: true });
+
+    expect((await call('read_page', { path: `${P}/members.mdx` })).content[0].text).toBe(files['members.mdx']);
+    expect((await call('search_pages', { query: 'quokka' })).content[0].text).toContain('"restricted": true');
+
+    expect(await instructionsFor(FULL_GRANT)).toContain('Some pages are private');
+    expect(await instructionsFor(noPrivate)).toContain('does not see private pages');
+    expect(await instructionsFor(noPrivate)).not.toContain('Some pages are private');
   });
 });
