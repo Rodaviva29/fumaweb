@@ -1,0 +1,115 @@
+name: CI
+
+# The checks a change has to pass, run on GitHub as they are run locally:
+#
+# - `check`: the type check, the unit tests (every page in content/docs
+#   round-tripped byte for byte among them) and the production build
+# - `smoke`: `pnpm smoke`, a real Chrome driven through the editor against
+#   the dev server, asserting what lands on disk
+#
+# Also called by `fumadocs-update.yml` with the branch it just updated, which
+# is how a new Fumadocs gets the same checks before anyone looks at it.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: The branch or commit to check
+        type: string
+        required: true
+
+concurrency:
+  group: ci-${{ inputs.ref || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # the same pnpm the Dockerfile pins, so the lockfile is read by the pnpm that wrote it
+  PNPM_VERSION: 10.13.1
+  NODE_VERSION: 22
+
+jobs:
+  check:
+    name: Types, tests and build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Type check
+        run: pnpm types:check
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Production build
+        run: pnpm build
+
+  smoke:
+    name: Editor smoke test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # No sign-in is configured, so on localhost the editor is open, which
+      # is what the smoke test drives.
+      - name: Start the dev server
+        run: |
+          nohup pnpm dev > "$RUNNER_TEMP/dev.log" 2>&1 &
+          for i in $(seq 1 90); do
+            curl -fs -o /dev/null http://localhost:3000/ && break
+            sleep 2
+          done
+          # The first request of each route compiles it. Asked for once here,
+          # so the smoke test's timeouts measure the editor, not the compiler.
+          for path in / /docs /docs/components /editor /api/editor/tree /api/editor/config; do
+            curl -s -o /dev/null --max-time 120 "http://localhost:3000$path" || true
+          done
+
+      - name: Smoke test
+        env:
+          # the runner's Chrome, so the test downloads no browser
+          SMOKE_CHANNEL: chrome
+        run: pnpm smoke
+
+      - name: Keep the screenshots and the server log
+        if: failure()
+        run: mkdir -p .smoke && cp "$RUNNER_TEMP/dev.log" .smoke/dev.log
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: smoke
+          path: .smoke/
+          retention-days: 7

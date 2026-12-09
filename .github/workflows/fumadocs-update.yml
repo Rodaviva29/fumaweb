@@ -1,0 +1,142 @@
+name: Fumadocs update
+
+# Fumadocs releases often, and its three packages move together:
+# @fumadocs/base-ui requires the fumadocs-core of its own version, exactly.
+# Dependabot cannot do this one. The UI package is installed under the alias
+# `fumadocs-ui`, the import path Fumadocs pages use, and Dependabot skips
+# aliased dependencies: it would bump fumadocs-core alone and break the
+# install. So once a week this workflow
+#
+#   1. asks npm for the latest fumadocs-core, @fumadocs/base-ui and
+#      @fumadocs/local-md
+#   2. updates all three together, on a branch `fumadocs/<version>`
+#   3. runs the CI checks (`ci.yml`) on that branch
+#   4. opens a pull request saying how they went. Where the repository does
+#      not let workflows open pull requests, it opens an issue instead, with
+#      the link that opens the pull request in one click.
+#
+# Run it by hand from the Actions tab to check now.
+
+on:
+  schedule:
+    - cron: '17 6 * * 1' # Mondays, 06:17 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: fumadocs-update
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: Look for a newer Fumadocs
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      branch: ${{ steps.bump.outputs.branch }}
+      summary: ${{ steps.bump.outputs.summary }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.13.1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Update, if there is anything to update
+        id: bump
+        run: |
+          installed_core=$(node -p "require('./package.json').dependencies['fumadocs-core']")
+          installed_md=$(node -p "require('./package.json').dependencies['@fumadocs/local-md'].replace(/^[\^~]/, '')")
+          core=$(npm view fumadocs-core version)
+          ui=$(npm view @fumadocs/base-ui version)
+          md=$(npm view @fumadocs/local-md version)
+          echo "installed: fumadocs-core $installed_core, @fumadocs/local-md $installed_md"
+          echo "on npm:    fumadocs-core $core, @fumadocs/base-ui $ui, @fumadocs/local-md $md"
+
+          if [ "$core" != "$ui" ]; then
+            echo "::notice::fumadocs-core $core and @fumadocs/base-ui $ui are not out together yet; next week."
+            exit 0
+          fi
+          if [ "$core" = "$installed_core" ] && [ "$md" = "$installed_md" ]; then
+            echo "Fumadocs is up to date."
+            exit 0
+          fi
+
+          branch="fumadocs/$core"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "::notice::$branch is already waiting to be merged."
+            exit 0
+          fi
+
+          pnpm install --frozen-lockfile
+          pnpm add "fumadocs-core@$core" "fumadocs-ui@npm:@fumadocs/base-ui@$core" "@fumadocs/local-md@^$md"
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git commit -am "chore: Fumadocs $core, @fumadocs/local-md $md"
+          git push origin "$branch"
+
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "summary=fumadocs-core and @fumadocs/base-ui $installed_core -> $core, @fumadocs/local-md $installed_md -> $md" >> "$GITHUB_OUTPUT"
+
+  checks:
+    name: Checks
+    needs: update
+    if: needs.update.outputs.branch != ''
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.update.outputs.branch }}
+
+  report:
+    name: Open the pull request
+    needs: [update, checks]
+    if: always() && needs.update.outputs.branch != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ needs.update.outputs.branch }}
+          SUMMARY: ${{ needs.update.outputs.summary }}
+          RESULT: ${{ needs.checks.result }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          base=$(gh repo view "$GITHUB_REPOSITORY" --json defaultBranchRef --jq .defaultBranchRef.name)
+          title="Fumadocs ${BRANCH#fumadocs/}"
+
+          if [ "$RESULT" = success ]; then
+            verdict="The checks pass: types, unit tests, the production build and the editor smoke test."
+          else
+            verdict="The checks do not pass ($RESULT). The run says which one, and what to change before merging."
+          fi
+
+          body="$SUMMARY
+
+          $verdict
+
+          Run: $RUN
+
+          The checks do not look at the page: open the site and the editor once before merging. \"Updating Fumadocs\" in the README lists what leans on Fumadocs' internals."
+
+          if gh pr create --repo "$GITHUB_REPOSITORY" --base "$base" --head "$BRANCH" --title "$title" --body "$body"; then
+            exit 0
+          fi
+
+          compare="${{ github.server_url }}/${{ github.repository }}/compare/$base...$BRANCH?expand=1"
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title is ready to merge" --body "$body
+
+          This repository does not let workflows open pull requests, so the pull request opens from here: $compare
+
+          Settings > Actions > General > \"Allow GitHub Actions to create and approve pull requests\" lets this workflow open it itself."
