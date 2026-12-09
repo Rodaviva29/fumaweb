@@ -11,6 +11,7 @@ Write docs the way you would in GitBook or Mintlify, and keep them as plain MDX 
 [![Tiptap 3](https://img.shields.io/badge/Tiptap-3-1a1a1a)](https://tiptap.dev)
 [![Node ≥ 22.5](https://img.shields.io/badge/Node-%E2%89%A5%2022.5-5fa04e?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![Docker](https://img.shields.io/badge/Docker-ready-2496ed?logo=docker&logoColor=white)](#deploying-with-docker)
+[![CI](https://github.com/Rodaviva29/fumaweb/actions/workflows/ci.yml/badge.svg)](https://github.com/Rodaviva29/fumaweb/actions/workflows/ci.yml)
 [![Docker image](https://github.com/Rodaviva29/fumaweb/actions/workflows/docker.yml/badge.svg)](https://github.com/Rodaviva29/fumaweb/actions/workflows/docker.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-a42e2b)](LICENSE)
 
@@ -461,6 +462,45 @@ it changes nothing. That is enforced rather than hoped for:
   than losing the prop.
 - `src/editor/mdx/content-files.test.ts` round-trips **every file in
   `content/docs`** and fails if a single byte changes.
+
+### Updating Fumadocs
+
+Fumadocs is most of the site: the layout, the sidebar, search, the
+components, and `@fumadocs/local-md` reading the pages from disk. Its three
+packages are pinned and move together: `@fumadocs/base-ui`, installed as
+`fumadocs-ui` because that is the path Fumadocs pages import from, requires
+the `fumadocs-core` of its own version, exactly.
+
+- **Every Monday**, [`fumadocs-update.yml`](.github/workflows/fumadocs-update.yml)
+  asks npm for newer versions, updates all three on a `fumadocs/<version>`
+  branch, runs CI on it and opens a pull request saying how the checks went.
+  Run it from the Actions tab to check now. Where workflows may not open pull
+  requests, it opens an issue with the link to open one instead.
+- **Dependabot** keeps every other dependency and the workflows' actions up
+  to date, one pull request a week. It leaves Fumadocs alone: it skips
+  aliased packages, and would update `fumadocs-core` without its UI.
+- **[CI](.github/workflows/ci.yml)** runs the type check, the unit tests, the
+  production build and the editor smoke test on every push and pull request.
+
+By hand, it is the same three packages at once:
+
+```bash
+pnpm add fumadocs-core@16.x.y "fumadocs-ui@npm:@fumadocs/base-ui@16.x.y" "@fumadocs/local-md@^0.x.y"
+pnpm types:check && pnpm test && pnpm build
+pnpm dev            # then, in another terminal: pnpm smoke
+```
+
+The checks catch type and build errors, interface text Fumadocs renamed (the
+strings test reads the keys out of the installed package), and any change to
+how a page is read or saved. They cannot see the page, so look at the site
+and the editor once before merging. What leans on Fumadocs' internals:
+
+- CSS in `src/app/global.css` aimed at Fumadocs' markup: `#nd-nav`,
+  `#nd-subnav`, `#nd-page`, `--fd-header-height`, the sidebar's stacking and
+  the image viewer's `[data-ramka-trigger]`.
+- `fileTitle()` in `src/lib/shared.ts` copies Fumadocs' rule for naming an
+  untitled page, and the `untitledPages` and `withoutDrafts` plugins in
+  `src/lib/source.ts` read the page data `@fumadocs/local-md` produces.
 
 ### Teaching it a new component
 

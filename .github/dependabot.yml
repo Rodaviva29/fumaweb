@@ -1,0 +1,31 @@
+version: 2
+
+updates:
+  # Everything but Fumadocs, which `.github/workflows/fumadocs-update.yml`
+  # updates: its three packages move together, and Dependabot skips the
+  # alias `fumadocs-ui` is installed under, so it would bump fumadocs-core
+  # alone and break the install.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: fumadocs-core
+      - dependency-name: fumadocs-ui
+      - dependency-name: '@fumadocs/*'
+    groups:
+      # one pull request for the week's minor and patch releases; a major
+      # release gets one of its own
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ['*']
