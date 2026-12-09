@@ -1,6 +1,7 @@
 import { Accordion, Accordions } from 'fumadocs-ui/components/accordion';
 import { Callout } from 'fumadocs-ui/components/callout';
 import { File, Files, Folder } from 'fumadocs-ui/components/files';
+import { ImageZoom } from 'fumadocs-ui/components/image-zoom';
 import { Step, Steps } from 'fumadocs-ui/components/steps';
 import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
 import { TypeTable } from 'fumadocs-ui/components/type-table';
@@ -175,6 +176,39 @@ function Align({ to, children }: { to?: string; children?: ReactNode }) {
     >
       {children}
     </div>
+  );
+}
+
+/**
+ * A picture that opens in the image viewer on a click: zoom, its caption, and
+ * the page's other pictures beside it (see `Lightbox` around the page body).
+ *
+ * The viewer is given the picture this file already draws rather than
+ * drawing its own: Fumadocs' would be `next/image`, with every problem the
+ * comment on `Image` describes. A picture inside a link, marked by
+ * `remarkLinkedImages`, is left as it is: it is the link's button.
+ */
+export function ZoomableImage(props: ComponentProps<'img'> & { 'data-linked'?: unknown }) {
+  const { 'data-linked': linked, ...rest } = props;
+  const picture = <Image {...rest} />;
+  if (linked) return picture;
+
+  const src = typeof rest.src === 'string' ? rest.src : '';
+  if (!src) return picture;
+
+  // the full size, where it is known, so the viewer opens at the right shape
+  const size = assetSize(src);
+
+  return (
+    <ImageZoom
+      src={src}
+      alt={rest.alt ?? ''}
+      title={rest.title}
+      width={size?.width}
+      height={size?.height}
+    >
+      {picture}
+    </ImageZoom>
   );
 }
 

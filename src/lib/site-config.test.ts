@@ -319,3 +319,12 @@ describe('access roles', () => {
     expect(access.roles).toEqual([{ id: '112233445566778899', name: 'First' }]);
   });
 });
+
+describe('page pictures', () => {
+  it('opens pictures in the viewer unless turned off', () => {
+    expect(normalise({}).images).toEqual({ zoom: true });
+    expect(normalise({ images: { zoom: false } }).images).toEqual({ zoom: false });
+    // not a switch, so the default
+    expect(normalise({ images: { zoom: 'no' } }).images).toEqual({ zoom: true });
+  });
+});

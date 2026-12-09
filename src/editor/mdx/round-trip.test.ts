@@ -563,3 +563,42 @@ describe("GitBook's coloured <mark>", () => {
     );
   });
 });
+
+describe('soft line breaks', () => {
+  /** The inline nodes of the first paragraph, by type. */
+  function inlineTypes(source: string): string[] {
+    const { doc } = mdxToDocument(source);
+    const paragraph = doc.content?.find((node) => node.type === 'paragraph');
+    return (paragraph?.content ?? []).map((node) => node.type);
+  }
+
+  it('keeps a paragraph wrapped over two lines as a node of its own', () => {
+    // a `\n` left inside the text became a hard break once somebody typed
+    // beside it in the browser, and saved with a backslash it never had
+    expect(inlineTypes('One line\nand the next.\n')).toEqual(['text', 'softBreak', 'text']);
+    expect(roundTrip('One line\nand the next.\n')).toBe('One line\nand the next.\n');
+  });
+
+  it('tells it apart from a hard break', () => {
+    expect(inlineTypes('One line\\\nand the next.\n')).toEqual(['text', 'hardBreak', 'text']);
+    expect(roundTrip('One line\\\nand the next.\n')).toBe('One line\\\nand the next.\n');
+  });
+
+  it('stays inside the marks around it', () => {
+    const { doc } = mdxToDocument('**bold over\ntwo lines** and [a link\nthat wraps](/docs).\n');
+    const paragraph = doc.content?.find((node) => node.type === 'paragraph');
+    const breaks = (paragraph?.content ?? []).filter((node) => node.type === 'softBreak');
+    expect(breaks.map((node) => node.marks?.[0]?.type)).toEqual(['bold', 'link']);
+
+    expect(expectStable('**bold over\ntwo lines** and [a link\nthat wraps](/docs).\n')).toBe(
+      '**bold over\ntwo lines** and [a link\nthat wraps](/docs).\n',
+    );
+  });
+
+  it('keeps the escaping a line start needs', () => {
+    // a line that would start a list, a heading or a quote is escaped, and
+    // stays escaped through the round trip
+    const source = 'Price is 10\n\\- not a list, and\n\\# not a heading.\n';
+    expect(expectStable(source)).toBe(source);
+  });
+});

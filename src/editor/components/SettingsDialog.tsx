@@ -941,6 +941,15 @@ function PagesTab({ draft, patch }: TabProps) {
       />
     </Section>
 
+    <Section title={t.images} hint={t.imagesHint}>
+      <Toggle
+        label={t.zoomImages}
+        hint={t.zoomImagesHint}
+        checked={draft.images.zoom}
+        onChange={(zoom) => patch({ images: { ...draft.images, zoom } })}
+      />
+    </Section>
+
     <Section title={t.notFound} hint={t.notFoundHint}>
       <Field label={t.notFoundCss} hint={t.notFoundCssHint}>
         <CodeArea

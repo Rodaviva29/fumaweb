@@ -188,6 +188,7 @@ const en = {
         word Frontmatter: it names the MDX construct, like `meta.json`. */
     frontmatter: {
       titlePlaceholder: 'Page title',
+      untitled: (name: string) => `${name} (from the file name)`,
       descriptionPlaceholder: 'Short description, shown under the title and in search',
       iconHint: 'Shown beside the page in the sidebar',
       fullHint: 'Hide the table of contents and use the full width',
@@ -739,6 +740,11 @@ const en = {
         'View as Markdown, open in an AI chat, and Edit on GitHub when a repository is set.',
       note: 'Reading time and the last-updated date stay on the page either way.',
       sidebar: 'Sidebar',
+      images: 'Pictures',
+      imagesHint: 'The pictures in a docs page.',
+      zoomImages: 'Open pictures in a viewer',
+      zoomImagesHint:
+        'A click opens the picture with zoom, its caption and the other pictures of the page. A picture inside a link stays a link.',
       sidebarHint: 'The list of pages beside every docs page.',
       openFolders: 'Every folder open',
       openFoldersHint:
@@ -1205,6 +1211,7 @@ const ptBr: Strings = {
 
     frontmatter: {
       titlePlaceholder: 'Título da página',
+      untitled: (name: string) => `${name} (do nome do arquivo)`,
       descriptionPlaceholder: 'Descrição curta, mostrada sob o título e na busca',
       iconHint: 'Aparece ao lado da página na barra lateral',
       fullHint: 'Esconder o índice e usar a largura toda',
@@ -1721,6 +1728,11 @@ const ptBr: Strings = {
         'Ver como Markdown, abrir num chat de IA e Editar no GitHub quando houver um repositório configurado.',
       note: 'O tempo de leitura e a data de atualização continuam na página de qualquer forma.',
       sidebar: 'Barra lateral',
+      images: 'Imagens',
+      imagesHint: 'As imagens de uma página da documentação.',
+      zoomImages: 'Abrir as imagens num visualizador',
+      zoomImagesHint:
+        'Um clique abre a imagem com zoom, a legenda e as outras imagens da página. Uma imagem dentro de um link continua a ser um link.',
       sidebarHint: 'A lista de páginas ao lado de cada página da documentação.',
       openFolders: 'Todas as pastas abertas',
       openFoldersHint:
@@ -2088,7 +2100,6 @@ const FUMADOCS_TEXT: Record<Locale, Record<string, string>> = {
     // strings are here so turning it on is not a half-translated menu)
     'Language(language switcher)': 'Idioma',
     'Choose a language(language switcher)': 'Escolha um idioma',
-    'Choose a language(language switcher)(aria-label)': 'Escolha um idioma',
 
     // header and shell
     'Toggle Menu(home layout header)(aria-label)': 'Alternar o menu',
@@ -2110,10 +2121,16 @@ const FUMADOCS_TEXT: Record<Locale, Record<string, string>> = {
     'Copied Anchor Link(heading anchor)(aria-label)': 'Link da seção copiado',
     'Copy Link(accordion)(aria-label)': 'Copiar o link',
     'Copied Link(accordion)(aria-label)': 'Link copiado',
+    // the image viewer, on ramka since fumadocs-ui 16.19.11
     'Image Viewer(image zoom)(aria-label)': 'Visualizador de imagem',
     'Close(image zoom)(aria-label)': 'Fechar',
-    'Previous Image(image zoom)(aria-label)': 'Imagem anterior',
-    'Next Image(image zoom)(aria-label)': 'Próxima imagem',
+    'Zoom In(image zoom)(aria-label)': 'Aproximar',
+    'Zoom Out(image zoom)(aria-label)': 'Afastar',
+    'Images(image zoom)(aria-label)': 'Imagens',
+    'Image Thumbnails(image zoom)(aria-label)': 'Miniaturas das imagens',
+    'carousel(image zoom)(aria-roledescription)': 'carrossel',
+    'slide(image zoom)(aria-roledescription)': 'slide',
+    '{index} of {total}(image zoom)': '{index} de {total}',
     'Prop(type table)': 'Propriedade',
     'Type(type table)': 'Tipo',
     'Default(type table)': 'Padrão',

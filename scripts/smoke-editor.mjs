@@ -784,7 +784,9 @@ async function main() {
   await page.locator('summary:has-text("Frontmatter"), button:has-text("Frontmatter")').first().click();
   await page.waitForTimeout(400);
 
-  const iconTrigger = page.locator('button[aria-haspopup="dialog"]').first();
+  // its own attribute: the toolbar's colour buttons open dialogs too, and
+  // come first in the page
+  const iconTrigger = page.locator('button[data-icon-picker]');
   await iconTrigger.click();
   await page.waitForSelector('[role="dialog"][aria-label="Pick an icon"]', { timeout: 10000 });
   await page.waitForFunction(

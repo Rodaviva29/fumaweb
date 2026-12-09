@@ -18,6 +18,35 @@ interface Node {
  * `Mark` component, with the two colours the style held and nothing else.
  * The file itself is untouched.
  */
+/**
+ * Marks a Markdown picture that sits inside a link, `[![alt](src)](href)`.
+ *
+ * Such a picture is a button for the link around it -- a badge, a banner --
+ * and has to stay one: the image viewer would otherwise open over the click,
+ * and the link would be the second thing to happen. A component rendering a
+ * picture cannot see what is around it, so the mark is put on at compile
+ * time, as `data-linked` on the image.
+ */
+export function remarkLinkedImages() {
+  return (tree: Node) => {
+    const visit = (node: Node, linked: boolean) => {
+      const inLink = linked || node.type === 'link' || node.type === 'linkReference';
+
+      if (inLink && (node.type === 'image' || node.type === 'imageReference')) {
+        const data = (node as Node & { data?: { hProperties?: Record<string, unknown> } }).data ?? {};
+        (node as Node & { data?: unknown }).data = {
+          ...data,
+          hProperties: { ...data.hProperties, dataLinked: true },
+        };
+      }
+
+      for (const child of node.children ?? []) visit(child, inLink);
+    };
+
+    visit(tree, false);
+  };
+}
+
 export function remarkMarkStyle() {
   return (tree: Node) => {
     const visit = (node: Node) => {

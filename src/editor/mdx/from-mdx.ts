@@ -570,7 +570,7 @@ function convertInline(
   for (const node of nodes) {
     switch (node.type) {
       case 'text':
-        if (node.value) out.push(withMarks({ type: 'text', text: node.value }, marks));
+        out.push(...textWithBreaks(node.value, marks));
         break;
 
       case 'strong':
@@ -753,6 +753,23 @@ function convertHtmlInline(node: JsxElement, marks: TiptapMark[]): TiptapNode[] 
 
 function addMark(marks: TiptapMark[], mark: TiptapMark): TiptapMark[] {
   return [...marks, mark];
+}
+
+/**
+ * Text, with each newline in it -- a paragraph wrapped over lines in the
+ * source -- as a `softBreak` of its own rather than a character of the text.
+ * Left in the text, the browser turned it into a hard break the moment
+ * somebody typed beside it. See `extensions/soft-break.ts`.
+ */
+function textWithBreaks(value: string, marks: TiptapMark[]): TiptapNode[] {
+  const out: TiptapNode[] = [];
+
+  value.split('\n').forEach((line, index) => {
+    if (index > 0) out.push(withMarks({ type: 'softBreak' }, marks));
+    if (line) out.push(withMarks({ type: 'text', text: line }, marks));
+  });
+
+  return out;
 }
 
 function withMarks(node: TiptapNode, marks: TiptapMark[]): TiptapNode {

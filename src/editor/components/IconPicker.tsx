@@ -114,6 +114,9 @@ export function IconPicker({
           onClick={() => setOpen((value) => !value)}
           aria-haspopup="dialog"
           aria-expanded={open}
+          // the toolbar's colour buttons open dialogs too; this is the one
+          // the smoke test means
+          data-icon-picker=""
           className={cn(
             'flex min-w-0 flex-1 items-center gap-2 rounded-md border border-fd-border bg-fd-background px-2 py-1 text-start outline-none transition-colors',
             'hover:bg-fd-accent/50',

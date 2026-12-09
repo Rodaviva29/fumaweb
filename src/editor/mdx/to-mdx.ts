@@ -429,6 +429,27 @@ function inlineToMdast(nodes: TiptapNode[], depth = 0, html = false): PhrasingCo
     index = end;
   }
 
+  return joinText(out);
+}
+
+/**
+ * Neighbouring text nodes as one, the way the parser handed them over. A
+ * soft break comes back as a text node of its own, a newline; serialised
+ * apart, the line after it would lose the escaping a line start needs, and a
+ * bold run wrapped over two lines would not be the one run it was read as.
+ */
+function joinText(nodes: PhrasingContent[]): PhrasingContent[] {
+  const out: PhrasingContent[] = [];
+
+  for (const node of nodes) {
+    const previous = out[out.length - 1];
+    if (node.type === 'text' && previous?.type === 'text') {
+      out[out.length - 1] = { ...previous, value: previous.value + node.value };
+    } else {
+      out.push(node);
+    }
+  }
+
   return out;
 }
 
@@ -520,6 +541,10 @@ function leafToMdast(node: TiptapNode, html = false): PhrasingContent[] {
     case 'hardBreak':
       // a Markdown break is a trailing backslash, which inside HTML is text
       return html ? [element('br', [], [])] : [{ type: 'break' }];
+
+    case 'softBreak':
+      // the newline it was read from, joined into the text around it
+      return [{ type: 'text', value: '\n' }];
 
     case 'image':
       return [
