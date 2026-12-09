@@ -21,7 +21,7 @@ function publishedLocales(): { locales: string[]; defaultLocale: string } {
 }
 
 /** `essencial.en.mdx` -> `{ key: 'essencial', locale: 'en', extension: '.mdx' }`. */
-function pageLanguage(fileName: string): { key: string; locale: string; extension: string } {
+export function pageLanguage(fileName: string): { key: string; locale: string; extension: string } {
   const extension = path.extname(fileName);
   const { locales, defaultLocale } = publishedLocales();
   return { ...splitLocale(path.basename(fileName, extension), locales, defaultLocale), extension };
@@ -299,12 +299,25 @@ export async function readTree(baseUrl = '/docs', indexUrl = baseUrl): Promise<T
   return readDirectory(CONTENT_DIR, baseUrl, indexUrl);
 }
 
+/**
+ * For `.catch`: `fallback` when the file or folder no longer exists, which
+ * happens when it is deleted or moved while the tree is being read. Any
+ * other failure still throws.
+ */
+function ifVanished<T>(fallback: T): (error: unknown) => T {
+  return (error) => {
+    if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return fallback;
+    throw error;
+  };
+}
+
 async function readDirectory(
   dir: string,
   baseUrl: string,
   indexUrl: string,
 ): Promise<TreeEntry[]> {
-  const dirents = await fs.readdir(dir, { withFileTypes: true });
+  // a folder removed between being listed and being read is simply gone
+  const dirents = await fs.readdir(dir, { withFileTypes: true }).catch(ifVanished([]));
   const entries: TreeEntry[] = [];
 
   for (const dirent of dirents) {
@@ -345,7 +358,9 @@ async function readDirectory(
 
     if (!isPageFile(dirent.name)) continue;
 
-    const source = await fs.readFile(absolute, 'utf8');
+    // as is a page deleted or renamed while the tree is read
+    const source = await fs.readFile(absolute, 'utf8').catch(ifVanished(null));
+    if (source === null) continue;
     const summary = readFrontmatterSummary(source);
     const language = pageLanguage(dirent.name);
 

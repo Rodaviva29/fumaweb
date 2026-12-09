@@ -789,9 +789,9 @@ const en = {
         full: 'Full access',
       },
       presetHints: {
-        read: 'Reads pages and settings, changes nothing.',
-        edit: 'Reads, creates, edits and moves pages. Does not delete, change settings or publish.',
-        full: 'Everything the editor can do.',
+        read: 'Reads the public pages and the settings, changes nothing.',
+        edit: 'Reads, creates, edits and moves the public pages. Does not delete, change settings or publish.',
+        full: 'Everything the editor can do, private pages and drafts included.',
       },
       custom: 'Custom',
       groups: {
@@ -801,6 +801,10 @@ const en = {
       },
       permissions: {
         'pages:read': { label: 'Read', hint: 'List, read and search the pages, and read folder settings.' },
+        'pages:private': {
+          label: 'Private pages and drafts',
+          hint: 'Pages and folders restricted to Discord roles, and drafts. Without it the key does not see them, cannot touch them and cannot make anything private.',
+        },
         'pages:create': { label: 'Create', hint: 'New pages, folders and translations.' },
         'pages:edit': { label: 'Edit', hint: 'Rewrite pages, and folder settings: title, order, roles.' },
         'pages:move': { label: 'Move and rename', hint: 'Pages and folders.' },
@@ -1723,9 +1727,9 @@ const ptBr: Strings = {
         full: 'Acesso total',
       },
       presetHints: {
-        read: 'Lê páginas e configurações, não muda nada.',
-        edit: 'Lê, cria, edita e move páginas. Não apaga, não muda configurações nem publica.',
-        full: 'Tudo o que o editor faz.',
+        read: 'Lê as páginas públicas e as configurações, não muda nada.',
+        edit: 'Lê, cria, edita e move as páginas públicas. Não apaga, não muda configurações nem publica.',
+        full: 'Tudo o que o editor faz, páginas privadas e rascunhos incluídos.',
       },
       custom: 'Personalizado',
       groups: {
@@ -1735,6 +1739,10 @@ const ptBr: Strings = {
       },
       permissions: {
         'pages:read': { label: 'Ver', hint: 'Listar, ler e pesquisar as páginas, e ler as configurações das pastas.' },
+        'pages:private': {
+          label: 'Páginas privadas e rascunhos',
+          hint: 'Páginas e pastas restritas a cargos do Discord, e rascunhos. Sem isto a chave não as vê, não mexe nelas e não pode tornar nada privado.',
+        },
         'pages:create': { label: 'Criar', hint: 'Páginas, pastas e traduções novas.' },
         'pages:edit': { label: 'Editar', hint: 'Reescrever páginas, e as configurações das pastas: título, ordem, cargos.' },
         'pages:move': { label: 'Mover e renomear', hint: 'Páginas e pastas.' },
