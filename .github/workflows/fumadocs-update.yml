@@ -45,10 +45,11 @@ jobs:
         with:
           version: 10.13.1
 
+      # No pnpm cache: most weeks there is nothing to install, and a cache
+      # step whose store was never created fails the job on its way out.
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: pnpm
 
       - name: Update, if there is anything to update
         id: bump
