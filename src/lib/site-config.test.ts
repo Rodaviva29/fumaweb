@@ -106,6 +106,12 @@ describe('navbar links', () => {
     expect(links).toEqual([{ text: 'Guides', url: '/guides', style: 'link', color: '' }]);
   });
 
+  it('puts the buttons beside the name unless told the end of the bar, and reads anything else as beside the name', () => {
+    expect(normalise({}).navigation.buttonSide).toBe('start');
+    expect(normalise({ navigation: { buttonSide: 'end' } }).navigation.buttonSide).toBe('end');
+    expect(normalise({ navigation: { buttonSide: 'middle' } }).navigation.buttonSide).toBe('start');
+  });
+
   it('keeps a button style and its colour, and rejects an unknown style', () => {
     const { links } = normalise({
       navigation: {

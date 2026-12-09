@@ -4,6 +4,7 @@ import { CustomCss } from '@/components/site/custom-css';
 import { MaintenanceGate } from '@/components/site/maintenance';
 import { NotFoundScreen, type NotFoundSection } from '@/components/site/not-found-screen';
 import { SiteFooter } from '@/components/site/site-footer';
+import { siteStrings } from '@/lib/interface-text';
 import { baseOptions } from '@/lib/layout.shared';
 import { readSiteConfig } from '@/lib/site-config';
 import { strings } from '@/lib/strings';
@@ -63,7 +64,14 @@ export default async function NotFound() {
         {/* inside the gate: during maintenance the notice replaces this page,
             and its own CSS is the one that should apply */}
         <CustomCss css={config.notFound.css} />
-        <NotFoundScreen defaultLocale={config.i18n.defaultLocale} sections={sections} />
+        <NotFoundScreen
+          defaultLocale={config.i18n.defaultLocale}
+          sections={sections}
+          // per language, with what Settings gives: the screen picks by URL
+          searchLabels={Object.fromEntries(
+            config.i18n.locales.map((code) => [code, siteStrings(code).home.searchPlaceholder]),
+          )}
+        />
       </HomeLayout>
 
       {/* The footer's own words stay in the main language: it is a server

@@ -5,8 +5,8 @@ import { ArrowRight, ArrowUpRight, BookOpen, FileText, LifeBuoy } from 'lucide-r
 import { CustomCss } from '@/components/site/custom-css';
 import { HeroSearch } from '@/components/site/hero-search';
 import { maintenanceHidesContent } from '@/components/site/maintenance';
+import { siteStrings } from '@/lib/interface-text';
 import { resolveLocale } from '@/lib/locale';
-import { strings } from '@/lib/strings';
 import { cn } from '@/lib/cn';
 import {
   isSectionHidden,
@@ -43,7 +43,8 @@ export default async function HomePage(props: PageProps<'/[lang]'>) {
   // would the `/404` the proxy rewrites its internal segment onto. An
   // unresolved segment is not a language; see `resolveLocale`.
   if (!lang) notFound();
-  const t = strings(lang);
+  // with what Settings gives for this language over the built-in words
+  const t = siteStrings(lang);
   const config = readSiteConfig();
 
   // `/` can be pointed somewhere else in Settings -- a site that is only its

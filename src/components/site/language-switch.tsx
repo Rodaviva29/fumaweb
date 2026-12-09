@@ -57,9 +57,10 @@ export function LanguageSwitch({
           aria-current={locale === current ? 'true' : undefined}
           title={labels[locale] ?? locale}
           className={cn(
-            // On a phone, big enough for a finger; beside the navbar, the
-            // compact size.
-            'rounded-full px-2.5 py-1 text-sm font-medium transition-colors md:px-2 md:py-0.5 md:text-xs',
+            // As tall as the bar's other controls -- the search field, the
+            // theme toggle, the button links -- at every width: the compact
+            // size it once had beside the navbar left it the odd one out.
+            'rounded-full px-2.5 py-1 text-sm font-medium transition-colors',
             locale === current
               ? 'bg-fd-primary text-fd-primary-foreground'
               : 'text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground',

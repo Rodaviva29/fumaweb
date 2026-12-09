@@ -6,9 +6,11 @@ import {
   docsRoute,
   isLocaleCode,
   isDarkPreset,
+  isNavButtonSide,
   isNavLinkStyle,
   type DarkPreset,
   type Locale,
+  type NavButtonSide,
   type NavLinkStyle,
 } from './shared';
 
@@ -20,6 +22,7 @@ export {
   localeLabel,
   type DarkPreset,
   type Locale,
+  type NavButtonSide,
   type NavLinkStyle,
 } from './shared';
 
@@ -174,6 +177,20 @@ export interface SiteConfig {
     helpActionUrl: string;
     /** Its label. A missing language reuses `startLabel`. */
     helpActionLabel: LocalizedText;
+    // The words the home page draws around the content, for a language with
+    // no built-in interface text of its own -- one added in Settings, which
+    // otherwise reads them in English. A missing language uses the built-in
+    // wording in that language.
+    /** The link at the end of a band's heading: "Browse all". */
+    browseAllLabel: LocalizedText;
+    /** Under a card, after the count, for one page: "article". */
+    articleLabel: LocalizedText;
+    /** The same for any other count: "articles". */
+    articlesLabel: LocalizedText;
+    /** The heading over the recent pages: "Recently updated". */
+    recentHeading: LocalizedText;
+    /** The line under it: "The latest changes across every section." */
+    recentHint: LocalizedText;
     /** The shortcut links under the hero. */
     showPopular: boolean;
     /** The cards, one band per top-level folder. */
@@ -213,11 +230,21 @@ export interface SiteConfig {
   navigation: {
     githubUrl: string;
     links: NavLink[];
+    /** Where the button links sit: beside the site name, or at the end of the bar. */
+    buttonSide: NavButtonSide;
     /** Add a navbar link per top-level folder in `content/docs`. */
     showSectionLinks: boolean;
     /** Every link to `/editor`: the navbar pencil and both footer links. */
     showEditorLink: boolean;
     showSearch: boolean;
+    /**
+     * "Search", on the navbar's button, in the dialog's field and on the
+     * home page's and the 404's search buttons. A missing language uses the
+     * built-in word in that language.
+     */
+    searchLabel: LocalizedText;
+    /** What the search dialog says when nothing matches: "No results found". */
+    searchEmpty: LocalizedText;
     showThemeToggle: boolean;
     /** CSS added after the site's own, for restyling the navbar. */
     css: string;
@@ -353,6 +380,11 @@ export const DEFAULT_CONFIG: SiteConfig = {
     helpBody: {},
     helpActionUrl: '',
     helpActionLabel: {},
+    browseAllLabel: {},
+    articleLabel: {},
+    articlesLabel: {},
+    recentHeading: {},
+    recentHint: {},
     showPopular: true,
     showSections: true,
     foldersOnly: false,
@@ -365,9 +397,12 @@ export const DEFAULT_CONFIG: SiteConfig = {
   navigation: {
     githubUrl: '',
     links: [],
+    buttonSide: 'start',
     showSectionLinks: true,
     showEditorLink: true,
     showSearch: true,
+    searchLabel: {},
+    searchEmpty: {},
     showThemeToggle: true,
     css: '',
   },
@@ -657,6 +692,11 @@ export function normalise(input: unknown): SiteConfig {
       helpBody: localizedText(home.helpBody, i18n),
       helpActionUrl: linkUrl(home.helpActionUrl),
       helpActionLabel: localizedText(home.helpActionLabel, i18n),
+      browseAllLabel: localizedText(home.browseAllLabel, i18n),
+      articleLabel: localizedText(home.articleLabel, i18n),
+      articlesLabel: localizedText(home.articlesLabel, i18n),
+      recentHeading: localizedText(home.recentHeading, i18n),
+      recentHint: localizedText(home.recentHint, i18n),
       showPopular: flag(home.showPopular, true),
       showSections: flag(home.showSections, true),
       foldersOnly: flag(home.foldersOnly, false),
@@ -674,9 +714,14 @@ export function normalise(input: unknown): SiteConfig {
     navigation: {
       githubUrl: text(navigation.githubUrl, DEFAULT_CONFIG.navigation.githubUrl),
       links,
+      buttonSide: isNavButtonSide(navigation.buttonSide)
+        ? navigation.buttonSide
+        : DEFAULT_CONFIG.navigation.buttonSide,
       showSectionLinks: flag(navigation.showSectionLinks, true),
       showEditorLink: flag(navigation.showEditorLink, true),
       showSearch: flag(navigation.showSearch, true),
+      searchLabel: localizedText(navigation.searchLabel, i18n),
+      searchEmpty: localizedText(navigation.searchEmpty, i18n),
       showThemeToggle: flag(navigation.showThemeToggle, true),
       css: css(navigation.css),
     },

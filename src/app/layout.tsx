@@ -3,7 +3,8 @@ import './global.css';
 import type { Metadata, Viewport } from 'next';
 import { Plus_Jakarta_Sans } from 'next/font/google';
 import { IntentPrefetch } from '@/components/site/intent-prefetch';
-import { LocalisedSearchDialog } from '@/components/site/search-dialog';
+import { LocalisedSearchDialog, SearchTextProvider } from '@/components/site/search-dialog';
+import { siteFumadocsDictionaries, siteFumadocsText } from '@/lib/interface-text';
 import {
   browserTitleFor,
   darkPresetAttribute,
@@ -15,7 +16,6 @@ import {
   socialImageFor,
   socialTitleFor,
 } from '@/lib/site-config';
-import { fumadocsText } from '@/lib/strings';
 import { siteImageRoute } from '@/lib/shared';
 
 // The reference design's typeface: geometric, slightly condensed, and it
@@ -116,13 +116,15 @@ export default function Layout({ children }: LayoutProps<'/'>) {
             is being read -- `src/app/[lang]/layout.tsx` restacks these per
             URL, and the search dialog, which Fumadocs renders out here beside
             the page, does the same for itself. */}
-        <RootProvider
-          i18n={{ translations: fumadocsText(i18n.defaultLocale) }}
-          search={{ SearchDialog: LocalisedSearchDialog }}
-        >
-          {children}
-          <IntentPrefetch />
-        </RootProvider>
+        <SearchTextProvider dictionaries={siteFumadocsDictionaries()} defaultLocale={i18n.defaultLocale}>
+          <RootProvider
+            i18n={{ translations: siteFumadocsText(i18n.defaultLocale) }}
+            search={{ SearchDialog: LocalisedSearchDialog }}
+          >
+            {children}
+            <IntentPrefetch />
+          </RootProvider>
+        </SearchTextProvider>
       </body>
     </html>
   );

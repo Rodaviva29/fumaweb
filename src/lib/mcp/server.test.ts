@@ -259,20 +259,40 @@ describe('private pages and drafts', () => {
     expect((await call('write_page', { path: `${P}/mixed/open.mdx`, mdx: page('description: Changed\n') }, noPrivate)).isError).toBeUndefined();
   });
 
-  it('shows a key with pages:private everything, marked, and tells it so', async () => {
-    const listed = JSON.parse((await call('list_pages', {})).content[0].text) as { path: string; draft?: boolean; restricted?: boolean }[];
-    const facts = (name: string) => listed.find((entry) => entry.path === `${P}/${name}`);
+  it('keeps the public read tools public even for a key with pages:private, and gives it tools of their own', async () => {
+    // the public tools: the same as for anyone, so a client can offer them to anyone
+    const listed = (await call('list_pages', {})).content[0].text;
+    expect(listed).toContain(`${P}/public.mdx`);
+    for (const name of ['draft.mdx', 'members.mdx', 'vault/inside.mdx']) expect(listed).not.toContain(`${P}/${name}`);
+    expect((await call('search_pages', { query: 'quokka' })).content[0].text).not.toContain('members.mdx');
 
-    expect(facts('public.mdx')).toBeDefined();
-    expect(facts('public.mdx')?.restricted).toBeUndefined();
+    const refused = await call('read_page', { path: `${P}/members.mdx` });
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0].text).toContain('read_private_page');
+    expect((await call('read_folder_meta', { dir: `${P}/vault` })).isError).toBe(true);
+
+    // the private tools: only the private pages, marked
+    const privateList = JSON.parse((await call('list_private_pages', {})).content[0].text) as { path: string; draft?: boolean; restricted?: boolean }[];
+    const facts = (name: string) => privateList.find((entry) => entry.path === `${P}/${name}`);
+    expect(facts('public.mdx')).toBeUndefined();
     expect(facts('draft.mdx')).toMatchObject({ draft: true });
     expect(facts('members.mdx')).toMatchObject({ restricted: true });
     expect(facts('vault/inside.mdx')).toMatchObject({ restricted: true });
 
-    expect((await call('read_page', { path: `${P}/members.mdx` })).content[0].text).toBe(files['members.mdx']);
-    expect((await call('search_pages', { query: 'quokka' })).content[0].text).toContain('"restricted": true');
+    expect((await call('read_private_page', { path: `${P}/members.mdx` })).content[0].text).toBe(files['members.mdx']);
+    const found = (await call('search_private_pages', { query: 'quokka' })).content[0].text;
+    expect(found).toContain('"restricted": true');
+    expect(found).not.toContain('public.mdx');
 
-    expect(await instructionsFor(FULL_GRANT)).toContain('Some pages are private');
+    // a key without the permission is not offered them, and is refused if it asks
+    const offered = (await handleMessage({ jsonrpc: '2.0', id: 9, method: 'tools/list' }, noPrivate)) as { result: { tools: { name: string }[] } };
+    const names = offered.result.tools.map((tool) => tool.name);
+    expect(names).toContain('read_page');
+    expect(names).not.toContain('read_private_page');
+    expect(names).not.toContain('list_private_pages');
+    expect((await call('read_private_page', { path: `${P}/members.mdx` }, noPrivate)).isError).toBe(true);
+
+    expect(await instructionsFor(FULL_GRANT)).toContain('read_private_page');
     expect(await instructionsFor(noPrivate)).toContain('does not see private pages');
     expect(await instructionsFor(noPrivate)).not.toContain('Some pages are private');
   });
