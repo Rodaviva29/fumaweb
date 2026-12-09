@@ -1,7 +1,12 @@
 {
-  "name": "fumaweb",
+  "name": "fuma-editor-ui",
   "version": "0.0.54",
   "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "A visual, block-based editor for Fumadocs sites: edit MDX as blocks, publish on save.",
+  "engines": {
+    "node": ">=22.5"
+  },
   "scripts": {
     "build": "next build",
     "dev": "next dev",

@@ -6,7 +6,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
  * wants a password.
  *
  * The tokens are `FUMAWEB_EDITOR_TOKENS` in the environment, comma-separated,
- * each optionally named -- `joao:9f2c...,maria:41ab...` -- so the editor shows
+ * each optionally named -- `alice:9f2c...,bob:41ab...` -- so the editor shows
  * who is signed in. A token is typed once; the browser then holds a signed
  * cookie, not the token.
  *

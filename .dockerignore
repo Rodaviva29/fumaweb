@@ -25,6 +25,7 @@ node_modules
 coverage
 
 # not used by the build
+.github
 scripts
 README.md
 AGENTS.md

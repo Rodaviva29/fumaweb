@@ -163,7 +163,7 @@ async function fetchText(url: string, what: string): Promise<string> {
         // Named so the other site's logs show what this is. Deliberately not
         // the user's address: they are importing a public page, not
         // introducing themselves to its owner.
-        'user-agent': 'fumaweb-magic-import/1.0 (+docs importer)',
+        'user-agent': 'fuma-editor-ui-magic-import/1.0 (+docs importer)',
         accept: 'text/markdown, text/plain, text/*;q=0.9, */*;q=0.5',
       },
       // this is somebody else's live site, and the plan and the run should

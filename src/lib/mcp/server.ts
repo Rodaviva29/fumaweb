@@ -175,13 +175,13 @@ class Scope {
 
 function hidden(relative: string): ContentError {
   return new ContentError(
-    `"${relative}" is private -- a draft, or restricted to Discord roles -- and this API key does not have the "pages:private" permission.`,
+    `"${relative}" is private (a draft, or restricted to Discord roles) and this API key does not have the "pages:private" permission.`,
     403,
   );
 }
 
 function privateTool(relative: string, tool: string): ContentError {
-  return new ContentError(`"${relative}" is private -- a draft, or restricted to Discord roles. Use ${tool} for it.`, 403);
+  return new ContentError(`"${relative}" is private: a draft, or restricted to Discord roles. Use ${tool} for it.`, 403);
 }
 
 /** One private page or search hit, marked with why it is private. */
@@ -386,7 +386,7 @@ const TOOLS: Tool[] = [
     name: 'read_page',
     title: 'Read a page',
     description: 'The MDX source of one public page, frontmatter included. A draft or a restricted page is read with read_private_page.',
-    inputSchema: schema({ path: string('Path under content/docs, e.g. "wiki/discord/raids.mdx".') }, ['path']),
+    inputSchema: schema({ path: string('Path under content/docs, e.g. "guides/install.mdx".') }, ['path']),
     readOnly: true,
     needs: ['pages:read'],
     run: async (args, scope) => {
@@ -692,14 +692,14 @@ function instructions(scope: Scope): string {
     `This is the documentation of "${site.name}", a Fumadocs site. Pages are MDX files under content/docs; paths in every tool are relative to it.`,
     `Languages: ${languages}. A translation sits beside the original with the language before the extension, and shares its name.`,
     'A folder is ordered by its meta.json ("pages": names without extension or language suffix, "..." for the rest). Its title in another language is meta.<locale>.json with only "title"/"description".',
-    'Every page starts with YAML frontmatter: --- title: ... description: ... ---. Link to another page relatively, with the extension: [Raids](./raids.mdx), [FAQ](../informacoes/faq.mdx) -- the site sends the reader to the same page in their language.',
+    'Every page starts with YAML frontmatter: --- title: ... description: ... ---. Link to another page relatively, with the extension: [Install](./install.mdx), [FAQ](../help/faq.mdx). The site sends the reader to the same page in their language.',
     'Components available without import: <Callout type="info|warn|error|success|idea" title="...">, <Tabs items={["A","B"]}><Tab value="A">...</Tab></Tabs>, <Steps><Step>...</Step></Steps>, <Cards><Card title href description /></Cards>, <Accordions><Accordion title>...</Accordion></Accordions>, <Files><Folder name><File name /></Folder></Files>, <TypeTable type={{...}} />.',
     'Text styling: <Color value="#ef4444">, <Underline color="#2563eb">, <mark> (yellow) or <Highlight color="#22c55e"> for a coloured highlight, <Align to="center"> around paragraphs. Never style="..." as a string: React refuses it and the page fails.',
     'MDX is stricter than Markdown: no HTML comments, void tags closed (<br />), and { and < in prose escaped. write_page checks the file and says what is wrong instead of saving a broken page.',
     'Read a page before rewriting it, keep what you were not asked to change, and keep the translations in step when the structure changes.',
     ...(scope.seesPrivate
       ? [
-          'Some pages are private: "draft" ones are not published, and "restricted" ones -- roles in their frontmatter, or in a meta.json of a folder they are in -- are only for some Discord roles. list_pages, read_page and search_pages see only public pages; the private ones are list_private_pages, read_private_page and search_private_pages. Never copy what a private page says into one that is not.',
+          'Some pages are private: "draft" ones are not published, and "restricted" ones (roles in their frontmatter, or in a meta.json of a folder they are in) are only for some Discord roles. list_pages, read_page and search_pages see only public pages; the private ones are list_private_pages, read_private_page and search_private_pages. Never copy what a private page says into one that is not.',
         ]
       : []),
     ...limits(scope),
@@ -718,7 +718,7 @@ function limits(scope: Scope): string[] {
   }
   if (!scope.seesPrivate) {
     out.push(
-      'This API key does not see private pages -- drafts, and pages or folders restricted to Discord roles. It has no list_private_pages, read_private_page or search_private_pages, every tool refuses them by path, and it cannot write "draft: true" or "roles".',
+      'This API key does not see private pages: drafts, and pages or folders restricted to Discord roles. It has no list_private_pages, read_private_page or search_private_pages, every tool refuses them by path, and it cannot write "draft: true" or "roles".',
     );
   }
   if (folders.length > 0) {
@@ -825,7 +825,7 @@ export async function handleMessage(message: Message, grant: McpGrant): Promise<
       return reply(message.id, {
         protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'fumaweb', title: `${readSiteConfig().site.name} editor`, version: '1.0.0' },
+        serverInfo: { name: 'fuma-editor-ui', title: `${readSiteConfig().site.name} editor`, version: '1.0.0' },
         instructions: instructions(scope),
       });
     }

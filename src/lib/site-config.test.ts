@@ -246,13 +246,13 @@ describe('footer credit', () => {
 
   it('keeps a custom line, its link, and the switch', () => {
     const { footer } = normalise({
-      footer: { showCredit: false, credit: 'Feito pela DropMC', creditUrl: 'dropmc.gg' },
+      footer: { showCredit: false, credit: 'Feito pela Acme', creditUrl: 'example.com' },
     });
 
     expect(footer).toMatchObject({
       showCredit: false,
-      credit: 'Feito pela DropMC',
-      creditUrl: 'https://dropmc.gg',
+      credit: 'Feito pela Acme',
+      creditUrl: 'https://example.com',
     });
   });
 });

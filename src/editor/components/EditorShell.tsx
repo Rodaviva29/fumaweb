@@ -2,7 +2,6 @@
 
 import { useEditor } from '@tiptap/react';
 import {
-  Code2,
   ExternalLink,
   Globe,
   ListChecks,
@@ -19,6 +18,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { LogomarkOutline } from '@/components/site/logo';
 import { cn } from '@/lib/cn';
 import type { Strings } from '@/lib/strings';
 import type { EditorIdentity } from '@/lib/auth/access';
@@ -137,8 +137,8 @@ function Shell({ identity }: { identity: EditorIdentity | null }) {
           href="/docs"
           className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium hover:bg-fd-accent"
         >
-          <Code2 className="size-4 text-fd-primary" />
-          Fumadocs Editor
+          <LogomarkOutline />
+          Fuma Editor UI
         </Link>
 
         <button

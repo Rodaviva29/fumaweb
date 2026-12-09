@@ -6,12 +6,12 @@
  * the conversion is where the judgement calls are, and they are only worth
  * making if they can be tested -- see `import.test.ts`.
  *
- * Two source platforms are handled, because they are the two the wikis this
- * was written for run on:
+ * Two source platforms are handled, because they are where most hosted
+ * documentation wikis live:
  *
- * - **GitBook** (wiki.pokelx.com) publishes Markdown with `{% ... %}`
- *   directives for its blocks, and HTML for anything a table needs.
- * - **Mintlify** (wiki.dropmc.gg) publishes Markdown with JSX components.
+ * - **GitBook** publishes Markdown with `{% ... %}` directives for its
+ *   blocks, and HTML for anything a table needs.
+ * - **Mintlify** publishes Markdown with JSX components.
  *
  * Both expose `/llms.txt`, a Markdown index of every page with a `.md` URL
  * beside it. That is what makes the import possible at all, and it is the
@@ -185,7 +185,7 @@ export interface Target {
  * it is passed in rather than assumed here.
  *
  * Which means a wiki whose unprefixed pages are Portuguese and whose `/en/`
- * pages are English -- exactly wiki.pokelx.com -- lands as `x.pt-br.mdx`
+ * pages are English -- a common GitBook layout -- lands as `x.pt-br.mdx`
  * beside `x.mdx`, the right way round, provided the caller says what the
  * unprefixed pages are written in. It cannot be read off the URLs, which is
  * why it is a setting in the import panel rather than a guess.

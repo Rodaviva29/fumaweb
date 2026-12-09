@@ -206,7 +206,7 @@ function TabsView({ node, editor, getPos, deleteNode, selected }: NodeViewProps)
 
           {items ? null : (
             <span className="px-1 font-mono text-[10px] text-fd-muted-foreground">
-              dynamic items -- kept as written
+              dynamic items, kept as written
             </span>
           )}
         </div>

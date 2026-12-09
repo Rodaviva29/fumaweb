@@ -45,13 +45,13 @@ const TARGETS: TargetContext = {
 /* -------------------------------------------------------------------------- */
 
 describe('parseWikiIndex', () => {
-  const INDEX = `# Poké LX
+  const INDEX = `# Acme Wiki
 
 > Everything about the server.
 
 ## Português
 
-- [Wiki do PokéLX](https://wiki.example.com/wiki-do-pokelx.md): A porta de entrada.
+- [Wiki da Acme](https://wiki.example.com/wiki-da-acme.md): A porta de entrada.
 - [Discord](https://wiki.example.com/wiki/discord.md)
 
 ## English
@@ -63,10 +63,10 @@ describe('parseWikiIndex', () => {
   it('reads the title, the summary and every entry in order', () => {
     const index = parseWikiIndex(INDEX, 'https://wiki.example.com/llms.txt');
 
-    expect(index.title).toBe('Poké LX');
+    expect(index.title).toBe('Acme Wiki');
     expect(index.summary).toBe('Everything about the server.');
     expect(index.entries.map((entry) => entry.url)).toEqual([
-      'https://wiki.example.com/wiki-do-pokelx.md',
+      'https://wiki.example.com/wiki-da-acme.md',
       'https://wiki.example.com/wiki/discord.md',
       'https://wiki.example.com/en/wiki/discord.md',
     ]);
@@ -153,8 +153,8 @@ describe('targetFor', () => {
 
   it('prefixes the destination folder', () => {
     expect(
-      targetFor('https://wiki.example.com/wiki/cash.md', { ...TARGETS, dir: 'dropmc' })?.path,
-    ).toBe('dropmc/wiki/cash.pt-br.mdx');
+      targetFor('https://wiki.example.com/wiki/cash.md', { ...TARGETS, dir: 'acme' })?.path,
+    ).toBe('acme/wiki/cash.pt-br.mdx');
   });
 
   it('cannot be talked out of the content directory', () => {
@@ -450,13 +450,13 @@ describe('convertPage: MDX safety', () => {
 
   it('writes an autolink as a link, which MDX would read as a broken tag', () => {
     const { body } = convertPage(
-      'See (<https://pokelx.com/areas>) or <https://discord.gg/H39z7gXnS6>.\n\n> Mail <help@pokelx.com>.\n',
+      'See (<https://example.com/areas>) or <https://discord.gg/example>.\n\n> Mail <help@example.com>.\n',
       CONTEXT,
     );
 
-    expect(body).toContain('[https://pokelx.com/areas](https://pokelx.com/areas)');
-    expect(body).toContain('[https://discord.gg/H39z7gXnS6](https://discord.gg/H39z7gXnS6)');
-    expect(body).toContain('[help@pokelx.com](mailto:help@pokelx.com)');
+    expect(body).toContain('[https://example.com/areas](https://example.com/areas)');
+    expect(body).toContain('[https://discord.gg/example](https://discord.gg/example)');
+    expect(body).toContain('[help@example.com](mailto:help@example.com)');
     expect(body).not.toMatch(/<https?:/);
     expect(parses(body)).toBe(true);
   });
@@ -539,10 +539,10 @@ describe('convertPage: links', () => {
   it('writes the local route under the destination folder', () => {
     const { body } = convertPage('[Cash](https://wiki.example.com/wiki/cash.md)\n', {
       ...CONTEXT,
-      dir: 'dropmc',
+      dir: 'acme',
     });
 
-    expect(body).toContain('(/docs/dropmc/wiki/cash)');
+    expect(body).toContain('(/docs/acme/wiki/cash)');
   });
 
   it('keeps an anchor', () => {

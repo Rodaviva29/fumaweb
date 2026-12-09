@@ -9,27 +9,27 @@ import {
 } from './token';
 
 const SECRET = 'a-server-secret-of-some-length';
-const TOKENS = editorTokens('joao:aaaaaaaaaaaaaaaaaaaa,maria:bbbbbbbbbbbbbbbbbbbb');
+const TOKENS = editorTokens('alice:aaaaaaaaaaaaaaaaaaaa,bob:bbbbbbbbbbbbbbbbbbbb');
 const cookie = (value: string) => `other=1; ${TOKEN_COOKIE}=${encodeURIComponent(value)}`;
 
 describe('editor tokens', () => {
   it('reads named and unnamed tokens, and ignores short ones', () => {
     expect(TOKENS).toEqual([
-      { name: 'joao', token: 'aaaaaaaaaaaaaaaaaaaa' },
-      { name: 'maria', token: 'bbbbbbbbbbbbbbbbbbbb' },
+      { name: 'alice', token: 'aaaaaaaaaaaaaaaaaaaa' },
+      { name: 'bob', token: 'bbbbbbbbbbbbbbbbbbbb' },
     ]);
     expect(editorTokens('cccccccccccccccccccc')).toEqual([{ name: 'Editor', token: 'cccccccccccccccccccc' }]);
     expect(editorTokens('x:short')).toEqual([]);
   });
 
   it('matches only a configured token', () => {
-    expect(matchToken('bbbbbbbbbbbbbbbbbbbb', TOKENS)?.name).toBe('maria');
+    expect(matchToken('bbbbbbbbbbbbbbbbbbbb', TOKENS)?.name).toBe('bob');
     expect(matchToken('bbbbbbbbbbbbbbbbbbbX', TOKENS)).toBeNull();
   });
 
   it('turns a sign-in into a cookie that reads back as the same editor', () => {
     const value = sessionValue(TOKENS[0], SECRET);
-    expect(readTokenSession(cookie(value), SECRET, TOKENS)?.name).toBe('joao');
+    expect(readTokenSession(cookie(value), SECRET, TOKENS)?.name).toBe('alice');
   });
 
   it('refuses a session once it has expired', () => {
@@ -39,8 +39,8 @@ describe('editor tokens', () => {
 
   it('ends every session of a token that was changed or removed', () => {
     const value = sessionValue(TOKENS[0], SECRET);
-    const changed = editorTokens('joao:zzzzzzzzzzzzzzzzzzzz,maria:bbbbbbbbbbbbbbbbbbbb');
-    const removed = editorTokens('maria:bbbbbbbbbbbbbbbbbbbb');
+    const changed = editorTokens('alice:zzzzzzzzzzzzzzzzzzzz,bob:bbbbbbbbbbbbbbbbbbbb');
+    const removed = editorTokens('bob:bbbbbbbbbbbbbbbbbbbb');
 
     expect(readTokenSession(cookie(value), SECRET, changed)).toBeNull();
     expect(readTokenSession(cookie(value), SECRET, removed)).toBeNull();
@@ -49,9 +49,9 @@ describe('editor tokens', () => {
   it('refuses a cookie that was tampered with, or signed with another secret', () => {
     const value = sessionValue(TOKENS[0], SECRET);
     const [, expires, signed] = value.split('.');
-    const asMaria = `${Buffer.from('maria').toString('base64url')}.${expires}.${signed}`;
+    const asBob = `${Buffer.from('bob').toString('base64url')}.${expires}.${signed}`;
 
-    expect(readTokenSession(cookie(asMaria), SECRET, TOKENS)).toBeNull();
+    expect(readTokenSession(cookie(asBob), SECRET, TOKENS)).toBeNull();
     expect(readTokenSession(cookie(value), 'another-secret', TOKENS)).toBeNull();
     expect(readTokenSession(cookie('garbage'), SECRET, TOKENS)).toBeNull();
   });
