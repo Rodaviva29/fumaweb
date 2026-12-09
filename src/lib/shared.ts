@@ -180,7 +180,7 @@ export function isExternalUrl(url: string): boolean {
 
 /**
  * Written in the footer's credit text where a heart should be drawn:
- * `Desenhado com muito {heart} por Acme`.
+ * `Made with {heart} by Acme`.
  *
  * A token rather than the emoji, because the heart is an icon the site
  * colours -- grey at rest, the accent while the line is hovered -- and an
@@ -188,20 +188,22 @@ export function isExternalUrl(url: string): boolean {
  */
 export const HEART_TOKEN = '{heart}';
 
+export interface WikiPreset {
+  id: string;
+  url: string;
+}
+
 /**
  * Wikis the Magic Import offers as one click, so the common case is not a
  * URL somebody has to remember.
  *
  * Nothing is special-cased about them: each is read through `/llms.txt` like
- * any other address typed into the field. They are here because they are the
- * two this site is assembled from.
+ * any other address typed into the field. Empty out of the box -- a
+ * deployment that imports from the same sites again and again lists them
+ * here, `{ id: 'acme', url: 'https://wiki.acme.example' }`, and the row of
+ * buttons appears under the address field.
  */
-export const WIKI_PRESETS = [
-  { id: 'acme', url: 'https://wiki.example.org' },
-  { id: 'graphite', url: 'https://wiki.example.com' },
-] as const;
-
-export type WikiPresetId = (typeof WIKI_PRESETS)[number]['id'];
+export const WIKI_PRESETS: readonly WikiPreset[] = [];
 
 export const docsRoute = '/docs';
 export const docsImageRoute = '/og/docs';

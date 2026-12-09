@@ -104,7 +104,7 @@ function TypeTableView({ node, updateAttributes, deleteNode, selected }: NodeVie
       >
         {rows === null ? (
           <p className="p-3 font-mono text-xs text-fd-muted-foreground">
-            Dynamic `type` expression -- kept as written, edit it in the MDX view.
+            Dynamic `type` expression, kept as written. Edit it in the MDX view.
           </p>
         ) : (
           <>
@@ -118,7 +118,7 @@ function TypeTableView({ node, updateAttributes, deleteNode, selected }: NodeVie
 
             {rows.length === 0 ? (
               <p className="p-3 text-xs text-fd-muted-foreground">
-                No properties yet -- use the + button above.
+                No properties yet. Use the + button above.
               </p>
             ) : null}
 

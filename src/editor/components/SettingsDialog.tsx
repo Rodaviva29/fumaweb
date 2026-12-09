@@ -3,6 +3,7 @@
 import {
   AlertTriangle,
   Archive,
+  ArrowRight,
   Bot,
   Check,
   Download,
@@ -11,6 +12,7 @@ import {
   Heart,
   Home,
   Image as ImageIcon,
+  Info,
   KeyRound,
   Languages,
   Loader2,
@@ -24,7 +26,17 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  use,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { cn } from '@/lib/cn';
 import { Checkbox } from './Checkbox';
 import { askConfirm } from './dialogs';
@@ -41,6 +53,8 @@ import {
   type McpPreset,
 } from '@/lib/mcp/permissions';
 import { slugify, slugifyPath } from '@/lib/slug';
+import { fumadocsText, strings as builtInText } from '@/lib/strings';
+import { useSlidingThumb } from '@/lib/use-sliding-thumb';
 import {
   DARK_PRESETS,
   DEFAULT_FAVICON,
@@ -100,6 +114,16 @@ const TABS: { id: TabId; icon: typeof Globe }[] = [
   { id: 'ai', icon: Bot },
 ];
 
+/** The groups of reader-facing text, all edited in the Languages tab. */
+type TextGroup = 'home' | 'sections' | 'search' | 'maintenance';
+
+/**
+ * Opens the Languages tab at one group of texts. The other tabs keep a link
+ * where those texts used to be, so a setting is still found from where one
+ * would look for it, and written in one place for every language.
+ */
+const OpenTexts = createContext<(group: TextGroup) => void>(() => {});
+
 /**
  * Publication settings for the docs site, saved to `docs.config.json`.
  *
@@ -115,6 +139,10 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
 
   const [draft, setDraft] = useState<SiteConfig | null>(stored);
   const [tab, setTab] = useState<TabId>('site');
+  const [textsFocus, setTextsFocus] = useState<TextGroup | null>(null);
+  // one scrolling panel for every tab, so a tab would otherwise open
+  // wherever the last one was scrolled to
+  const panel = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -179,6 +207,11 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   // to select the text of a field and letting go past the panel's edge ends
   // on the backdrop too, and is nobody's idea of closing the dialog.
   const pressedBackdrop = useRef(false);
+
+  const openTexts = (group: TextGroup) => {
+    setTab('languages');
+    setTextsFocus(group);
+  };
 
   const patch = (next: Partial<SiteConfig>) => {
     setSaved(false);
@@ -249,7 +282,11 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                   type="button"
                   role="tab"
                   aria-selected={tab === id}
-                  onClick={() => setTab(id)}
+                  onClick={() => {
+                    setTab(id);
+                    setTextsFocus(null);
+                    panel.current?.scrollTo({ top: 0 });
+                  }}
                   className={cn(
                     'flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-sm transition-colors',
                     tab === id
@@ -263,13 +300,21 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
               ))}
             </nav>
 
-            <div role="tabpanel" className="flex-1 space-y-6 overflow-y-auto p-5">
+            <div ref={panel} role="tabpanel" className="flex-1 space-y-6 overflow-y-auto p-5">
+              <OpenTexts value={openTexts}>
               {tab === 'site' ? <SiteTab draft={draft} patch={patch} /> : null}
               {tab === 'home' ? <HomeTab draft={draft} patch={patch} /> : null}
               {tab === 'navbar' ? <NavbarTab draft={draft} patch={patch} /> : null}
               {tab === 'footer' ? <FooterTab draft={draft} patch={patch} /> : null}
               {tab === 'pages' ? <PagesTab draft={draft} patch={patch} /> : null}
-              {tab === 'languages' ? <LanguagesTab draft={draft} patch={patch} /> : null}
+              {tab === 'languages' ? (
+                <LanguagesTab
+                  draft={draft}
+                  patch={patch}
+                  focus={textsFocus}
+                  onFocused={() => setTextsFocus(null)}
+                />
+              ) : null}
               {tab === 'access' ? <AccessTab draft={draft} patch={patch} /> : null}
               {tab === 'maintenance' ? <MaintenanceTab draft={draft} patch={patch} /> : null}
               {tab === 'publishing' ? <PublishingTab draft={draft} patch={patch} /> : null}
@@ -284,6 +329,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
               <div className={cn('space-y-6', tab !== 'import' && 'hidden')}>
                 <ImportTab draft={draft} />
               </div>
+              </OpenTexts>
             </div>
           </div>
         )}
@@ -573,47 +619,12 @@ function HomeTab({ draft, patch }: TabProps) {
                 mono
               />
             </Field>
-            <Field label={t.startLabel} hint={t.startLabelHint}>
-              <LocalizedInput
-                value={home.startLabel}
-                onChange={(startLabel) => set({ startLabel })}
-                i18n={draft.i18n}
-              />
-            </Field>
             <Field label={t.helpUrl} hint={t.helpUrlHint}>
               <Input
                 value={home.helpUrl}
                 onChange={(helpUrl) => set({ helpUrl })}
                 placeholder={draft.navigation.githubUrl || 'https://discord.gg/…'}
                 mono
-              />
-            </Field>
-            <Field label={t.helpLabel} hint={t.helpLabelHint}>
-              <LocalizedInput
-                value={home.helpLabel}
-                onChange={(helpLabel) => set({ helpLabel })}
-                i18n={draft.i18n}
-              />
-            </Field>
-            <Field label={t.helpHeading} hint={t.helpHeadingHint}>
-              <LocalizedInput
-                value={home.helpHeading}
-                onChange={(helpHeading) => set({ helpHeading })}
-                i18n={draft.i18n}
-              />
-            </Field>
-            <Field label={t.helpBody} hint={t.helpBodyHint}>
-              <LocalizedInput
-                value={home.helpBody}
-                onChange={(helpBody) => set({ helpBody })}
-                i18n={draft.i18n}
-              />
-            </Field>
-            <Field label={t.helpActionLabel} hint={t.helpActionLabelHint}>
-              <LocalizedInput
-                value={home.helpActionLabel}
-                onChange={(helpActionLabel) => set({ helpActionLabel })}
-                i18n={draft.i18n}
               />
             </Field>
             <Field label={t.helpActionUrl} hint={t.helpActionUrlHint}>
@@ -624,6 +635,7 @@ function HomeTab({ draft, patch }: TabProps) {
                 mono
               />
             </Field>
+            <TextsLink group="home" />
           </Section>
 
           <Section title={t.sections} hint={t.sectionsHint}>
@@ -683,24 +695,7 @@ function HomeTab({ draft, patch }: TabProps) {
               checked={home.showHelp}
               onChange={(showHelp) => set({ showHelp })}
             />
-          </Section>
-
-          {/* For a language with no built-in interface text -- one added in
-              Settings > Languages reads these words in English otherwise. */}
-          <Section title={t.texts} hint={t.textsHint}>
-            {(
-              [
-                ['browseAllLabel', t.browseAllLabel, t.browseAllLabelHint],
-                ['articleLabel', t.articleLabel, t.articleLabelHint],
-                ['articlesLabel', t.articlesLabel, t.articlesLabelHint],
-                ['recentHeading', t.recentHeading, t.recentHeadingHint],
-                ['recentHint', t.recentHint, t.recentHintHint],
-              ] as const
-            ).map(([key, label, hint]) => (
-              <Field key={key} label={label} hint={hint}>
-                <LocalizedInput value={home[key]} onChange={(value) => set({ [key]: value })} i18n={draft.i18n} />
-              </Field>
-            ))}
+            <TextsLink group="sections" />
           </Section>
 
           <Section title={t.css} hint={t.cssHint}>
@@ -739,14 +734,9 @@ function NavbarTab({ draft, patch }: TabProps) {
           onChange={(showSearch) => set({ showSearch })}
         />
         {nav.showSearch ? (
-          <>
-            <Field label={t.searchLabel} hint={t.searchLabelHint}>
-              <LocalizedInput value={nav.searchLabel} onChange={(searchLabel) => set({ searchLabel })} i18n={draft.i18n} />
-            </Field>
-            <Field label={t.searchEmpty} hint={t.searchEmptyHint}>
-              <LocalizedInput value={nav.searchEmpty} onChange={(searchEmpty) => set({ searchEmpty })} i18n={draft.i18n} />
-            </Field>
-          </>
+          <div className="ms-6">
+            <TextsLink group="search" />
+          </div>
         ) : null}
         <Toggle
           label={t.themeToggle}
@@ -965,7 +955,17 @@ function PagesTab({ draft, patch }: TabProps) {
   );
 }
 
-function LanguagesTab({ draft, patch }: TabProps) {
+/**
+ * Everything about languages in one place: which ones the site is published
+ * in, which is the main one, and every word a reader meets around the
+ * content, written per language.
+ */
+function LanguagesTab({
+  draft,
+  patch,
+  focus,
+  onFocused,
+}: TabProps & { focus: TextGroup | null; onFocused: () => void }) {
   const t = useStrings().settings.languages;
   const { i18n } = draft;
   const [code, setCode] = useState('');
@@ -1017,109 +1017,400 @@ function LanguagesTab({ draft, patch }: TabProps) {
   return (
     <>
       <Section title={t.title} hint={t.hint}>
-        <Toggle
-          label={t.publishMore}
-          hint={t.publishMoreHint}
-          checked={i18n.enabled}
-          onChange={(enabled) => patch({ i18n: { ...i18n, enabled } })}
-        />
-      </Section>
-
-      <Section title={t.main} hint={t.mainHint}>
-        <div className="flex flex-col gap-2">
-          {known.map((value) => (
-            <label key={value} className="flex items-start gap-2">
-              <input
-                type="radio"
-                name="main-language"
-                checked={i18n.defaultLocale === value}
-                onChange={() => setMain(value)}
-                className="mt-0.5 size-4 shrink-0 accent-fd-primary"
-              />
-              <span className="text-sm">
-                {labelOf(value)}
-                <span className="block font-mono text-xs text-fd-muted-foreground">
-                  /docs/intro
-                </span>
-              </span>
-            </label>
-          ))}
+        <div
+          className={cn(
+            'rounded-xl border p-3 transition-colors',
+            i18n.enabled ? 'border-fd-primary/30 bg-fd-primary/5' : 'border-fd-border',
+          )}
+        >
+          <Toggle
+            label={t.publishMore}
+            hint={t.publishMoreHint}
+            checked={i18n.enabled}
+            onChange={(enabled) => patch({ i18n: { ...i18n, enabled } })}
+          />
         </div>
       </Section>
 
-      <Section title={t.alsoPublished}>
-        <div className="space-y-2">
+      <Section title={t.list} hint={t.listHint}>
+        <div className="divide-y divide-fd-border overflow-hidden rounded-xl border border-fd-border">
           {known.map((value) => {
             const main = value === i18n.defaultLocale;
+            const published = main || i18n.locales.includes(value);
             const removable = !builtIn(value) && !main;
+            // with one language served, the others are only being prepared
+            const live = main || (published && i18n.enabled);
 
             return (
-              <div key={value} className="flex items-start gap-2">
-                {removable ? (
-                  <button
-                    type="button"
-                    title={t.remove(labelOf(value))}
-                    aria-label={t.remove(labelOf(value))}
-                    onClick={() => remove(value)}
-                    className="mt-px rounded-md p-0.5 text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-error"
-                  >
-                    <Trash className="size-3.5" />
-                  </button>
-                ) : (
-                  <Checkbox
-                    checked={main || i18n.locales.includes(value)}
-                    onChange={(on) => togglePublished(value, on)}
-                    className={cn('mt-px', main && 'opacity-60')}
-                    aria-label={labelOf(value)}
-                  />
-                )}
-                <span className={cn('text-sm', main && 'opacity-60')}>
-                  {labelOf(value)}
-                  {/* monospace is for the URL; the note beside it is prose */}
-                  <span
-                    className={cn('block text-xs text-fd-muted-foreground', !main && 'font-mono')}
-                  >
-                    {main ? t.alwaysOn : `/${value}/docs/intro`}
+              <div key={value} className="flex items-center gap-3 px-3 py-2.5">
+                <span
+                  className={cn(
+                    'grid h-7 min-w-10 shrink-0 place-items-center rounded-md px-1.5 font-mono text-[11px] font-semibold tracking-wide uppercase transition-colors',
+                    main
+                      ? 'bg-fd-primary text-fd-primary-foreground'
+                      : live
+                        ? 'bg-fd-primary/10 text-fd-primary'
+                        : 'bg-fd-muted text-fd-muted-foreground',
+                  )}
+                >
+                  {value}
+                </span>
+
+                <span className={cn('min-w-0 flex-1 transition-opacity', !live && 'opacity-60')}>
+                  <span className="flex items-center gap-2 text-sm font-medium">
+                    <span className="truncate">{labelOf(value)}</span>
+                    {main ? (
+                      <span className="shrink-0 rounded-full bg-fd-primary/10 px-2 py-px text-[11px] font-medium text-fd-primary">
+                        {t.mainBadge}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="block truncate font-mono text-xs text-fd-muted-foreground">
+                    {main ? '/docs/intro' : `/${value}/docs/intro`}
                   </span>
                 </span>
+
+                {main ? (
+                  <span className="shrink-0 text-xs text-fd-muted-foreground">{t.alwaysOn}</span>
+                ) : (
+                  <span className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setMain(value)}
+                      className="rounded-md px-2 py-1 text-xs text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground"
+                    >
+                      {t.makeMain}
+                    </button>
+                    {removable ? (
+                      <button
+                        type="button"
+                        title={t.remove(labelOf(value))}
+                        aria-label={t.remove(labelOf(value))}
+                        onClick={() => remove(value)}
+                        className="rounded-md p-1.5 text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-error"
+                      >
+                        <Trash className="size-3.5" />
+                      </button>
+                    ) : (
+                      <label className="flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs text-fd-muted-foreground hover:bg-fd-accent">
+                        <Checkbox
+                          checked={published}
+                          onChange={(on) => togglePublished(value, on)}
+                          aria-label={`${t.published}: ${labelOf(value)}`}
+                        />
+                        {t.published}
+                      </label>
+                    )}
+                  </span>
+                )}
               </div>
             );
           })}
+
+          <div className="flex flex-wrap items-center gap-2 bg-fd-muted/30 px-3 py-2.5">
+            <span className="grid h-7 min-w-10 shrink-0 place-items-center rounded-md border border-dashed border-fd-border text-fd-muted-foreground">
+              <Plus className="size-3.5" />
+            </span>
+            <span className="w-24 shrink-0">
+              <Input value={code} onChange={setCode} placeholder="es" label={t.code} mono onEnter={add} />
+            </span>
+            <span className="min-w-32 flex-1">
+              <Input value={name} onChange={setName} placeholder={t.namePlaceholder} label={t.name} onEnter={add} />
+            </span>
+            <button
+              type="button"
+              disabled={!typed || problem !== null}
+              onClick={add}
+              className="shrink-0 rounded-lg bg-fd-primary px-3 py-1.5 text-sm font-medium text-fd-primary-foreground transition-opacity disabled:opacity-40"
+            >
+              {t.addButton}
+            </button>
+          </div>
         </div>
+
+        {problem ? (
+          <p className="text-xs text-fd-error">{problem}</p>
+        ) : (
+          <p className="text-xs text-fd-muted-foreground">{t.addHint}</p>
+        )}
+        {!i18n.enabled && known.length > 1 ? (
+          <p className="text-xs text-fd-muted-foreground">{t.notEnabled}</p>
+        ) : null}
         {known.some((value) => !builtIn(value) && value !== i18n.defaultLocale) ? (
-          <p className="mt-2 text-xs text-fd-muted-foreground">{t.removeHint}</p>
+          <p className="text-xs text-fd-muted-foreground">{t.removeHint}</p>
         ) : null}
       </Section>
 
-      <Section title={t.add} hint={t.addHint}>
-        <div className="flex flex-wrap items-end gap-2">
-          <Field label={t.code}>
-            <Input value={code} onChange={setCode} placeholder="es" mono onEnter={add} />
-          </Field>
-          <Field label={t.name}>
-            <Input value={name} onChange={setName} placeholder="Español" onEnter={add} />
-          </Field>
-          <button
-            type="button"
-            disabled={!typed || problem !== null}
-            onClick={add}
-            className="inline-flex items-center gap-1 rounded-lg border border-fd-border px-3 py-1.5 text-sm hover:bg-fd-accent disabled:opacity-40"
-          >
-            <Plus className="size-3.5" />
-            {t.addButton}
-          </button>
-        </div>
-        {problem ? <p className="mt-1.5 text-xs text-fd-error">{problem}</p> : null}
-      </Section>
+      <TextsSection draft={draft} patch={patch} focus={focus} onFocused={onFocused} />
 
       <Section title={t.howItWorks}>
-        <ul className="space-y-1.5 text-xs leading-relaxed text-fd-muted-foreground">
-          <li>{t.fallbackNote}</li>
-          <li>{t.mainNote}</li>
-          <li>{t.interfaceNote}</li>
+        <ul className="space-y-2 rounded-xl bg-fd-muted/40 p-3 text-xs leading-relaxed text-fd-muted-foreground">
+          {[t.fallbackNote, t.mainNote, t.interfaceNote].map((note) => (
+            <li key={note} className="flex gap-2">
+              <Info className="mt-0.5 size-3.5 shrink-0" />
+              <span>{note}</span>
+            </li>
+          ))}
         </ul>
       </Section>
     </>
+  );
+}
+
+type LocalizedText = SiteConfig['home']['startLabel'];
+
+/** A reader-facing text: where it is kept, and what shows when it is left empty. */
+interface TextField {
+  area: 'home' | 'navigation' | 'maintenance';
+  key: string;
+  label: string;
+  hint?: string;
+  /** The built-in wording in `code`, which an empty field leaves in place. */
+  fallback: (code: string) => string;
+}
+
+/** The number a pluralised built-in phrase is drawn with, taken back off. */
+function wordAfter(count: number, phrase: string): string {
+  return phrase.replace(new RegExp(`^${count}\\s*`), '');
+}
+
+/**
+ * Every reader-facing text the settings hold, one language at a time.
+ *
+ * One language is edited at once rather than every language stacked under
+ * every field: a translation is written by going through a language, and
+ * the fields were otherwise a wall of near-identical rows. The placeholder
+ * of each is what that language shows when it is left empty -- the built-in
+ * wording, which for a language added in Settings is English.
+ */
+function TextsSection({
+  draft,
+  patch,
+  focus,
+  onFocused,
+}: TabProps & { focus: TextGroup | null; onFocused: () => void }) {
+  const s = useStrings().settings;
+  const t = s.languages;
+  const { i18n } = draft;
+  const locales = i18n.enabled ? i18n.locales : [i18n.defaultLocale];
+
+  const [chosen, setChosen] = useState(i18n.defaultLocale);
+  const code = locales.includes(chosen) ? chosen : locales[0];
+
+  const groups: { id: TextGroup; fields: TextField[] }[] = [
+    {
+      id: 'home',
+      fields: [
+        { area: 'home', key: 'startLabel', label: s.home.startLabel, fallback: (c) => builtInText(c).home.ctaStart },
+        { area: 'home', key: 'helpHeading', label: s.home.helpHeading, fallback: (c) => builtInText(c).home.ctaHeading },
+        { area: 'home', key: 'helpBody', label: s.home.helpBody, fallback: (c) => builtInText(c).home.ctaBody },
+        { area: 'home', key: 'helpLabel', label: s.home.helpLabel, fallback: (c) => builtInText(c).home.ctaIssue },
+        {
+          area: 'home',
+          key: 'helpActionLabel',
+          label: s.home.helpActionLabel,
+          hint: s.home.helpActionLabelHint,
+          // the start button's own words, in this language, come first
+          fallback: (c) => draft.home.startLabel[c] || builtInText(c).home.ctaStart,
+        },
+      ],
+    },
+    {
+      id: 'sections',
+      fields: [
+        { area: 'home', key: 'browseAllLabel', label: s.home.browseAllLabel, fallback: (c) => builtInText(c).home.browseAll },
+        {
+          area: 'home',
+          key: 'articleLabel',
+          label: s.home.articleLabel,
+          hint: s.home.articleLabelHint,
+          fallback: (c) => wordAfter(1, builtInText(c).home.articles(1)),
+        },
+        {
+          area: 'home',
+          key: 'articlesLabel',
+          label: s.home.articlesLabel,
+          hint: s.home.articlesLabelHint,
+          fallback: (c) => wordAfter(3, builtInText(c).home.articles(3)),
+        },
+        { area: 'home', key: 'recentHeading', label: s.home.recentHeading, fallback: (c) => builtInText(c).home.recentHeading },
+        { area: 'home', key: 'recentHint', label: s.home.recentHint, fallback: (c) => builtInText(c).home.recentHint },
+      ],
+    },
+    {
+      id: 'search',
+      fields: [
+        { area: 'navigation', key: 'searchLabel', label: s.navbar.searchLabel, fallback: (c) => builtInText(c).home.searchPlaceholder },
+        {
+          area: 'navigation',
+          key: 'searchEmpty',
+          label: s.navbar.searchEmpty,
+          fallback: (c) => fumadocsText(c)['No results found(search dialog)'] ?? '',
+        },
+      ],
+    },
+    {
+      id: 'maintenance',
+      fields: [
+        { area: 'maintenance', key: 'title', label: s.maintenance.heading, fallback: (c) => builtInText(c).maintenance.title },
+        { area: 'maintenance', key: 'message', label: s.maintenance.message, fallback: (c) => builtInText(c).maintenance.message },
+      ],
+    },
+  ];
+
+  const read = (field: TextField): LocalizedText =>
+    (draft[field.area] as unknown as Record<string, LocalizedText>)[field.key] ?? {};
+
+  const write = (field: TextField, text: string) =>
+    patch({
+      [field.area]: { ...draft[field.area], [field.key]: { ...read(field), [code]: text } },
+    } as Partial<SiteConfig>);
+
+  const fields = groups.flatMap((group) => group.fields);
+  const written = (language: string) =>
+    fields.filter((field) => (read(field)[language] ?? '').trim()).length;
+
+  // Arriving from another tab's link: scroll to its group and mark it for a
+  // moment, so the eye lands on the fields that were asked for.
+  const [marked, setMarked] = useState<TextGroup | null>(null);
+  const arrived = useEffectEvent(onFocused);
+  useEffect(() => {
+    if (!focus) return;
+    document.getElementById(`texts-${focus}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    setMarked(focus);
+    arrived();
+  }, [focus]);
+
+  useEffect(() => {
+    if (!marked) return;
+    const timer = window.setTimeout(() => setMarked(null), 1600);
+    return () => window.clearTimeout(timer);
+  }, [marked]);
+
+  return (
+    <Section title={t.texts} hint={t.textsHint}>
+      {locales.length > 1 ? (
+        <div className="sticky -top-5 z-10 -mx-5 flex flex-wrap items-center justify-between gap-2 border-b border-fd-border bg-fd-background/95 px-5 py-2 backdrop-blur">
+          <LanguageSlider
+            label={t.editing}
+            value={code}
+            onChange={setChosen}
+            options={locales.map((value) => ({
+              value,
+              label: locales.length > 3 ? value.toUpperCase() : localeLabel(value, i18n.labels),
+              title: localeLabel(value, i18n.labels),
+            }))}
+          />
+          <span className="text-xs text-fd-muted-foreground tabular-nums">
+            {t.filled(written(code), fields.length)}
+          </span>
+        </div>
+      ) : null}
+
+      {/* keyed by language, so a switch fades the fields in rather than
+          swapping the words under a field that keeps its focus */}
+      <div key={code} lang={code} className="fd-ed-fade-in space-y-3">
+        {groups.map((group) => (
+          <div
+            key={group.id}
+            id={`texts-${group.id}`}
+            className={cn(
+              'scroll-mt-16 rounded-xl border p-4 transition-[border-color,box-shadow] duration-500',
+              marked === group.id
+                ? 'border-fd-primary/50 shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-fd-primary)_20%,transparent)]'
+                : 'border-fd-border',
+            )}
+          >
+            <div className="mb-3">
+              <h4 className="text-sm font-medium">{t.groups[group.id].title}</h4>
+              <p className="text-xs text-fd-muted-foreground">{t.groups[group.id].hint}</p>
+            </div>
+            <div className="space-y-3">
+              {group.fields.map((field) => (
+                <Field key={field.key} label={field.label} hint={field.hint}>
+                  <Input
+                    value={read(field)[code] ?? ''}
+                    onChange={(text) => write(field, text)}
+                    placeholder={field.fallback(code)}
+                  />
+                </Field>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+/**
+ * Which language is being edited: a segmented control whose highlight
+ * slides to the option chosen. Arrow keys move between the options, as in
+ * any radio group.
+ */
+function LanguageSlider({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string; title: string }[];
+}) {
+  const { ref, style, ready } = useSlidingThumb<HTMLDivElement>(value);
+
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const index = options.findIndex((option) => option.value === value);
+    const next = options[(index + step + options.length) % options.length];
+    onChange(next.value);
+    ref.current?.querySelector<HTMLElement>(`[data-thumb="${next.value}"]`)?.focus();
+  };
+
+  return (
+    <div
+      ref={ref}
+      role="radiogroup"
+      aria-label={label}
+      onKeyDown={onKeyDown}
+      className="relative isolate inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-fd-border bg-fd-muted/40 p-0.5"
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none absolute top-0 left-0 -z-10 rounded-full bg-fd-background shadow-sm ring-1 ring-fd-border motion-reduce:transition-none',
+          !ready && 'hidden',
+        )}
+        style={style}
+      />
+      {options.map((option) => {
+        const active = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            tabIndex={active ? 0 : -1}
+            data-thumb={option.value}
+            title={option.title}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              'shrink-0 rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors duration-300',
+              active
+                ? cn('text-fd-foreground', !ready && 'bg-fd-background shadow-sm')
+                : 'text-fd-muted-foreground hover:text-fd-foreground',
+            )}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -1217,21 +1508,7 @@ function MaintenanceTab({ draft, patch }: TabProps) {
         onChange={(enabled) => set({ enabled })}
       />
 
-      <Field label={t.heading} hint={t.headingHint}>
-        <LocalizedInput
-          value={maintenance.title}
-          onChange={(title) => set({ title })}
-          i18n={draft.i18n}
-        />
-      </Field>
-
-      <Field label={t.message} hint={t.messageHint}>
-        <LocalizedInput
-          value={maintenance.message}
-          onChange={(message) => set({ message })}
-          i18n={draft.i18n}
-        />
-      </Field>
+      <TextsLink group="maintenance" />
 
       {maintenance.enabled ? (
         <p className="rounded-lg border border-fd-warning/30 bg-fd-warning/10 px-3 py-2 text-xs text-fd-warning">
@@ -2256,6 +2533,7 @@ function ImportTab({ draft }: { draft: SiteConfig }) {
           </div>
         </Field>
 
+        {WIKI_PRESETS.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs text-fd-muted-foreground">{t.presets}</span>
           {WIKI_PRESETS.map((preset) => (
@@ -2272,6 +2550,7 @@ function ImportTab({ draft }: { draft: SiteConfig }) {
             </button>
           ))}
         </div>
+        ) : null}
 
         <p className="text-xs text-fd-muted-foreground">{t.requirement}</p>
       </Section>
@@ -2735,6 +3014,27 @@ function CodeArea({
   );
 }
 
+/** Where a tab's reader-facing texts were: a way to them, in the Languages tab. */
+function TextsLink({ group }: { group: TextGroup }) {
+  const t = useStrings().settings.languages;
+  const open = use(OpenTexts);
+
+  return (
+    <button
+      type="button"
+      onClick={() => open(group)}
+      className="group flex w-full items-center gap-3 rounded-lg border border-dashed border-fd-border px-3 py-2 text-start transition-colors hover:border-fd-primary/40 hover:bg-fd-primary/5"
+    >
+      <Languages className="size-4 shrink-0 text-fd-muted-foreground transition-colors group-hover:text-fd-primary" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm">{t.textsLink[group]}</span>
+        <span className="block text-xs text-fd-muted-foreground">{t.textsLinkHint}</span>
+      </span>
+      <ArrowRight className="size-3.5 shrink-0 text-fd-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-fd-primary" />
+    </button>
+  );
+}
+
 function Toggle({
   label,
   hint,
@@ -2787,57 +3087,19 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-type LocalizedText = SiteConfig['home']['startLabel'];
-
-/**
- * Text a reader sees, with one field per published language. Each language
- * left empty uses the built-in wording in that language, so filling in one
- * never puts its words on the other's pages. With a single language this is
- * the plain field it always was.
- */
-function LocalizedInput({
-  value,
-  onChange,
-  i18n,
-}: {
-  value: LocalizedText;
-  onChange: (value: LocalizedText) => void;
-  i18n: SiteConfig['i18n'];
-}) {
-  const locales = i18n.enabled ? i18n.locales : [i18n.defaultLocale];
-  const update = (code: (typeof locales)[number], text: string) => onChange({ ...value, [code]: text });
-
-  if (locales.length === 1) {
-    return <Input value={value[locales[0]] ?? ''} onChange={(text) => update(locales[0], text)} />;
-  }
-
-  return (
-    <span className="block space-y-1.5">
-      {locales.map((code) => (
-        <span key={code} className="flex items-center gap-2">
-          <span
-            title={localeLabel(code, i18n.labels)}
-            className="w-11 shrink-0 text-[11px] font-medium tracking-wide text-fd-muted-foreground uppercase"
-          >
-            {code}
-          </span>
-          <Input value={value[code] ?? ''} onChange={(text) => update(code, text)} />
-        </span>
-      ))}
-    </span>
-  );
-}
-
 function Input({
   value,
   onChange,
   placeholder,
+  label,
   mono,
   onEnter,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  /** `aria-label`, for a field with no `<Field>` around it to name it. */
+  label?: string;
   mono?: boolean;
   /** Enter in the field, where it means the same as the button beside it. */
   onEnter?: () => void;
@@ -2846,6 +3108,7 @@ function Input({
     <input
       value={value}
       placeholder={placeholder}
+      aria-label={label}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={
         onEnter

@@ -51,11 +51,10 @@
    reader who never leaves light mode sees no difference.
    ========================================================================== */
 
-/* "Graphite": the dark mode of wiki.example.com, a GitBook site. Measured off a
-   screenshot of it: one flat neutral grey for the page, the sidebar, the
-   navbar and the cards alike, which are told apart by a hairline rather than
-   by a lighter surface. The blue on that site is its accent colour, which is
-   Settings' to set, not this block's.
+/* "Graphite": a dark mode in the manner of GitBook's. One flat neutral grey
+   for the page, the sidebar, the navbar and the cards alike, which are told
+   apart by a hairline rather than by a lighter surface. Any colour on top of
+   it is the accent, which is Settings' to set, not this block's.
 
    Every value is in this block and the rule after it, so correcting the
    palette is editing these lines and nothing else. */
@@ -97,6 +96,26 @@ html > body[data-scroll-locked] {
 
 .fd-ed-canvas .ProseMirror {
   outline: none;
+}
+
+/* Content that changes language in place -- the Settings texts, one
+   language at a time -- arrives with a short fade and rise instead of the
+   words being swapped under the reader. */
+@keyframes fd-ed-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.fd-ed-fade-in {
+  animation: fd-ed-fade-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fd-ed-fade-in {
+    animation: none;
+  }
 }
 
 /* Placeholder text on the empty line the cursor is on. */

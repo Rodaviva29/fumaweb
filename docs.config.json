@@ -1,6 +1,6 @@
 {
   "site": {
-    "name": "Fumadocs Editor",
+    "name": "Fuma Editor UI",
     "description": "A visual editor for Fumadocs, in the spirit of GitBook and Mintlify.",
     "title": "",
     "url": "http://localhost:3000",
@@ -57,9 +57,9 @@
   },
   "i18n": {
     "enabled": false,
-    "defaultLocale": "pt-br",
+    "defaultLocale": "en",
     "locales": [
-      "pt-br"
+      "en"
     ]
   },
   "maintenance": {

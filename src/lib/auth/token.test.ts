@@ -49,9 +49,9 @@ describe('editor tokens', () => {
   it('refuses a cookie that was tampered with, or signed with another secret', () => {
     const value = sessionValue(TOKENS[0], SECRET);
     const [, expires, signed] = value.split('.');
-    const asMaria = `${Buffer.from('bob').toString('base64url')}.${expires}.${signed}`;
+    const asBob = `${Buffer.from('bob').toString('base64url')}.${expires}.${signed}`;
 
-    expect(readTokenSession(cookie(asMaria), SECRET, TOKENS)).toBeNull();
+    expect(readTokenSession(cookie(asBob), SECRET, TOKENS)).toBeNull();
     expect(readTokenSession(cookie(value), 'another-secret', TOKENS)).toBeNull();
     expect(readTokenSession(cookie('garbage'), SECRET, TOKENS)).toBeNull();
   });

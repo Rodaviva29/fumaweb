@@ -111,7 +111,7 @@ async function github<T>(method: string, route: string, body?: unknown): Promise
         Accept: 'application/vnd.github+json',
         Authorization: `Bearer ${token}`,
         'X-GitHub-Api-Version': '2022-11-28',
-        'User-Agent': 'fumaweb-editor',
+        'User-Agent': 'fuma-editor-ui',
         ...(body ? { 'Content-Type': 'application/json' } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -133,7 +133,7 @@ async function github<T>(method: string, route: string, body?: unknown): Promise
   }
   if (response.status === 404) {
     throw new ContentError(
-      `${owner}/${name} or its branch was not found -- or GITHUB_TOKEN cannot see it.`,
+      `${owner}/${name} or its branch was not found, or GITHUB_TOKEN cannot see it.`,
       404,
     );
   }

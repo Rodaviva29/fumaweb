@@ -1,31 +1,74 @@
+import { useId } from 'react';
 import { cn } from '@/lib/cn';
 
+/*
+ * The pencil, drawn lying flat -- tip on the left, cap on the right, its axis
+ * on y = 0 -- and turned 45 degrees onto a 256 square. A 60 degree point,
+ * a body as long as 3.4 of its widths, a half-disc cap across a gap, and the
+ * lead as a smaller copy of the point. The masters, with their flat and
+ * outline versions, are in `.github/assets/brand/`.
+ */
+const TURN = 'translate(128 128) scale(1.24) translate(-89.69 89.69) rotate(-45)';
+const BODY =
+  'M10.5 -6.06L66.5 -38.39A12 12 0 0 1 72.5 -40L171 -40A8 8 0 0 1 179 -32L179 32A8 8 0 0 1 171 40L72.5 40A12 12 0 0 1 66.5 38.39L10.5 6.06A7 7 0 0 1 10.5 -6.06Z';
+const LEAD =
+  'M26.5 -2.6L54.5 -18.76A3 3 0 0 1 59 -16.17L59 16.17A3 3 0 0 1 54.5 18.76L26.5 2.6A3 3 0 0 1 26.5 -2.6Z';
+const CAP =
+  'M193 34.64L193 -34.64A5 5 0 0 1 198.71 -39.59A40 40 0 0 1 198.71 39.59A5 5 0 0 1 193 34.64Z';
+
 /**
- * The brand mark.
+ * The brand mark: the pencil, filled.
  *
- * Filled from `--color-fd-primary` rather than fixed hex values, so the accent
- * colour set in the editor's Settings panel drives the logo too.
+ * Drawn in `currentColor`, so it is the text's colour: dark on the light
+ * theme, light on the dark one, where a fixed black would vanish. The sheen
+ * on the body is the same colour, thinned.
  */
 export function Logomark({ className }: { className?: string }) {
+  // the navbar and the footer each draw one; a shared id would tie both to
+  // whichever came first, and to nothing once that one is hidden
+  const sheen = useId();
+
   return (
     <svg
-      viewBox="0 0 32 32"
-      fill="none"
+      viewBox="0 0 256 256"
       aria-hidden="true"
       className={cn('size-7 shrink-0', className)}
     >
-      <rect width="32" height="32" rx="9" style={{ fill: 'var(--color-fd-primary)' }} />
-      {/* a hairline so the mark keeps its edge on a dark background */}
-      <rect x="0.5" y="0.5" width="31" height="31" rx="8.5" stroke="#fff" strokeOpacity="0.2" />
-      <path
-        d="M8.5 10.2c1.9-.9 3.9-1.3 6-1.1.7.1 1.2.6 1.2 1.3v11c0 .5-.5.8-.9.6-1.8-.7-3.7-1-5.7-.8-.6 0-1.1-.4-1.1-1V11c0-.3.2-.6.5-.8Z"
-        fill="#fff"
-      />
-      <path
-        d="M23.5 10.2c-1.9-.9-3.9-1.3-6-1.1-.7.1-1.2.6-1.2 1.3v11c0 .5.5.8.9.6 1.8-.7 3.7-1 5.7-.8.6 0 1.1-.4 1.1-1V11c0-.3-.2-.6-.5-.8Z"
-        fill="#fff"
-        fillOpacity="0.55"
-      />
+      <defs>
+        <radialGradient id={sheen} gradientUnits="userSpaceOnUse" cx="84" cy="58" r="118">
+          <stop offset="0" stopColor="currentColor" stopOpacity="0.4" />
+          <stop offset="0.7" stopColor="currentColor" />
+        </radialGradient>
+      </defs>
+      <g transform={TURN}>
+        <path fill={`url(#${sheen})`} fillRule="evenodd" d={BODY + LEAD} />
+        <path fill="currentColor" d={CAP} />
+      </g>
+    </svg>
+  );
+}
+
+/**
+ * The pencil as an outline, for the editor's own chrome, where every other
+ * icon is a line drawing. Cut for small sizes: a heavier line and a smaller
+ * lead than the outline master, so it still reads at 20px.
+ */
+export function LogomarkOutline({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 256 256" aria-hidden="true" className={cn('size-5 shrink-0', className)}>
+      <g transform="translate(128 128) scale(1.14) translate(-89.69 89.69) rotate(-45)">
+        <path
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="17"
+          strokeLinejoin="round"
+          d="M10.5 -6.06L66.5 -38.39A12 12 0 0 1 72.5 -40L193 -40A40 40 0 0 1 193 40L72.5 40A12 12 0 0 1 66.5 38.39L10.5 6.06A7 7 0 0 1 10.5 -6.06ZM186 -40L186 40"
+        />
+        <path
+          fill="currentColor"
+          d="M32.91 -2.6L51.29 -13.21A3 3 0 0 1 55.79 -10.61L55.79 10.61A3 3 0 0 1 51.29 13.21L32.91 2.6A3 3 0 0 1 32.91 -2.6Z"
+        />
+      </g>
     </svg>
   );
 }

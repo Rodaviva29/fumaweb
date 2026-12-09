@@ -462,7 +462,7 @@ const en = {
     removeFolder: 'Remove folder',
     removeFile: 'Remove file',
     removeBlock: 'Remove block',
-    inlineMdx: 'Inline MDX -- click to edit',
+    inlineMdx: 'Inline MDX: click to edit',
     addStep: 'Add step',
     removeSteps: 'Remove steps',
     removeStep: 'Remove step',
@@ -508,7 +508,7 @@ const en = {
     signOut: 'Sign out',
     disabledTitle: 'The editor is turned off',
     disabledHint: (clientId: string, clientSecret: string, tokens: string) =>
-      `Set ${clientId} and ${clientSecret} for Discord sign-in, or ${tokens} for token sign-in -- or run the site locally with pnpm dev.`,
+      `Set ${clientId} and ${clientSecret} for Discord sign-in, or ${tokens} for token sign-in. Or run the site locally with pnpm dev.`,
   },
 
   /** The Publication settings panel, grouped by the tab each string is on. */
@@ -619,7 +619,7 @@ const en = {
         },
         graphite: {
           label: 'Graphite',
-          hint: 'The cooler, blue-tinted dark of wiki.example.com, which runs on GitBook.',
+          hint: 'One flat grey for the page, the sidebar and the cards, told apart by hairlines, in the manner of GitBook.',
         },
       },
     },
@@ -630,34 +630,23 @@ const en = {
       redirected: 'The address / is redirected, so the home page below is not shown to anyone.',
       buttons: 'Buttons',
       startLabel: 'Start button label',
-      startLabelHint: 'One per language. An empty one uses "Start here" in that language.',
-      texts: 'Texts',
-      textsHint:
-        'The words around the content. A language with no interface text of its own, one added in Languages, shows them in English until they are written here.',
-      browseAllLabel: 'Browse all',
-      browseAllLabelHint: 'The link beside each band\'s heading. An empty one uses "Browse all" in that language.',
+      browseAllLabel: '"Browse all" link',
       articleLabel: 'Article, one',
-      articleLabelHint: 'After the count under a card: "1 article". An empty one uses the built-in word.',
+      articleLabelHint: 'After the count under a card: "1 article".',
       articlesLabel: 'Articles, any other count',
-      articlesLabelHint: '"3 articles". An empty one uses the built-in word.',
+      articlesLabelHint: '"3 articles".',
       recentHeading: 'Recent pages heading',
-      recentHeadingHint: 'An empty one uses "Recently updated" in that language.',
       recentHint: 'Line under it',
-      recentHintHint: 'An empty one uses "The latest changes across every section." in that language.',
       helpUrl: 'Help button link',
       helpUrlHint:
         'The first button of the closing panel. Empty uses the GitHub repository from the Navbar tab.',
       helpLabel: 'Help button label',
-      helpLabelHint: 'One per language. An empty one uses "Open an issue" in that language.',
       helpHeading: 'Closing panel heading',
-      helpHeadingHint:
-        'One per language. An empty one uses "Can\'t find what you need?" in that language.',
       helpBody: 'Closing panel body',
-      helpBodyHint: 'One per language. An empty one uses the built-in text in that language.',
       helpActionUrl: 'Closing panel second button link',
       helpActionUrlHint: 'Empty reuses the start button link above.',
       helpActionLabel: 'Closing panel second button label',
-      helpActionLabelHint: 'One per language. An empty one reuses the start button label above.',
+      helpActionLabelHint: 'Empty reuses the start button label.',
       sections: 'Sections',
       sectionsHint: 'What the home page shows, top to bottom.',
       popular: 'Shortcuts under the search',
@@ -687,10 +676,7 @@ const en = {
       search: 'Search',
       searchHint: 'The search field and its Ctrl/Cmd + K shortcut.',
       searchLabel: 'Search label',
-      searchLabelHint:
-        'On the navbar\'s button, in the search field and on the home page\'s and the 404\'s search buttons. An empty one uses "Search" in that language.',
       searchEmpty: 'No results text',
-      searchEmptyHint: 'What the search says when nothing matches. An empty one uses "No results found" in that language.',
       themeToggle: 'Theme toggle',
       editorLink: 'Editor link',
       editorLinkHint:
@@ -770,21 +756,56 @@ const en = {
       publishMore: 'Publish more than one language',
       publishMoreHint:
         'Off, the site is served in the main language only and every URL stays as it is.',
-      main: 'Main language',
-      mainHint: 'The one served without a URL prefix, so /docs/intro is this language.',
-      alsoPublished: 'Also published',
-      alwaysOn: 'the main language, always on',
+      list: 'Languages of the site',
+      listHint:
+        'The main language answers on the bare URLs, /docs/intro; every other one under its code, /pt-br/docs/intro.',
+      mainBadge: 'Main',
+      makeMain: 'Make main',
+      published: 'Published',
+      alwaysOn: 'Always published',
+      notEnabled: 'Only the main language is served until more than one is published, above.',
+      texts: 'Texts',
+      textsHint:
+        'The words readers meet around the content, written per language. An empty field uses the built-in wording in that language, shown greyed out in it.',
+      editing: 'Language to edit',
+      filled: (count: number, total: number) => `${count} of ${total} written`,
+      groups: {
+        home: {
+          title: 'Home page',
+          hint: 'The main button of the hero, and the closing panel with its two buttons.',
+        },
+        sections: {
+          title: 'Sections and recent pages',
+          hint: 'The words around the cards of each section and the recently updated pages.',
+        },
+        search: {
+          title: 'Search',
+          hint: "On the navbar's button, in the search dialog, and on the search buttons of the home page and the 404.",
+        },
+        maintenance: {
+          title: 'Maintenance notice',
+          hint: 'Shown in place of the site while maintenance mode is on.',
+        },
+      },
+      textsLink: {
+        home: 'Texts of the buttons and the closing panel',
+        sections: 'Texts of the sections and recent pages',
+        search: 'Texts of the search',
+        maintenance: 'Heading and message of the notice',
+      },
+      textsLinkHint: 'Written per language, in the Languages tab',
       howItWorks: 'How it works',
       fallbackNote:
         'A page with no translation falls back to the main language rather than 404ing, so turning a language on never breaks a link.',
       mainNote:
         'The main language is the one whose files have no suffix (intro.mdx). Changing it changes which files are read as which language, so rename the pages along with it.',
       interfaceNote:
-        'A language added here has its own pages and its own folder titles; the interface of the site -- search, "On this page" -- is in English for it, as only English and Portuguese have that text built in.',
+        'A language added here has its own pages and its own folder titles; the interface of the site (search, "On this page") is in English for it, as only English and Portuguese have that text built in.',
       add: 'Add a language',
       addHint: 'Its code is its URL prefix and its file suffix: es gives /es/docs/intro and intro.es.mdx.',
       code: 'Code',
       name: 'Name',
+      namePlaceholder: 'Name, e.g. Español',
       addButton: 'Add',
       invalidCode: 'Lower case letters, then optionally a dash and a region: es, fr, pt-pt, zh-hans.',
       takenCode: 'That language is already here.',
@@ -795,7 +816,7 @@ const en = {
 
     ai: {
       title: 'AI (MCP)',
-      hint: 'Lets an AI client -- Claude Code, Claude Desktop, Cursor -- read and edit this site through the Model Context Protocol, with the same safeguards as the editor: every page it overwrites keeps a version, and MDX that would break a page is refused.',
+      hint: 'Lets an AI client, such as Claude Code, Claude Desktop or Cursor, read and edit this site through the Model Context Protocol, with the same safeguards as the editor: every page it overwrites keeps a version, and MDX that would break a page is refused.',
       on: 'On: a client with one of the keys below can connect.',
       off: 'Off: there is no key, so the endpoint answers no one.',
       fromEnv: 'FUMAWEB_MCP_TOKEN is also set on the server: one more key, with full access, managed there and not shown here.',
@@ -957,9 +978,7 @@ const en = {
       replace: 'Replace the site with a notice',
       replaceHint: 'Anyone who may use the editor still sees the real pages, with a reminder bar.',
       heading: 'Heading',
-      headingHint: 'One per language. An empty one uses "We will be right back" in that language.',
       message: 'Message',
-      messageHint: 'One per language. An empty one uses the built-in message in that language.',
       warning:
         'Maintenance is on. The pages are also marked noindex while it lasts. In a production build the setting is read at build time, so a deployed site needs rebuilding; the dev server picks it up at once.',
       css: 'Custom CSS',
@@ -1425,7 +1444,7 @@ const ptBr: Strings = {
     removeFolder: 'Remover pasta',
     removeFile: 'Remover arquivo',
     removeBlock: 'Remover bloco',
-    inlineMdx: 'MDX em linha -- clique para editar',
+    inlineMdx: 'MDX em linha: clique para editar',
     addStep: 'Adicionar passo',
     removeSteps: 'Remover steps',
     removeStep: 'Remover passo',
@@ -1469,7 +1488,7 @@ const ptBr: Strings = {
     signOut: 'Sair',
     disabledTitle: 'O editor está desligado',
     disabledHint: (clientId: string, clientSecret: string, tokens: string) =>
-      `Defina ${clientId} e ${clientSecret} para o login com Discord, ou ${tokens} para o login por token -- ou rode o site localmente com pnpm dev.`,
+      `Defina ${clientId} e ${clientSecret} para o login com Discord, ou ${tokens} para o login por token. Ou rode o site localmente com pnpm dev.`,
   },
 
   settings: {
@@ -1580,8 +1599,8 @@ const ptBr: Strings = {
           hint: 'O quase-preto neutro que o site sempre usou.',
         },
         graphite: {
-          label: 'Graphite',
-          hint: 'O escuro mais frio, puxado para o azul, do wiki.example.com, que roda no GitBook.',
+          label: 'Grafite',
+          hint: 'Um cinza único para a página, a barra lateral e os cards, separados por linhas finas, no estilo do GitBook.',
         },
       },
     },
@@ -1593,33 +1612,23 @@ const ptBr: Strings = {
         'O endereço / está sendo redirecionado, então a página inicial abaixo não é mostrada a ninguém.',
       buttons: 'Botões',
       startLabel: 'Texto do botão de início',
-      startLabelHint: 'Um por idioma. Vazio usa "Começar aqui" nesse idioma.',
-      texts: 'Textos',
-      textsHint:
-        'As palavras à volta do conteúdo. Um idioma sem textos de interface próprios, um adicionado em Idiomas, mostra-as em inglês até serem escritas aqui.',
-      browseAllLabel: 'Ver tudo',
-      browseAllLabelHint: 'O link ao lado do título de cada faixa. Vazio usa "Ver tudo" nesse idioma.',
+      browseAllLabel: 'Link "Ver tudo"',
       articleLabel: 'Artigo, um',
-      articleLabelHint: 'Depois da contagem por baixo de um cartão: "1 artigo". Vazio usa a palavra padrão.',
+      articleLabelHint: 'Depois da contagem por baixo de um cartão: "1 artigo".',
       articlesLabel: 'Artigos, qualquer outra contagem',
-      articlesLabelHint: '"3 artigos". Vazio usa a palavra padrão.',
+      articlesLabelHint: '"3 artigos".',
       recentHeading: 'Título das páginas recentes',
-      recentHeadingHint: 'Vazio usa "Atualizado recentemente" nesse idioma.',
       recentHint: 'Linha por baixo',
-      recentHintHint: 'Vazio usa "As últimas mudanças em todas as seções." nesse idioma.',
       helpUrl: 'Link do botão de ajuda',
       helpUrlHint:
         'O primeiro botão do painel final. Vazio usa o repositório do GitHub da aba Navbar.',
       helpLabel: 'Texto do botão de ajuda',
-      helpLabelHint: 'Um por idioma. Vazio usa "Abrir uma issue" nesse idioma.',
       helpHeading: 'Título do painel final',
-      helpHeadingHint: 'Um por idioma. Vazio usa "Não encontrou o que procurava?" nesse idioma.',
       helpBody: 'Texto do painel final',
-      helpBodyHint: 'Um por idioma. Vazio usa o texto padrão nesse idioma.',
       helpActionUrl: 'Link do segundo botão do painel final',
       helpActionUrlHint: 'Vazio reutiliza o link do botão de início acima.',
       helpActionLabel: 'Texto do segundo botão do painel final',
-      helpActionLabelHint: 'Um por idioma. Vazio reutiliza o texto do botão de início acima.',
+      helpActionLabelHint: 'Vazio reutiliza o texto do botão de início.',
       sections: 'Seções',
       sectionsHint: 'O que a página inicial mostra, de cima para baixo.',
       popular: 'Atalhos abaixo da busca',
@@ -1649,10 +1658,7 @@ const ptBr: Strings = {
       search: 'Busca',
       searchHint: 'O campo de busca e o atalho Ctrl/Cmd + K.',
       searchLabel: 'Texto da busca',
-      searchLabelHint:
-        'No botão da navbar, no campo de busca e nos botões de busca da página inicial e do 404. Vazio usa "Buscar" nesse idioma.',
       searchEmpty: 'Texto sem resultados',
-      searchEmptyHint: 'O que a busca diz quando nada corresponde. Vazio usa "Nenhum resultado" nesse idioma.',
       themeToggle: 'Alternador de tema',
       editorLink: 'Link do editor',
       editorLinkHint:
@@ -1732,21 +1738,56 @@ const ptBr: Strings = {
       publishMore: 'Publicar em mais de um idioma',
       publishMoreHint:
         'Desligado, o site é servido só no idioma principal e todas as URLs continuam como estão.',
-      main: 'Idioma principal',
-      mainHint: 'O servido sem prefixo na URL, então /docs/intro é neste idioma.',
-      alsoPublished: 'Também publicados',
-      alwaysOn: 'o idioma principal, sempre ligado',
+      list: 'Idiomas do site',
+      listHint:
+        'O idioma principal responde nas URLs sem prefixo, /docs/intro; cada um dos outros sob o seu código, /en/docs/intro.',
+      mainBadge: 'Principal',
+      makeMain: 'Tornar principal',
+      published: 'Publicado',
+      alwaysOn: 'Sempre publicado',
+      notEnabled: 'Só o idioma principal é servido até que mais de um seja publicado, acima.',
+      texts: 'Textos',
+      textsHint:
+        'As palavras que os leitores encontram à volta do conteúdo, escritas por idioma. Um campo vazio usa o texto padrão nesse idioma, mostrado em cinza.',
+      editing: 'Idioma a editar',
+      filled: (count: number, total: number) => `${count} de ${total} escritos`,
+      groups: {
+        home: {
+          title: 'Página inicial',
+          hint: 'O botão principal do hero e o painel final com os seus dois botões.',
+        },
+        sections: {
+          title: 'Seções e páginas recentes',
+          hint: 'As palavras à volta dos cards de cada seção e das páginas atualizadas recentemente.',
+        },
+        search: {
+          title: 'Busca',
+          hint: 'No botão da navbar, na janela de busca e nos botões de busca da página inicial e do 404.',
+        },
+        maintenance: {
+          title: 'Aviso de manutenção',
+          hint: 'Mostrado no lugar do site enquanto o modo de manutenção está ligado.',
+        },
+      },
+      textsLink: {
+        home: 'Textos dos botões e do painel final',
+        sections: 'Textos das seções e das páginas recentes',
+        search: 'Textos da busca',
+        maintenance: 'Título e mensagem do aviso',
+      },
+      textsLinkHint: 'Escritos por idioma, na aba Idiomas',
       howItWorks: 'Como funciona',
       fallbackNote:
         'Uma página sem tradução cai no idioma principal em vez de dar 404, então ligar um idioma nunca quebra um link.',
       mainNote:
         'O idioma principal é o dos ficheiros sem sufixo (intro.mdx). Trocá-lo muda que ficheiros são lidos como que idioma, por isso renomeie as páginas junto.',
       interfaceNote:
-        'Um idioma adicionado aqui tem as suas páginas e os seus títulos de pasta; a interface do site -- busca, "Nesta página" -- fica em inglês para ele, já que só o inglês e o português têm esse texto de origem.',
+        'Um idioma adicionado aqui tem as suas páginas e os seus títulos de pasta; a interface do site (busca, "Nesta página") fica em inglês para ele, já que só o inglês e o português têm esse texto de origem.',
       add: 'Adicionar um idioma',
       addHint: 'O código é o prefixo na URL e o sufixo do ficheiro: es dá /es/docs/intro e intro.es.mdx.',
       code: 'Código',
       name: 'Nome',
+      namePlaceholder: 'Nome, por ex. Español',
       addButton: 'Adicionar',
       invalidCode: 'Letras minúsculas e, opcionalmente, um traço e uma região: es, fr, pt-pt, zh-hans.',
       takenCode: 'Esse idioma já está aqui.',
@@ -1757,7 +1798,7 @@ const ptBr: Strings = {
 
     ai: {
       title: 'IA (MCP)',
-      hint: 'Deixa um cliente de IA -- Claude Code, Claude Desktop, Cursor -- ler e editar este site pelo Model Context Protocol, com as mesmas proteções do editor: cada página que reescreve guarda uma versão, e MDX que partiria uma página é recusado.',
+      hint: 'Deixa um cliente de IA, como Claude Code, Claude Desktop ou Cursor, ler e editar este site pelo Model Context Protocol, com as mesmas proteções do editor: cada página que reescreve guarda uma versão, e MDX que partiria uma página é recusado.',
       on: 'Ligado: um cliente com uma das chaves abaixo pode ligar-se.',
       off: 'Desligado: não há nenhuma chave, por isso o endpoint não responde a ninguém.',
       fromEnv: 'Há também FUMAWEB_MCP_TOKEN no servidor: mais uma chave, com acesso total, gerida lá e não mostrada aqui.',
@@ -1919,9 +1960,7 @@ const ptBr: Strings = {
       replace: 'Substituir o site por um aviso',
       replaceHint: 'Quem pode usar o editor continua vendo as páginas reais, com uma barra de aviso.',
       heading: 'Título',
-      headingHint: 'Um por idioma. Vazio usa "Já voltamos" nesse idioma.',
       message: 'Mensagem',
-      messageHint: 'Um por idioma. Vazio usa a mensagem padrão nesse idioma.',
       warning:
         'A manutenção está ligada. As páginas também ficam marcadas como noindex enquanto durar. Num build de produção a configuração é lida na hora do build, então um site publicado precisa ser reconstruído; o servidor de desenvolvimento já pega na hora.',
       css: 'CSS personalizado',
