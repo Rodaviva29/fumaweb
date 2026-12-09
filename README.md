@@ -11,6 +11,7 @@ Write docs the way you would in GitBook or Mintlify, and keep them as plain MDX 
 [![Tiptap 3](https://img.shields.io/badge/Tiptap-3-1a1a1a)](https://tiptap.dev)
 [![Node ≥ 22.5](https://img.shields.io/badge/Node-%E2%89%A5%2022.5-5fa04e?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![Docker](https://img.shields.io/badge/Docker-ready-2496ed?logo=docker&logoColor=white)](#deploying-with-docker)
+[![Docker image](https://github.com/Rodaviva29/fumaweb/actions/workflows/docker.yml/badge.svg)](https://github.com/Rodaviva29/fumaweb/actions/workflows/docker.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-a42e2b)](LICENSE)
 
 [Quick start](#quick-start) · [Features](#features) · [Deploy](#deploying-with-docker) · [Configuration](#configuration) · [Development](#development) · [License](#license)
@@ -190,6 +191,27 @@ service and let its proxy route to port 3000; a published port there fails the
 deploy with *"port is already allocated"*.
 
 </details>
+
+### Prebuilt image
+
+Every push to `master` publishes an image for amd64 and arm64 to the GitHub
+Container Registry, built by [`.github/workflows/docker.yml`](.github/workflows/docker.yml).
+To run it without building anything, with the same four directories:
+
+```bash
+docker run -d -p 3000:3000   -v ./content:/app/content   -v ./config:/app/config   -v ./public/docs-assets:/app/public/docs-assets   -v ./.data:/app/.data   -e FUMAWEB_CONFIG_FILE=/app/config/docs.config.json   ghcr.io/rodaviva29/fuma-editor-ui:latest
+```
+
+Add `--env-file .env` to pass the sign-in settings. With Compose, put `image: ghcr.io/rodaviva29/fuma-editor-ui:latest` in place
+of the `build:` block in `compose.yaml`.
+
+| Tag              | Published by                           |
+| ---------------- | -------------------------------------- |
+| `latest`         | every push to `master`                 |
+| `sha-<commit>`   | the same push, pinned to that commit   |
+| `1.2.3`, `1.2`   | a `v1.2.3` tag (and `1` from 1.0 on)   |
+
+Pull requests build the image to prove it still builds, and publish nothing.
 
 > [!WARNING]
 > Pages are compiled from `content/docs` when they are requested, which is what
