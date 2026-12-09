@@ -52,16 +52,35 @@ export async function baseOptions(
         }))
     : [];
 
+  const buttons = config.navigation.links.filter((link) => link.style !== 'link');
+  const besideName = config.navigation.buttonSide === 'start' && buttons.length > 0;
+
   return {
     nav: {
       title: <Logo {...logoProps(config.site)} />,
+      // Beside the name, the buttons are the title's company rather than
+      // links of the bar: both layouts draw `children` right after the title,
+      // where the home layout would have put them and the docs one would not.
+      // Below `lg` the bar keeps only what it always had, and the buttons are
+      // in the menu, as they are when they sit at the end.
+      ...(besideName
+        ? {
+            children: (
+              <div className="ms-5 flex items-center gap-2 max-lg:hidden">
+                {buttons.map((link, index) => (
+                  <NavButton key={index} link={link} />
+                ))}
+              </div>
+            ),
+          }
+        : {}),
     },
     searchToggle: { enabled: config.navigation.showSearch },
     themeSwitch: { enabled: config.navigation.showThemeToggle },
     links: [
       ...sectionLinks,
-      // Plain links join the section links; buttons go to the end of the
-      // bar, where a call to action is looked for.
+      // Plain links join the section links; buttons go beside the name or to
+      // the end of the bar, where a call to action is looked for.
       ...config.navigation.links.flatMap((link): LinkItemType[] => {
         const plain: LinkItemType = {
           text: link.text,
@@ -77,7 +96,11 @@ export async function baseOptions(
         };
         // the button belongs to the bar; in a sidebar's list a coloured pill
         // among the page links reads as something else, so it is one of them
-        return sidebarMenu ? [{ ...button, on: 'nav' }, { ...plain, on: 'menu' }] : [button];
+        if (sidebarMenu) {
+          return besideName ? [{ ...plain, on: 'menu' }] : [{ ...button, on: 'nav' }, { ...plain, on: 'menu' }];
+        }
+        // beside the name the bar draws it already; the phone menu still needs it
+        return besideName ? [{ ...button, on: 'menu' }] : [button];
       }),
       ...(config.i18n.enabled
         ? [

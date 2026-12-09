@@ -631,6 +631,19 @@ const en = {
       buttons: 'Buttons',
       startLabel: 'Start button label',
       startLabelHint: 'One per language. An empty one uses "Start here" in that language.',
+      texts: 'Texts',
+      textsHint:
+        'The words around the content. A language with no interface text of its own, one added in Languages, shows them in English until they are written here.',
+      browseAllLabel: 'Browse all',
+      browseAllLabelHint: 'The link beside each band\'s heading. An empty one uses "Browse all" in that language.',
+      articleLabel: 'Article, one',
+      articleLabelHint: 'After the count under a card: "1 article". An empty one uses the built-in word.',
+      articlesLabel: 'Articles, any other count',
+      articlesLabelHint: '"3 articles". An empty one uses the built-in word.',
+      recentHeading: 'Recent pages heading',
+      recentHeadingHint: 'An empty one uses "Recently updated" in that language.',
+      recentHint: 'Line under it',
+      recentHintHint: 'An empty one uses "The latest changes across every section." in that language.',
       helpUrl: 'Help button link',
       helpUrlHint:
         'The first button of the closing panel. Empty uses the GitHub repository from the Navbar tab.',
@@ -673,6 +686,11 @@ const en = {
       sectionLinksHint: 'A link per top-level folder in content/docs, up to four.',
       search: 'Search',
       searchHint: 'The search field and its Ctrl/Cmd + K shortcut.',
+      searchLabel: 'Search label',
+      searchLabelHint:
+        'On the navbar\'s button, in the search field and on the home page\'s and the 404\'s search buttons. An empty one uses "Search" in that language.',
+      searchEmpty: 'No results text',
+      searchEmptyHint: 'What the search says when nothing matches. An empty one uses "No results found" in that language.',
       themeToggle: 'Theme toggle',
       editorLink: 'Editor link',
       editorLinkHint:
@@ -682,7 +700,13 @@ const en = {
       repositoryUrlHint: 'Shown as a button at the end of the navbar.',
       customLinks: 'Custom links',
       customLinksHint:
-        'A path on this site or a full URL to another one. Links follow the section links; buttons sit at the end of the bar.',
+        'A path on this site or a full URL to another one. Links follow the section links; buttons sit where chosen below.',
+      buttonSide: 'Buttons',
+      buttonSideHint: 'Where the button links sit on a wide screen. On a phone they are in the menu either way.',
+      buttonSides: {
+        start: 'Beside the site name',
+        end: 'At the end of the bar',
+      },
       css: 'Custom CSS',
       cssHint:
         'Loaded after the site\'s own styles, so it overrides them. The bar is #nd-nav on the home page and #nd-subnav on docs pages; the logo is .site-logo and a button link is .nav-button.',
@@ -800,10 +824,10 @@ const en = {
         github: 'GitHub',
       },
       permissions: {
-        'pages:read': { label: 'Read', hint: 'List, read and search the pages, and read folder settings.' },
+        'pages:read': { label: 'Read', hint: 'List, read and search the public pages, and read folder settings.' },
         'pages:private': {
           label: 'Private pages and drafts',
-          hint: 'Pages and folders restricted to Discord roles, and drafts. Without it the key does not see them, cannot touch them and cannot make anything private.',
+          hint: 'Pages and folders restricted to Discord roles, and drafts: read with their own tools, so a client can offer them apart from the public ones, and changed with the other tools. Without it the key cannot see or touch them, or make anything private.',
         },
         'pages:create': { label: 'Create', hint: 'New pages, folders and translations.' },
         'pages:edit': { label: 'Edit', hint: 'Rewrite pages, and folder settings: title, order, roles.' },
@@ -1570,6 +1594,19 @@ const ptBr: Strings = {
       buttons: 'Botões',
       startLabel: 'Texto do botão de início',
       startLabelHint: 'Um por idioma. Vazio usa "Começar aqui" nesse idioma.',
+      texts: 'Textos',
+      textsHint:
+        'As palavras à volta do conteúdo. Um idioma sem textos de interface próprios, um adicionado em Idiomas, mostra-as em inglês até serem escritas aqui.',
+      browseAllLabel: 'Ver tudo',
+      browseAllLabelHint: 'O link ao lado do título de cada faixa. Vazio usa "Ver tudo" nesse idioma.',
+      articleLabel: 'Artigo, um',
+      articleLabelHint: 'Depois da contagem por baixo de um cartão: "1 artigo". Vazio usa a palavra padrão.',
+      articlesLabel: 'Artigos, qualquer outra contagem',
+      articlesLabelHint: '"3 artigos". Vazio usa a palavra padrão.',
+      recentHeading: 'Título das páginas recentes',
+      recentHeadingHint: 'Vazio usa "Atualizado recentemente" nesse idioma.',
+      recentHint: 'Linha por baixo',
+      recentHintHint: 'Vazio usa "As últimas mudanças em todas as seções." nesse idioma.',
       helpUrl: 'Link do botão de ajuda',
       helpUrlHint:
         'O primeiro botão do painel final. Vazio usa o repositório do GitHub da aba Navbar.',
@@ -1611,6 +1648,11 @@ const ptBr: Strings = {
       sectionLinksHint: 'Um link por pasta de primeiro nível em content/docs, até quatro.',
       search: 'Busca',
       searchHint: 'O campo de busca e o atalho Ctrl/Cmd + K.',
+      searchLabel: 'Texto da busca',
+      searchLabelHint:
+        'No botão da navbar, no campo de busca e nos botões de busca da página inicial e do 404. Vazio usa "Buscar" nesse idioma.',
+      searchEmpty: 'Texto sem resultados',
+      searchEmptyHint: 'O que a busca diz quando nada corresponde. Vazio usa "Nenhum resultado" nesse idioma.',
       themeToggle: 'Alternador de tema',
       editorLink: 'Link do editor',
       editorLinkHint:
@@ -1620,7 +1662,13 @@ const ptBr: Strings = {
       repositoryUrlHint: 'Aparece como um botão no fim da navbar.',
       customLinks: 'Links personalizados',
       customLinksHint:
-        'Um caminho deste site ou uma URL completa de outro. Os links vêm depois dos links das seções; os botões ficam no fim da barra.',
+        'Um caminho deste site ou uma URL completa de outro. Os links vêm depois dos links das seções; os botões ficam onde for escolhido abaixo.',
+      buttonSide: 'Botões',
+      buttonSideHint: 'Onde ficam os links em botão numa tela larga. No celular ficam no menu de qualquer forma.',
+      buttonSides: {
+        start: 'Ao lado do nome do site',
+        end: 'No fim da barra',
+      },
       css: 'CSS personalizado',
       cssHint:
         'Carregado depois dos estilos do site, então os sobrescreve. A barra é #nd-nav na página inicial e #nd-subnav nas páginas da documentação; o logo é .site-logo e um link em botão é .nav-button.',
@@ -1738,10 +1786,10 @@ const ptBr: Strings = {
         github: 'GitHub',
       },
       permissions: {
-        'pages:read': { label: 'Ver', hint: 'Listar, ler e pesquisar as páginas, e ler as configurações das pastas.' },
+        'pages:read': { label: 'Ver', hint: 'Listar, ler e pesquisar as páginas públicas, e ler as configurações das pastas.' },
         'pages:private': {
           label: 'Páginas privadas e rascunhos',
-          hint: 'Páginas e pastas restritas a cargos do Discord, e rascunhos. Sem isto a chave não as vê, não mexe nelas e não pode tornar nada privado.',
+          hint: 'Páginas e pastas restritas a cargos do Discord, e rascunhos: lidas com ferramentas próprias, para um cliente as poder oferecer à parte das públicas, e alteradas com as outras. Sem isto a chave não as vê, não mexe nelas nem pode tornar nada privado.',
         },
         'pages:create': { label: 'Criar', hint: 'Páginas, pastas e traduções novas.' },
         'pages:edit': { label: 'Editar', hint: 'Reescrever páginas, e as configurações das pastas: título, ordem, cargos.' },

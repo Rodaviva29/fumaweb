@@ -46,11 +46,13 @@ import {
   DEFAULT_FAVICON,
   HEART_TOKEN,
   LOCALES,
+  NAV_BUTTON_SIDES,
   NAV_LINK_STYLES,
   isLocaleCode,
   localeLabel,
   WIKI_PRESETS,
   type DarkPreset,
+  type NavButtonSide,
   type NavLinkStyle,
 } from '@/lib/shared';
 import {
@@ -683,6 +685,24 @@ function HomeTab({ draft, patch }: TabProps) {
             />
           </Section>
 
+          {/* For a language with no built-in interface text -- one added in
+              Settings > Languages reads these words in English otherwise. */}
+          <Section title={t.texts} hint={t.textsHint}>
+            {(
+              [
+                ['browseAllLabel', t.browseAllLabel, t.browseAllLabelHint],
+                ['articleLabel', t.articleLabel, t.articleLabelHint],
+                ['articlesLabel', t.articlesLabel, t.articlesLabelHint],
+                ['recentHeading', t.recentHeading, t.recentHeadingHint],
+                ['recentHint', t.recentHint, t.recentHintHint],
+              ] as const
+            ).map(([key, label, hint]) => (
+              <Field key={key} label={label} hint={hint}>
+                <LocalizedInput value={home[key]} onChange={(value) => set({ [key]: value })} i18n={draft.i18n} />
+              </Field>
+            ))}
+          </Section>
+
           <Section title={t.css} hint={t.cssHint}>
             <CodeArea
               label={t.css}
@@ -718,6 +738,16 @@ function NavbarTab({ draft, patch }: TabProps) {
           checked={nav.showSearch}
           onChange={(showSearch) => set({ showSearch })}
         />
+        {nav.showSearch ? (
+          <>
+            <Field label={t.searchLabel} hint={t.searchLabelHint}>
+              <LocalizedInput value={nav.searchLabel} onChange={(searchLabel) => set({ searchLabel })} i18n={draft.i18n} />
+            </Field>
+            <Field label={t.searchEmpty} hint={t.searchEmptyHint}>
+              <LocalizedInput value={nav.searchEmpty} onChange={(searchEmpty) => set({ searchEmpty })} i18n={draft.i18n} />
+            </Field>
+          </>
+        ) : null}
         <Toggle
           label={t.themeToggle}
           checked={nav.showThemeToggle}
@@ -744,6 +774,16 @@ function NavbarTab({ draft, patch }: TabProps) {
 
       <Section title={t.customLinks} hint={t.customLinksHint}>
         <NavLinkRows links={nav.links} onChange={(links) => set({ links })} />
+
+        <Field label={t.buttonSide} hint={t.buttonSideHint}>
+          <Select<NavButtonSide>
+            value={nav.buttonSide}
+            onChange={(buttonSide) => set({ buttonSide })}
+            label={t.buttonSide}
+            options={NAV_BUTTON_SIDES.map((side) => ({ value: side, label: t.buttonSides[side] }))}
+            className="w-56"
+          />
+        </Field>
       </Section>
 
       <Section title={t.css} hint={t.cssHint}>

@@ -33,9 +33,12 @@ export interface NotFoundSection {
 export function NotFoundScreen({
   defaultLocale,
   sections,
+  searchLabels,
 }: {
   defaultLocale: string;
   sections: NotFoundSection[];
+  /** "Search" in each of the site's languages, as Settings has it. */
+  searchLabels: Record<string, string>;
 }) {
   const prefix = (usePathname() || '/').split('/')[1] ?? '';
   const locale = (LOCALE_CODES as readonly string[]).includes(prefix) ? prefix : defaultLocale;
@@ -92,7 +95,7 @@ export function NotFoundScreen({
             {t.notFound.ctaHome}
           </Link>
 
-          <HeroSearch placeholder={t.home.searchPlaceholder} />
+          <HeroSearch placeholder={searchLabels[prefix] ?? searchLabels[defaultLocale] ?? t.home.searchPlaceholder} />
         </div>
 
         {sections.length > 0 ? (

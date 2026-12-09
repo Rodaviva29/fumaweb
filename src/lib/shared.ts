@@ -158,6 +158,18 @@ export function isNavLinkStyle(value: unknown): value is NavLinkStyle {
 }
 
 /**
+ * Where the navbar's button links sit: beside the site name, at the start of
+ * the bar, or at its end with the search and the theme toggle.
+ */
+export const NAV_BUTTON_SIDES = ['start', 'end'] as const;
+
+export type NavButtonSide = (typeof NAV_BUTTON_SIDES)[number];
+
+export function isNavButtonSide(value: unknown): value is NavButtonSide {
+  return typeof value === 'string' && (NAV_BUTTON_SIDES as readonly string[]).includes(value);
+}
+
+/**
  * Whether a link leaves the site: anything with a scheme (`https:`, `mailto:`)
  * or a protocol-relative `//host`. Those open in a new tab and skip the
  * router; `/docs` and `#anchor` do not.

@@ -110,6 +110,24 @@ class Scope {
     if (!this.seesPrivate && (await this.privacy()).isPrivatePage(relative)) throw hidden(relative);
   }
 
+  /**
+   * Refuse a private page to the public read tools, whatever the key: a key
+   * that may see private pages reads them with `read_private_page`, so a
+   * client can offer the read tools to anyone and the private ones to a few.
+   */
+  async guardPublicPage(relative: string): Promise<void> {
+    if (!(await this.privacy()).isPrivatePage(relative)) return;
+    throw this.seesPrivate ? privateTool(relative, 'read_private_page') : hidden(relative);
+  }
+
+  /** The same for a folder restricted to Discord roles. */
+  async guardPublicFolder(dir: string): Promise<void> {
+    if (!(await this.privacy()).folderIsPrivate(dir)) return;
+    throw this.seesPrivate
+      ? new ContentError(`"${dir}" is restricted to Discord roles: read_folder_meta reads public folders only.`, 403)
+      : hidden(dir);
+  }
+
   /** Refuse a folder restricted to Discord roles, or inside one that is. */
   async guardFolder(dir: string): Promise<void> {
     if (!this.seesPrivate && (await this.privacy()).folderIsPrivate(dir)) throw hidden(dir);
@@ -160,6 +178,47 @@ function hidden(relative: string): ContentError {
     `"${relative}" is private -- a draft, or restricted to Discord roles -- and this API key does not have the "pages:private" permission.`,
     403,
   );
+}
+
+function privateTool(relative: string, tool: string): ContentError {
+  return new ContentError(`"${relative}" is private -- a draft, or restricted to Discord roles. Use ${tool} for it.`, 403);
+}
+
+/** One private page or search hit, marked with why it is private. */
+function privateFacts(facts: { draft: boolean; restricted: boolean }) {
+  return {
+    ...(facts.draft ? { draft: true as const } : {}),
+    ...(facts.restricted ? { restricted: true as const } : {}),
+  };
+}
+
+/** Pages whose source contains `query`, case-insensitive, among those `keep` lets through. */
+async function searchPages(query: string, scope: Scope, keep: (relative: string) => boolean) {
+  const needle = query.toLowerCase();
+  const results: { path: string; lines: string[] }[] = [];
+
+  for (const absolute of await walkPages(CONTENT_DIR)) {
+    const relative = toRelative(absolute);
+    if (!scope.contains(relative) || !keep(relative)) continue;
+
+    // a page deleted since the folder was listed is not a result
+    const source = await fs.readFile(absolute, 'utf8').catch(() => null);
+    if (source === null) continue;
+
+    const lines = source
+      .split('\n')
+      .map((line, index) => ({ line, index }))
+      .filter(({ line }) => line.toLowerCase().includes(needle));
+    if (lines.length === 0) continue;
+
+    results.push({
+      path: relative,
+      lines: lines.slice(0, 5).map(({ line, index }) => `${index + 1}: ${line.trim().slice(0, 200)}`),
+    });
+    if (results.length >= 50) break;
+  }
+
+  return results;
 }
 
 function denied(needs: McpPermission[]): ContentError {
@@ -290,7 +349,7 @@ const TOOLS: Tool[] = [
     name: 'list_pages',
     title: 'List pages',
     description:
-      'Every page of the documentation: its file path (what the other tools take), title, language, the name its translations share, and its URL. "draft" pages are not published; "restricted" ones are only for some Discord roles.',
+      'Every public page of the documentation: its file path (what the other tools take), title, language, the name its translations share, and its URL. Drafts and pages restricted to Discord roles are listed by list_private_pages.',
     inputSchema: schema({ locale: string('Only pages in this language, e.g. "pt-br" or "en".') }),
     readOnly: true,
     needs: ['pages:read'],
@@ -300,64 +359,77 @@ const TOOLS: Tool[] = [
       const locale = maybe(args, 'locale');
 
       return (flatten(tree) as { path: string; locale?: string }[])
-        .filter((page) => scope.contains(page.path))
-        .filter((page) => scope.seesPrivate || !privacy.isPrivatePage(page.path))
+        .filter((page) => scope.contains(page.path) && !privacy.isPrivatePage(page.path))
+        .filter((page) => !locale || page.locale === locale);
+    },
+  },
+  {
+    name: 'list_private_pages',
+    title: 'List private pages',
+    description:
+      'The drafts, and the pages restricted to Discord roles (by their own roles or a folder\'s), with the same fields as list_pages and why each is private: "draft" is not published, "restricted" is only for some roles.',
+    inputSchema: schema({ locale: string('Only pages in this language, e.g. "pt-br" or "en".') }),
+    readOnly: true,
+    needs: ['pages:private'],
+    run: async (args, scope) => {
+      const tree = await readSiteTree();
+      const privacy = new Privacy(tree);
+      const locale = maybe(args, 'locale');
+
+      return (flatten(tree) as { path: string; locale?: string }[])
+        .filter((page) => scope.contains(page.path) && privacy.isPrivatePage(page.path))
         .filter((page) => !locale || page.locale === locale)
-        .map((page) => ({ ...page, restricted: privacy.page(page.path).restricted || undefined }));
+        .map((page) => ({ ...page, ...privateFacts(privacy.page(page.path)) }));
     },
   },
   {
     name: 'read_page',
     title: 'Read a page',
-    description: 'The MDX source of one page, frontmatter included.',
+    description: 'The MDX source of one public page, frontmatter included. A draft or a restricted page is read with read_private_page.',
     inputSchema: schema({ path: string('Path under content/docs, e.g. "wiki/discord/raids.mdx".') }, ['path']),
     readOnly: true,
     needs: ['pages:read'],
     run: async (args, scope) => {
       const target = scope.path(need(args, 'path'));
-      await scope.guardPage(target);
+      await scope.guardPublicPage(target);
       return (await readPage(target)).mdx;
     },
   },
   {
+    name: 'read_private_page',
+    title: 'Read a private page',
+    description:
+      'The MDX source of a draft, or of a page restricted to Discord roles, frontmatter included. Never copy what it says into a page that is not private.',
+    inputSchema: schema({ path: string('Path under content/docs, as list_private_pages gives it.') }, ['path']),
+    readOnly: true,
+    needs: ['pages:private'],
+    run: async (args, scope) => (await readPage(scope.path(need(args, 'path')))).mdx,
+  },
+  {
     name: 'search_pages',
     title: 'Search pages',
-    description: 'Find the pages whose source contains some text (case-insensitive), with the matching lines.',
+    description:
+      'Find the public pages whose source contains some text (case-insensitive), with the matching lines. Drafts and restricted pages are searched with search_private_pages.',
     inputSchema: schema({ query: string('The text to look for.') }, ['query']),
     readOnly: true,
     needs: ['pages:read'],
     run: async (args, scope) => {
-      const query = need(args, 'query').toLowerCase();
       const privacy = await scope.privacy();
-      const results: { path: string; draft?: true; restricted?: true; lines: string[] }[] = [];
-
-      for (const absolute of await walkPages(CONTENT_DIR)) {
-        const relative = toRelative(absolute);
-        if (!scope.contains(relative)) continue;
-
-        const facts = privacy.page(relative);
-        if (!scope.seesPrivate && (facts.draft || facts.restricted)) continue;
-
-        // a page deleted since the folder was listed is not a result
-        const source = await fs.readFile(absolute, 'utf8').catch(() => null);
-        if (source === null) continue;
-
-        const lines = source
-          .split('\n')
-          .map((line, index) => ({ line, index }))
-          .filter(({ line }) => line.toLowerCase().includes(query));
-        if (lines.length === 0) continue;
-
-        results.push({
-          path: relative,
-          ...(facts.draft ? { draft: true as const } : {}),
-          ...(facts.restricted ? { restricted: true as const } : {}),
-          lines: lines.slice(0, 5).map(({ line, index }) => `${index + 1}: ${line.trim().slice(0, 200)}`),
-        });
-        if (results.length >= 50) break;
-      }
-
-      return results;
+      return searchPages(need(args, 'query'), scope, (relative) => !privacy.isPrivatePage(relative));
+    },
+  },
+  {
+    name: 'search_private_pages',
+    title: 'Search private pages',
+    description:
+      'Find the drafts and the pages restricted to Discord roles whose source contains some text (case-insensitive), with the matching lines and why each is private.',
+    inputSchema: schema({ query: string('The text to look for.') }, ['query']),
+    readOnly: true,
+    needs: ['pages:private'],
+    run: async (args, scope) => {
+      const privacy = await scope.privacy();
+      const results = await searchPages(need(args, 'query'), scope, (relative) => privacy.isPrivatePage(relative));
+      return results.map((result) => ({ ...result, ...privateFacts(privacy.page(result.path)) }));
     },
   },
   {
@@ -502,7 +574,7 @@ const TOOLS: Tool[] = [
     needs: ['pages:read'],
     run: async (args, scope) => {
       const dir = scope.path(maybe(args, 'dir') ?? '');
-      await scope.guardFolder(dir);
+      await scope.guardPublicFolder(dir);
       return readMetaFile(dir, maybe(args, 'locale'));
     },
   },
@@ -627,7 +699,7 @@ function instructions(scope: Scope): string {
     'Read a page before rewriting it, keep what you were not asked to change, and keep the translations in step when the structure changes.',
     ...(scope.seesPrivate
       ? [
-          'Some pages are private: "draft" ones are not published, and "restricted" ones -- roles in their frontmatter, or in a meta.json of a folder they are in -- are only for some Discord roles. Never copy what a private page says into one that is not.',
+          'Some pages are private: "draft" ones are not published, and "restricted" ones -- roles in their frontmatter, or in a meta.json of a folder they are in -- are only for some Discord roles. list_pages, read_page and search_pages see only public pages; the private ones are list_private_pages, read_private_page and search_private_pages. Never copy what a private page says into one that is not.',
         ]
       : []),
     ...limits(scope),
@@ -646,7 +718,7 @@ function limits(scope: Scope): string[] {
   }
   if (!scope.seesPrivate) {
     out.push(
-      'This API key does not see private pages -- drafts, and pages or folders restricted to Discord roles. list_pages and search_pages leave them out, they are refused by path, and it cannot write "draft: true" or "roles".',
+      'This API key does not see private pages -- drafts, and pages or folders restricted to Discord roles. It has no list_private_pages, read_private_page or search_private_pages, every tool refuses them by path, and it cannot write "draft: true" or "roles".',
     );
   }
   if (folders.length > 0) {

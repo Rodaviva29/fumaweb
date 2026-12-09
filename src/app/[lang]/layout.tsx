@@ -1,6 +1,6 @@
 import { I18nProvider } from 'fumadocs-ui/contexts/i18n';
 import { resolveLocale } from '@/lib/locale';
-import { fumadocsText } from '@/lib/strings';
+import { siteFumadocsText } from '@/lib/interface-text';
 
 /**
  * Fumadocs' interface text for the language in the URL.
@@ -18,5 +18,5 @@ import { fumadocsText } from '@/lib/strings';
 export default async function Layout({ children, params }: LayoutProps<'/[lang]'>) {
   const locale = resolveLocale((await params).lang);
 
-  return <I18nProvider translations={fumadocsText(locale)}>{children}</I18nProvider>;
+  return <I18nProvider translations={siteFumadocsText(locale)}>{children}</I18nProvider>;
 }
