@@ -11,6 +11,7 @@ import {
   Heart,
   Home,
   Image as ImageIcon,
+  KeyRound,
   Languages,
   Loader2,
   Lock,
@@ -30,6 +31,15 @@ import { askConfirm } from './dialogs';
 import { Select } from './Select';
 import { Logomark } from '@/components/site/logo';
 import { isRoleId } from '@/lib/access-rules';
+import {
+  MCP_PERMISSION_GROUPS,
+  MCP_PRESETS,
+  normaliseFolders,
+  normalisePermissions,
+  presetOf,
+  type McpPermission,
+  type McpPreset,
+} from '@/lib/mcp/permissions';
 import { slugify, slugifyPath } from '@/lib/slug';
 import {
   DARK_PRESETS,
@@ -46,13 +56,17 @@ import {
 import {
   api,
   type BackupImportResult,
+  type McpKey,
+  type McpKeyInput,
   type McpStatus,
   type ImportPlan,
   type ImportResult,
   type SiteConfig,
+  type TreeEntry,
 } from '../api';
-import { useStrings } from '../strings';
+import { useLocale, useStrings } from '../strings';
 import { useEditorStore } from '../store';
+import { ago } from './HistoryPanel';
 
 type TabId =
   | 'site'
@@ -1199,141 +1213,519 @@ function MaintenanceTab({ draft, patch }: TabProps) {
 }
 
 /**
- * The MCP endpoint, for an AI to edit the site with: on or off, its token,
- * and what to paste into a client. Not part of the settings draft -- the
- * token is a secret kept apart from `docs.config.json` -- so the buttons act
- * at once rather than on Save.
+ * The MCP endpoint, for an AI to edit the site with: its API keys, what each
+ * may do, and what to paste into a client. Not part of the settings draft --
+ * the keys are secrets kept apart from `docs.config.json` -- so every button
+ * here acts at once rather than on Save.
  */
 function AiTab({ siteName }: { siteName: string }) {
   const t = useStrings().settings.ai;
   const [status, setStatus] = useState<McpStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [shown, setShown] = useState(false);
-  const [copied, setCopied] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  // the form open in place of a key (its id), or for a new one
+  const [editing, setEditing] = useState<string | 'new' | null>(null);
+  // the key whose token and connection snippets are showing
+  const [open, setOpen] = useState<string | null>(null);
+  // a key just made: its token starts uncovered, since it is about to be copied
+  const [fresh, setFresh] = useState<string | null>(null);
 
   useEffect(() => {
     api.mcpStatus().then(setStatus, (reason: unknown) => setError(String(reason instanceof Error ? reason.message : reason)));
   }, []);
 
-  const act = async (action: () => Promise<McpStatus>) => {
+  const act = async (action: () => Promise<McpStatus>): Promise<McpStatus | null> => {
     setError(null);
+    setBusy(true);
     try {
-      setStatus(await action());
-      setShown(true);
+      const next = await action();
+      setStatus(next);
+      return next;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
+      return null;
+    } finally {
+      setBusy(false);
     }
   };
 
+  if (!status) {
+    return (
+      <Section title={t.title} hint={t.hint}>
+        {error ? <p className="text-xs text-fd-error">{error}</p> : <p className="text-xs text-fd-muted-foreground">…</p>}
+      </Section>
+    );
+  }
+
+  return (
+    <>
+      <Section title={t.title} hint={t.hint}>
+        <p className="flex items-center gap-2 text-sm">
+          <span className={cn('size-2 rounded-full', status.enabled ? 'bg-fd-success' : 'bg-fd-muted-foreground')} />
+          {status.enabled ? t.on : t.off}
+        </p>
+        {status.env ? <p className="text-xs text-fd-muted-foreground">{t.fromEnv}</p> : null}
+      </Section>
+
+      <Section title={t.keys} hint={t.keysHint}>
+        {error ? <p className="text-xs text-fd-error">{error}</p> : null}
+
+        <div className="space-y-2">
+          {status.keys.length === 0 && editing !== 'new' ? (
+            <p className="text-xs text-fd-muted-foreground">{t.noKeys}</p>
+          ) : null}
+
+          {status.keys.map((key) =>
+            editing === key.id ? (
+              <KeyForm
+                key={key.id}
+                initial={key}
+                defaultName={key.name}
+                tools={status.tools}
+                busy={busy}
+                onCancel={() => setEditing(null)}
+                onSave={async (input) => {
+                  if (await act(() => api.mcpUpdate(key.id, input))) setEditing(null);
+                }}
+              />
+            ) : (
+              <KeyCard
+                key={key.id}
+                mcpKey={key}
+                tools={status.tools}
+                siteName={siteName}
+                open={open === key.id}
+                revealed={fresh === key.id}
+                onToggle={() => setOpen((current) => (current === key.id ? null : key.id))}
+                onEdit={() => setEditing(key.id)}
+                onRegenerate={async () => {
+                  if (!(await askConfirm({ title: t.regenerate, message: t.regenerateConfirm, confirmLabel: t.regenerate }))) return;
+                  if (await act(() => api.mcpRegenerate(key.id))) {
+                    setOpen(key.id);
+                    setFresh(key.id);
+                  }
+                }}
+                onDelete={async () => {
+                  if (!(await askConfirm({ title: t.delete, message: t.deleteConfirm(key.name), confirmLabel: t.delete, danger: true }))) return;
+                  await act(() => api.mcpDelete(key.id));
+                }}
+              />
+            ),
+          )}
+
+          {editing === 'new' ? (
+            <KeyForm
+              initial={null}
+              defaultName={t.defaultName(status.keys.length + 1)}
+              tools={status.tools}
+              busy={busy}
+              onCancel={() => setEditing(null)}
+              onSave={async (input) => {
+                const next = await act(() => api.mcpCreate(input));
+                if (!next) return;
+                setEditing(null);
+                setOpen(next.created ?? null);
+                setFresh(next.created ?? null);
+              }}
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setEditing('new')}
+              className="flex items-center gap-1 rounded-md px-2 py-1 text-sm text-fd-muted-foreground hover:bg-fd-accent"
+            >
+              <Plus className="size-3.5" />
+              {t.newKey}
+            </button>
+          )}
+        </div>
+      </Section>
+    </>
+  );
+}
+
+type McpTools = McpStatus['tools'];
+
+/** The tools a set of permissions is offered -- what the server will list for it. */
+function offeredTools(tools: McpTools, permissions: readonly McpPermission[]): string[] {
+  return tools.filter((tool) => tool.needs.some((need) => permissions.includes(need))).map((tool) => tool.name);
+}
+
+/** One key, folded to a line; open, its token and what to paste into a client. */
+function KeyCard({
+  mcpKey,
+  tools,
+  siteName,
+  open,
+  revealed,
+  onToggle,
+  onEdit,
+  onRegenerate,
+  onDelete,
+}: {
+  mcpKey: McpKey;
+  tools: McpTools;
+  siteName: string;
+  open: boolean;
+  revealed: boolean;
+  onToggle: () => void;
+  onEdit: () => void;
+  onRegenerate: () => void;
+  onDelete: () => void;
+}) {
+  const t = useStrings().settings.ai;
+  const locale = useLocale();
+  const [shown, setShown] = useState(revealed);
+  const [copied, setCopied] = useState<string | null>(null);
+
+  // a new token, from "New token", comes in uncovered like a new key's
+  useEffect(() => {
+    if (revealed) setShown(true);
+  }, [revealed, mcpKey.token]);
+
+  const preset = presetOf(mcpKey.permissions);
+  const summary = [
+    preset ? t.presets[preset] : t.custom,
+    mcpKey.folders.length > 0 ? mcpKey.folders.join(', ') : t.wholeSite,
+    t.created(new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }).format(mcpKey.createdAt)),
+    mcpKey.lastUsedAt ? t.lastUsed(ago(mcpKey.lastUsedAt, locale, t.justNow)) : t.neverUsed,
+  ].join(' · ');
+
   const endpoint = typeof window === 'undefined' ? '/api/mcp' : `${window.location.origin}/api/mcp`;
   const name = slugify(siteName) || 'docs';
-  const token = status?.token ?? '<token>';
-  const claudeCode = `claude mcp add --transport http ${name} ${endpoint} --header "Authorization: Bearer ${token}"`;
-  const json = JSON.stringify(
-    { mcpServers: { [name]: { type: 'http', url: endpoint, headers: { Authorization: `Bearer ${token}` } } } },
-    null,
-    2,
-  );
+  const token = shown ? mcpKey.token : '<token>';
+  const snippets = [
+    {
+      key: 'claude',
+      label: t.claudeCode,
+      text: `claude mcp add --transport http ${name} ${endpoint} --header "Authorization: Bearer ${token}"`,
+    },
+    {
+      key: 'json',
+      label: t.jsonConfig,
+      text: JSON.stringify(
+        { mcpServers: { [name]: { type: 'http', url: endpoint, headers: { Authorization: `Bearer ${token}` } } } },
+        null,
+        2,
+      ),
+    },
+  ];
 
-  const copy = async (key: string, text: string) => {
+  const copy = async (which: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(key);
-      setTimeout(() => setCopied((current) => (current === key ? null : current)), 1500);
+      setCopied(which);
+      setTimeout(() => setCopied((current) => (current === which ? null : current)), 1500);
     } catch {
       // a browser without clipboard access still shows the text to select
     }
   };
 
+  const small = 'shrink-0 rounded-md border border-fd-border px-2 py-1 text-xs hover:bg-fd-accent';
+
   return (
-    <>
-      <Section title={t.title} hint={t.hint}>
-        {error ? <p className="text-xs text-fd-error">{error}</p> : null}
-        {!status ? (
-          <p className="text-xs text-fd-muted-foreground">…</p>
-        ) : (
-          <div className="space-y-3">
-            <p className="flex items-center gap-2 text-sm">
-              <span className={cn('size-2 rounded-full', status.enabled ? 'bg-fd-success' : 'bg-fd-muted-foreground')} />
-              {status.enabled ? t.on : t.off}
-            </p>
+    <div className="rounded-lg border border-fd-border">
+      <div className="flex items-start gap-2 p-3">
+        <KeyRound className="mt-0.5 size-4 shrink-0 text-fd-muted-foreground" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium">{mcpKey.name}</p>
+          <p className="text-xs text-fd-muted-foreground [overflow-wrap:anywhere]">{summary}</p>
+        </div>
+        <button type="button" onClick={onToggle} aria-expanded={open} className={cn(small, open && 'bg-fd-accent')}>
+          {t.connectKey}
+        </button>
+        <button type="button" onClick={onEdit} className={small}>
+          {t.edit}
+        </button>
+        <button
+          type="button"
+          title={t.delete}
+          aria-label={t.delete}
+          onClick={onDelete}
+          className="shrink-0 rounded-md p-1.5 text-fd-muted-foreground hover:text-fd-error"
+        >
+          <Trash className="size-3.5" />
+        </button>
+      </div>
 
-            {status.source === 'env' ? (
-              <p className="text-xs text-fd-muted-foreground">{t.fromEnv}</p>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    if (status.enabled && !(await askConfirm({ title: t.regenerate, message: t.regenerateConfirm, confirmLabel: t.regenerate }))) return;
-                    void act(api.mcpGenerate);
-                  }}
-                  className="rounded-lg bg-fd-primary px-3 py-1.5 text-sm font-medium text-fd-primary-foreground"
-                >
-                  {status.enabled ? t.regenerate : t.generate}
-                </button>
-                {status.enabled ? (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      if (await askConfirm({ title: t.revoke, message: t.revokeConfirm, confirmLabel: t.revoke, danger: true })) {
-                        void act(api.mcpRevoke);
-                      }
-                    }}
-                    className="rounded-lg border border-fd-border px-3 py-1.5 text-sm hover:bg-fd-accent"
-                  >
-                    {t.revoke}
-                  </button>
-                ) : null}
-              </div>
-            )}
-
-            {status.token ? (
-              <Field label={t.token} hint={t.tokenHint}>
-                <span className="flex items-center gap-2">
-                  <code className="min-w-0 flex-1 truncate rounded-md border border-fd-border bg-fd-muted px-2 py-1 font-mono text-xs">
-                    {shown ? status.token : '•'.repeat(24)}
-                  </code>
-                  <button type="button" onClick={() => setShown((value) => !value)} className="shrink-0 rounded-md border border-fd-border px-2 py-1 text-xs hover:bg-fd-accent">
-                    {shown ? t.hide : t.show}
-                  </button>
-                  <button type="button" onClick={() => void copy('token', status.token ?? '')} className="shrink-0 rounded-md border border-fd-border px-2 py-1 text-xs hover:bg-fd-accent">
-                    {copied === 'token' ? t.copied : t.copy}
-                  </button>
-                </span>
-              </Field>
-            ) : null}
+      {open ? (
+        <div className="space-y-3 border-t border-fd-border p-3">
+          <div className="space-y-1">
+            <span className="text-sm font-medium">{t.token}</span>
+            <span className="flex items-center gap-2">
+              <code className="min-w-0 flex-1 truncate rounded-md border border-fd-border bg-fd-muted px-2 py-1 font-mono text-xs">
+                {shown ? mcpKey.token : '•'.repeat(24)}
+              </code>
+              <button type="button" onClick={() => setShown((value) => !value)} className={small}>
+                {shown ? t.hide : t.show}
+              </button>
+              <button type="button" onClick={() => void copy('token', mcpKey.token)} className={small}>
+                {copied === 'token' ? t.copied : t.copy}
+              </button>
+              <button type="button" onClick={onRegenerate} className={small}>
+                {t.regenerate}
+              </button>
+            </span>
+            <span className="block text-xs text-fd-muted-foreground">{t.tokenHint}</span>
           </div>
-        )}
-      </Section>
 
-      {status?.enabled ? (
-        <>
-          <Section title={t.connect} hint={t.connectHint}>
-            {[
-              { key: 'claude', label: t.claudeCode, text: claudeCode },
-              { key: 'json', label: t.jsonConfig, text: json },
-            ].map((snippet) => (
+          <div className="space-y-2">
+            <div>
+              <span className="text-sm font-medium">{t.connect}</span>
+              <span className="block text-xs text-fd-muted-foreground">{t.connectHint}</span>
+            </div>
+            {snippets.map((snippet) => (
               <div key={snippet.key} className="space-y-1">
                 <span className="flex items-center justify-between text-xs font-medium">
                   {snippet.label}
-                  <button type="button" onClick={() => void copy(snippet.key, snippet.text)} className="rounded-md border border-fd-border px-2 py-0.5 text-xs font-normal hover:bg-fd-accent">
+                  <button
+                    type="button"
+                    // copied with the real token even while it is covered on screen
+                    onClick={() => void copy(snippet.key, snippet.text.replaceAll('<token>', mcpKey.token))}
+                    className="rounded-md border border-fd-border px-2 py-0.5 text-xs font-normal hover:bg-fd-accent"
+                  >
                     {copied === snippet.key ? t.copied : t.copy}
                   </button>
                 </span>
                 <pre className="overflow-x-auto rounded-lg border border-fd-border bg-fd-muted p-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-                  {shown || !status.token ? snippet.text : snippet.text.replaceAll(status.token, '<token>')}
+                  {snippet.text}
                 </pre>
               </div>
             ))}
-          </Section>
+          </div>
 
-          <Section title={t.tools} hint={t.toolsHint}>
-            <p className="font-mono text-xs leading-relaxed text-fd-muted-foreground">{status.tools.join(', ')}</p>
-          </Section>
-        </>
+          <div>
+            <span className="text-sm font-medium">{t.offered}</span>
+            <span className="block text-xs text-fd-muted-foreground">{t.offeredHint}</span>
+            <p className="mt-1 font-mono text-xs leading-relaxed text-fd-muted-foreground">
+              {offeredTools(tools, mcpKey.permissions).join(', ')}
+            </p>
+          </div>
+        </div>
       ) : null}
-    </>
+    </div>
+  );
+}
+
+/**
+ * A key's name, permissions and folders, for a new key or in place of one
+ * being changed. The presets only tick boxes: what is saved is always the
+ * boxes, so a preset is a starting point and never a hidden rule.
+ */
+function KeyForm({
+  initial,
+  defaultName,
+  tools,
+  busy,
+  onSave,
+  onCancel,
+}: {
+  initial: McpKey | null;
+  defaultName: string;
+  tools: McpTools;
+  busy: boolean;
+  onSave: (input: McpKeyInput) => void;
+  onCancel: () => void;
+}) {
+  const t = useStrings().settings.ai;
+  const [name, setName] = useState(initial?.name ?? defaultName);
+  const [permissions, setPermissions] = useState<McpPermission[]>(initial?.permissions ?? [...MCP_PRESETS.read]);
+  const [scoped, setScoped] = useState((initial?.folders.length ?? 0) > 0);
+  const [folders, setFolders] = useState<string[]>(initial?.folders ?? []);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const preset = presetOf(permissions);
+  const toggle = (permission: McpPermission, on: boolean) => {
+    setProblem(null);
+    setPermissions(normalisePermissions(on ? [...permissions, permission] : permissions.filter((p) => p !== permission)));
+  };
+
+  const submit = () => {
+    if (permissions.length === 0) return setProblem(t.choosePermission);
+    const chosen = scoped ? normaliseFolders(folders) : [];
+    if (scoped && chosen.length === 0) return setProblem(t.chooseFolder);
+    onSave({ name: name.trim() || defaultName, permissions, folders: chosen });
+  };
+
+  return (
+    <div className="space-y-4 rounded-lg border border-fd-primary/40 p-3">
+      <Field label={t.name}>
+        <Input value={name} onChange={setName} placeholder={t.namePlaceholder} onEnter={submit} />
+      </Field>
+
+      <div className="space-y-2">
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="text-sm font-medium">{t.access}</span>
+          {preset ? null : <span className="text-xs text-fd-muted-foreground">{t.custom}</span>}
+        </span>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {(Object.keys(MCP_PRESETS) as McpPreset[]).map((id) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={preset === id}
+              onClick={() => {
+                setProblem(null);
+                setPermissions([...MCP_PRESETS[id]]);
+              }}
+              className={cn(
+                // a button centres its content; these read from the top, like the others
+                'flex flex-col justify-start rounded-lg border px-2.5 py-2 text-left transition-colors',
+                preset === id ? 'border-fd-primary bg-fd-primary/10' : 'border-fd-border hover:bg-fd-accent',
+              )}
+            >
+              <span className="block text-sm font-medium">{t.presets[id]}</span>
+              <span className="block text-xs text-fd-muted-foreground">{t.presetHints[id]}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="grid gap-x-4 gap-y-3 sm:grid-cols-3">
+          {(Object.entries(MCP_PERMISSION_GROUPS) as [keyof typeof MCP_PERMISSION_GROUPS, readonly McpPermission[]][]).map(
+            ([group, members]) => (
+              <div key={group} className="space-y-2">
+                <span className="block text-xs font-medium tracking-wide text-fd-muted-foreground uppercase">
+                  {t.groups[group]}
+                </span>
+                {members.map((permission) => (
+                  <label key={permission} className="flex items-start gap-2">
+                    <Checkbox
+                      checked={permissions.includes(permission)}
+                      onChange={(on) => toggle(permission, on)}
+                      className="mt-px"
+                    />
+                    <span className="min-w-0 text-sm">
+                      {t.permissions[permission].label}
+                      <span className="block text-xs text-fd-muted-foreground">{t.permissions[permission].hint}</span>
+                      <span className="block font-mono text-[10px] leading-snug text-fd-muted-foreground/80 [overflow-wrap:anywhere]">
+                        {offeredTools(tools, [permission]).join(', ')}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            ),
+          )}
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <span className="block text-sm font-medium">{t.folders}</span>
+        <div className="flex flex-wrap gap-2">
+          {[
+            { value: false, label: t.allFolders },
+            { value: true, label: t.someFolders },
+          ].map((option) => (
+            <button
+              key={option.label}
+              type="button"
+              aria-pressed={scoped === option.value}
+              onClick={() => {
+                setProblem(null);
+                setScoped(option.value);
+              }}
+              className={cn(
+                'rounded-lg border px-2.5 py-1 text-sm transition-colors',
+                scoped === option.value ? 'border-fd-primary bg-fd-primary/10' : 'border-fd-border hover:bg-fd-accent',
+              )}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        {scoped ? (
+          <FolderPicker
+            value={folders}
+            onChange={(next) => {
+              setProblem(null);
+              setFolders(next);
+            }}
+          />
+        ) : null}
+        <span className="block text-xs text-fd-muted-foreground">{t.foldersHint}</span>
+      </div>
+
+      {problem ? <p className="text-xs text-fd-error">{problem}</p> : null}
+
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={onCancel} className="rounded-lg border border-fd-border px-3 py-1.5 text-sm hover:bg-fd-accent">
+          {t.cancel}
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={submit}
+          className="flex items-center gap-1.5 rounded-lg bg-fd-primary px-3 py-1.5 text-sm font-medium text-fd-primary-foreground disabled:opacity-60"
+        >
+          {busy ? <Loader2 className="size-3.5 animate-spin" /> : null}
+          {initial ? t.save : t.create}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The folders of the site as a tree of checkboxes. A ticked folder covers
+ * everything inside it, so its subfolders show ticked and cannot be unticked
+ * on their own; a folder the key still names but the site no longer has is
+ * listed too, so it can be let go of.
+ */
+function FolderPicker({ value, onChange }: { value: string[]; onChange: (next: string[]) => void }) {
+  const t = useStrings().settings.ai;
+  const tree = useEditorStore((state) => state.tree);
+
+  const rows = useMemo(() => {
+    const out: { path: string; title: string; depth: number; missing?: boolean }[] = [];
+    const walk = (entries: TreeEntry[], depth: number) => {
+      for (const entry of entries) {
+        if (entry.kind !== 'folder') continue;
+        out.push({ path: entry.path, title: entry.title, depth });
+        walk(entry.children ?? [], depth + 1);
+      }
+    };
+    walk(tree, 0);
+
+    const known = new Set(out.map((row) => row.path));
+    for (const path of value) {
+      if (!known.has(path)) out.push({ path, title: path, depth: 0, missing: true });
+    }
+    return out;
+  }, [tree, value]);
+
+  if (rows.length === 0) return <p className="text-xs text-fd-muted-foreground">{t.noFolders}</p>;
+
+  const coveredBy = (path: string) => value.find((folder) => path.startsWith(`${folder}/`));
+
+  return (
+    <div className="max-h-56 space-y-1 overflow-y-auto rounded-lg border border-fd-border p-2">
+      {rows.map((row) => {
+        const covered = coveredBy(row.path) !== undefined;
+        return (
+          <label
+            key={row.path}
+            className={cn('flex items-center gap-2 text-sm', covered && 'opacity-60')}
+            style={{ paddingLeft: `${row.depth * 1.25}rem` }}
+          >
+            <Checkbox
+              checked={covered || value.includes(row.path)}
+              disabled={covered}
+              onChange={(on) =>
+                onChange(
+                  on
+                    ? normaliseFolders([...value, row.path])
+                    : value.filter((folder) => folder !== row.path),
+                )
+              }
+            />
+            <span className="min-w-0 truncate">{row.title}</span>
+            <span className="min-w-0 truncate font-mono text-[11px] text-fd-muted-foreground">
+              {row.missing ? t.missingFolder : row.path}
+            </span>
+          </label>
+        );
+      })}
+    </div>
   );
 }
 

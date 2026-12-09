@@ -2,16 +2,39 @@ import type { TreeEntry } from '@/lib/editor/content';
 import type { BackupImportResult } from '@/lib/editor/backup';
 import type { ImportOptions, ImportPlan, ImportResult } from '@/lib/editor/import';
 import type { PublishResult } from '@/lib/editor/publish';
+import type { McpPermission } from '@/lib/mcp/permissions';
 import type { SiteConfig } from '@/lib/site-config';
 
 export type { BackupImportResult };
 
+/** One API key for the MCP endpoint, and what it may do. */
+export interface McpKey {
+  id: string;
+  name: string;
+  token: string;
+  permissions: McpPermission[];
+  /** Folders under content/docs its page tools are confined to; empty for the whole site. */
+  folders: string[];
+  createdAt: number;
+  lastUsedAt: number | null;
+}
+
 export interface McpStatus {
   enabled: boolean;
-  /** `env`: set by FUMAWEB_MCP_TOKEN, and not shown. `file`: generated here. */
-  source: 'env' | 'file' | null;
-  token: string | null;
-  tools: string[];
+  /** FUMAWEB_MCP_TOKEN is set: one more key, with full access, managed on the server and not shown. */
+  env: boolean;
+  keys: McpKey[];
+  /** Every tool and the permissions that offer it. */
+  tools: { name: string; needs: McpPermission[] }[];
+  /** After `mcpCreate`: the new key's id. */
+  created?: string;
+}
+
+/** What a key is made or changed with. */
+export interface McpKeyInput {
+  name: string;
+  permissions: McpPermission[];
+  folders: string[];
 }
 
 export interface GithubChange {
@@ -172,16 +195,24 @@ export const api = {
       body: JSON.stringify({ dir, meta, locale }),
     }),
 
-  /** Whether the MCP endpoint is on, and its token when it was generated here. */
+  /** The MCP API keys, and whether the endpoint answers anyone. */
   mcpStatus: () => send<McpStatus>('/api/editor/mcp'),
 
-  /** A new MCP token; the previous one stops working at once. */
-  mcpGenerate: () =>
-    send<McpStatus>('/api/editor/mcp', { method: 'POST', body: JSON.stringify({ action: 'generate' }) }),
+  /** A new MCP API key; `created` in the answer is its id. */
+  mcpCreate: (input: McpKeyInput) =>
+    send<McpStatus>('/api/editor/mcp', { method: 'POST', body: JSON.stringify({ action: 'create', ...input }) }),
 
-  /** Turn the MCP endpoint off. */
-  mcpRevoke: () =>
-    send<McpStatus>('/api/editor/mcp', { method: 'POST', body: JSON.stringify({ action: 'revoke' }) }),
+  /** A key's new name, permissions or folders. Clients using it keep their token. */
+  mcpUpdate: (id: string, input: McpKeyInput) =>
+    send<McpStatus>('/api/editor/mcp', { method: 'POST', body: JSON.stringify({ action: 'update', id, ...input }) }),
+
+  /** A new token for a key; the previous one stops working at once. */
+  mcpRegenerate: (id: string) =>
+    send<McpStatus>('/api/editor/mcp', { method: 'POST', body: JSON.stringify({ action: 'regenerate', id }) }),
+
+  /** Delete a key; clients using it are refused from then on. */
+  mcpDelete: (id: string) =>
+    send<McpStatus>('/api/editor/mcp', { method: 'POST', body: JSON.stringify({ action: 'delete', id }) }),
 
   /** What publishing to GitHub would send and bring back, or which setting is missing. */
   githubStatus: () => send<GithubStatusResponse>('/api/editor/github'),

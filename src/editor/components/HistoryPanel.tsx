@@ -16,7 +16,7 @@ import { askConfirm } from './dialogs';
  * puts the "há" in front and which plural a number takes, which a dictionary
  * of English sentences with a number dropped into them never would.
  */
-function ago(timestamp: number, locale: string, justNow: string): string {
+export function ago(timestamp: number, locale: string, justNow: string): string {
   const seconds = Math.round((Date.now() - timestamp) / 1000);
   if (seconds < 60) return justNow;
 

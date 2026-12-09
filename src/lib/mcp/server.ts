@@ -15,6 +15,7 @@ import {
   readPage,
   readTree,
   removeEntry,
+  resolveContentPath,
   toRelative,
   translatePage,
   writeMetaFile,
@@ -25,6 +26,7 @@ import { githubStatus, publishToGithub, pullFromGithub } from '@/lib/editor/gith
 import { localeLabel } from '@/lib/shared';
 import { docsBaseFor, docsIndexFor, readSiteConfig, writeSiteConfig } from '@/lib/site-config';
 import { invalidateContent } from '@/lib/source';
+import { inFolders, type McpGrant, type McpPermission } from './permissions';
 
 /**
  * The editor, for an AI: the Model Context Protocol over plain HTTP.
@@ -35,6 +37,11 @@ import { invalidateContent } from '@/lib/source';
  * the site updated the moment a file changes. What it writes is checked
  * first -- an MDX file that does not parse, or a `style="..."` React would
  * refuse, is turned away with the reason instead of taking the page down.
+ *
+ * Each API key carries what it may do (`./permissions`): a tool it may not use
+ * is neither listed nor run, and a key confined to some folders has every
+ * path checked -- after `../` is resolved -- before anything is read or
+ * written.
  *
  * Stateless: every request stands alone, so there is no session to keep and
  * the endpoint survives a restart mid-conversation.
@@ -57,7 +64,54 @@ interface Tool {
   readOnly?: boolean;
   /** Can remove or replace something. */
   destructive?: boolean;
-  run: (args: Args) => Promise<unknown>;
+  /** Offered to a key that has any of these; `run` checks anything finer. */
+  needs: McpPermission[];
+  run: (args: Args, scope: Scope) => Promise<unknown>;
+}
+
+/**
+ * What the calling key may reach, for the tools to check against: the
+ * permission for an action that depends on its arguments (`write_page`
+ * creates or replaces), and every path against the key's folders.
+ */
+class Scope {
+  constructor(readonly grant: McpGrant) {}
+
+  can(permission: McpPermission): boolean {
+    return this.grant.permissions.includes(permission);
+  }
+
+  require(permission: McpPermission): void {
+    if (!this.can(permission)) throw denied([permission]);
+  }
+
+  /** Whether a resolved path is inside the key's folders. */
+  contains(relative: string): boolean {
+    return inFolders(relative, this.grant.folders);
+  }
+
+  /**
+   * A page or folder path from the client, resolved the way the content
+   * functions resolve it -- so `wiki/../other` is judged as `other` -- and
+   * refused outside the key's folders. Empty is the root.
+   */
+  path(relative: string): string {
+    const resolved = toRelative(resolveContentPath(relative, { allowRoot: true }));
+    if (!this.contains(resolved)) {
+      throw new ContentError(
+        `This API key is confined to ${this.grant.folders.map((folder) => `"${folder}"`).join(', ')}, and "${relative || '/'}" is outside.`,
+        403,
+      );
+    }
+    return resolved;
+  }
+}
+
+function denied(needs: McpPermission[]): ContentError {
+  return new ContentError(
+    `This API key does not have the ${needs.map((permission) => `"${permission}"`).join(' or ')} permission. An editor can grant it in Settings > AI (MCP).`,
+    403,
+  );
 }
 
 const string = (description: string) => ({ type: 'string', description });
@@ -150,6 +204,13 @@ async function walkPages(dir: string): Promise<string[]> {
   return out;
 }
 
+async function isDirectory(absolute: string): Promise<boolean> {
+  return fs.stat(absolute).then(
+    (stats) => stats.isDirectory(),
+    () => false,
+  );
+}
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
@@ -177,9 +238,11 @@ const TOOLS: Tool[] = [
       'Every page of the documentation: its file path (what the other tools take), title, language, the name its translations share, and its URL.',
     inputSchema: schema({ locale: string('Only pages in this language, e.g. "pt-br" or "en".') }),
     readOnly: true,
-    run: async (args) => {
+    needs: ['pages:read'],
+    run: async (args, scope) => {
       const config = readSiteConfig();
-      const pages = flatten(await readTree(docsBaseFor(config), docsIndexFor(config))) as { locale?: string }[];
+      const pages = (flatten(await readTree(docsBaseFor(config), docsIndexFor(config))) as { path: string; locale?: string }[])
+        .filter((page) => scope.contains(page.path));
       const locale = maybe(args, 'locale');
       return locale ? pages.filter((page) => page.locale === locale) : pages;
     },
@@ -190,7 +253,8 @@ const TOOLS: Tool[] = [
     description: 'The MDX source of one page, frontmatter included.',
     inputSchema: schema({ path: string('Path under content/docs, e.g. "wiki/discord/raids.mdx".') }, ['path']),
     readOnly: true,
-    run: async (args) => (await readPage(need(args, 'path'))).mdx,
+    needs: ['pages:read'],
+    run: async (args, scope) => (await readPage(scope.path(need(args, 'path')))).mdx,
   },
   {
     name: 'search_pages',
@@ -198,11 +262,14 @@ const TOOLS: Tool[] = [
     description: 'Find the pages whose source contains some text (case-insensitive), with the matching lines.',
     inputSchema: schema({ query: string('The text to look for.') }, ['query']),
     readOnly: true,
-    run: async (args) => {
+    needs: ['pages:read'],
+    run: async (args, scope) => {
       const query = need(args, 'query').toLowerCase();
       const results: { path: string; lines: string[] }[] = [];
 
       for (const absolute of await walkPages(CONTENT_DIR)) {
+        if (!scope.contains(toRelative(absolute))) continue;
+
         const lines = (await fs.readFile(absolute, 'utf8'))
           .split('\n')
           .map((line, index) => ({ line, index }))
@@ -232,9 +299,17 @@ const TOOLS: Tool[] = [
       ['path', 'mdx'],
     ),
     destructive: true,
-    run: async (args) => {
-      const target = need(args, 'path');
+    needs: ['pages:edit', 'pages:create'],
+    run: async (args, scope) => {
+      const target = scope.path(need(args, 'path'));
       if (!isPageFile(target)) throw new ContentError('write_page writes pages: the path must end in .mdx or .md.', 400);
+
+      // replacing a page is editing it; writing one that is not there is creating it
+      const exists = await fs.stat(resolveContentPath(target)).then(
+        () => true,
+        () => false,
+      );
+      scope.require(exists ? 'pages:edit' : 'pages:create');
 
       const mdx = need(args, 'mdx');
       checkMdx(mdx);
@@ -255,9 +330,10 @@ const TOOLS: Tool[] = [
       },
       ['name'],
     ),
-    run: async (args) =>
+    needs: ['pages:create'],
+    run: async (args, scope) =>
       createPage({
-        dir: maybe(args, 'dir') ?? '',
+        dir: scope.path(maybe(args, 'dir') ?? ''),
         name: need(args, 'name'),
         title: maybe(args, 'title') ?? need(args, 'name'),
         locale: maybe(args, 'locale'),
@@ -272,7 +348,8 @@ const TOOLS: Tool[] = [
       { path: string('The page to translate.'), locale: string('The language to translate into, e.g. "en".') },
       ['path', 'locale'],
     ),
-    run: async (args) => translatePage(need(args, 'path'), need(args, 'locale')),
+    needs: ['pages:create'],
+    run: async (args, scope) => translatePage(scope.path(need(args, 'path')), need(args, 'locale')),
   },
   {
     name: 'move_page',
@@ -284,7 +361,8 @@ const TOOLS: Tool[] = [
       ['from', 'to'],
     ),
     destructive: true,
-    run: async (args) => moveEntry(need(args, 'from'), need(args, 'to')),
+    needs: ['pages:move'],
+    run: async (args, scope) => moveEntry(scope.path(need(args, 'from')), scope.path(need(args, 'to'))),
   },
   {
     name: 'delete_page',
@@ -292,8 +370,9 @@ const TOOLS: Tool[] = [
     description: 'Delete one page (one language of it). Its last state is kept in the page history.',
     inputSchema: schema({ path: string('The page to delete.') }, ['path']),
     destructive: true,
-    run: async (args) => {
-      const target = need(args, 'path');
+    needs: ['pages:delete'],
+    run: async (args, scope) => {
+      const target = scope.path(need(args, 'path'));
       if (!isPageFile(target)) throw new ContentError('delete_page deletes pages, not folders.', 400);
       await removeEntry(target);
       return { deleted: target };
@@ -311,9 +390,10 @@ const TOOLS: Tool[] = [
       },
       ['name'],
     ),
-    run: async (args) =>
+    needs: ['pages:create'],
+    run: async (args, scope) =>
       createFolder({
-        dir: maybe(args, 'dir') ?? '',
+        dir: scope.path(maybe(args, 'dir') ?? ''),
         name: need(args, 'name'),
         title: maybe(args, 'title') ?? need(args, 'name'),
       }),
@@ -325,7 +405,8 @@ const TOOLS: Tool[] = [
       "A folder's title, icon, description and page order (meta.json), or with a locale that language's own meta.<locale>.json, which holds only what differs.",
     inputSchema: schema({ dir: string('The folder. Empty for the root.'), locale: string('A language other than the main one.') }),
     readOnly: true,
-    run: async (args) => readMetaFile(maybe(args, 'dir') ?? '', maybe(args, 'locale')),
+    needs: ['pages:read'],
+    run: async (args, scope) => readMetaFile(scope.path(maybe(args, 'dir') ?? ''), maybe(args, 'locale')),
   },
   {
     name: 'write_folder_meta',
@@ -341,9 +422,15 @@ const TOOLS: Tool[] = [
       ['meta'],
     ),
     destructive: true,
-    run: async (args) => {
+    needs: ['pages:edit'],
+    run: async (args, scope) => {
       if (!isPlainObject(args.meta)) throw new ContentError('"meta" must be an object.', 400);
-      await writeMetaFile(maybe(args, 'dir') ?? '', args.meta, maybe(args, 'locale'));
+      const dir = scope.path(maybe(args, 'dir') ?? '');
+
+      // writing the meta.json of a folder that is not there makes the folder
+      if (!(await isDirectory(resolveContentPath(dir, { allowRoot: true })))) scope.require('pages:create');
+
+      await writeMetaFile(dir, args.meta, maybe(args, 'locale'));
       return { ok: true };
     },
   },
@@ -353,6 +440,7 @@ const TOOLS: Tool[] = [
     description: 'docs.config.json: site name, home page, navbar, footer, languages, publishing.',
     inputSchema: schema({}),
     readOnly: true,
+    needs: ['settings:read'],
     run: async () => readSiteConfig(),
   },
   {
@@ -365,6 +453,7 @@ const TOOLS: Tool[] = [
       ['patch'],
     ),
     destructive: true,
+    needs: ['settings:edit'],
     run: async (args) => {
       if (!isPlainObject(args.patch)) throw new ContentError('"patch" must be an object.', 400);
       const config = writeSiteConfig(merge(readSiteConfig() as unknown as Record<string, unknown>, args.patch));
@@ -378,6 +467,7 @@ const TOOLS: Tool[] = [
     description: 'In GitHub mode: what Publish would send, what GitHub has that is not here, and what changed on both sides.',
     inputSchema: schema({}),
     readOnly: true,
+    needs: ['github:read'],
     run: async () => {
       requireGithubMode();
       return githubStatus();
@@ -390,6 +480,7 @@ const TOOLS: Tool[] = [
       'In GitHub mode: commit every change made here to the repository, in one commit. Refused while a file is changed on both sides.',
     inputSchema: schema({ message: string('The commit message.') }, ['message']),
     destructive: true,
+    needs: ['github:publish'],
     run: async (args) => {
       requireGithubMode();
       return publishToGithub({ message: need(args, 'message') });
@@ -400,6 +491,7 @@ const TOOLS: Tool[] = [
     title: 'Update from GitHub',
     description: 'In GitHub mode: bring down what changed on GitHub and was left alone here.',
     inputSchema: schema({}),
+    needs: ['github:pull'],
     run: async () => {
       requireGithubMode();
       return pullFromGithub();
@@ -412,7 +504,7 @@ const TOOLS: Tool[] = [
 /* -------------------------------------------------------------------------- */
 
 /** How this site is put together, written for the AI on every connection. */
-function instructions(): string {
+function instructions(scope: Scope): string {
   const { i18n, site } = readSiteConfig();
   const languages = i18n.enabled
     ? i18n.locales
@@ -433,7 +525,26 @@ function instructions(): string {
     'Text styling: <Color value="#ef4444">, <Underline color="#2563eb">, <mark> (yellow) or <Highlight color="#22c55e"> for a coloured highlight, <Align to="center"> around paragraphs. Never style="..." as a string: React refuses it and the page fails.',
     'MDX is stricter than Markdown: no HTML comments, void tags closed (<br />), and { and < in prose escaped. write_page checks the file and says what is wrong instead of saving a broken page.',
     'Read a page before rewriting it, keep what you were not asked to change, and keep the translations in step when the structure changes.',
+    ...limits(scope),
   ].join('\n\n');
+}
+
+/** What this key may not do, so the AI can say so instead of trying and failing. */
+function limits(scope: Scope): string[] {
+  const { permissions, folders } = scope.grant;
+  const out: string[] = [];
+
+  if (!allPermissions(scope)) {
+    out.push(
+      `This API key is limited to: ${permissions.join(', ')}. Only the tools those allow are offered; for anything else, tell the user an editor can widen the key in Settings > AI (MCP).`,
+    );
+  }
+  if (folders.length > 0) {
+    out.push(
+      `This API key is confined to these folders of content/docs: ${folders.join(', ')}. list_pages and search_pages show only what is inside them, and any path outside is refused.`,
+    );
+  }
+  return out;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -460,6 +571,15 @@ function failure(id: Message['id'], code: number, message: string): Reply {
   return { jsonrpc: '2.0', id: id ?? null, error: { code, message } };
 }
 
+function allPermissions(scope: Scope): boolean {
+  return TOOLS.every((tool) => tool.needs.every((permission) => scope.can(permission)));
+}
+
+/** Whether the key may use the tool at all; finer checks happen as it runs. */
+function offered(tool: Tool, scope: Scope): boolean {
+  return tool.needs.some((permission) => scope.can(permission));
+}
+
 function describeTool(tool: Tool) {
   return {
     name: tool.name,
@@ -475,14 +595,15 @@ function describeTool(tool: Tool) {
   };
 }
 
-async function callTool(params: Record<string, unknown> | undefined) {
+async function callTool(params: Record<string, unknown> | undefined, scope: Scope) {
   const tool = TOOLS.find((candidate) => candidate.name === params?.name);
   if (!tool) return null;
 
   const args = isPlainObject(params?.arguments) ? params.arguments : {};
 
   try {
-    const result = await tool.run(args);
+    if (!offered(tool, scope)) throw denied(tool.needs);
+    const result = await tool.run(args, scope);
     const text = typeof result === 'string' ? result : JSON.stringify(result ?? { ok: true }, null, 2);
     return {
       content: [{ type: 'text', text }],
@@ -499,8 +620,13 @@ async function callTool(params: Record<string, unknown> | undefined) {
   }
 }
 
-/** One JSON-RPC message in, its reply out -- or `null` for a notification. */
-export async function handleMessage(message: Message): Promise<Reply | null> {
+/**
+ * One JSON-RPC message in, its reply out -- or `null` for a notification.
+ * `grant` is what the key that sent it may do; there is no default, so a
+ * caller cannot forget it and hand out full access.
+ */
+export async function handleMessage(message: Message, grant: McpGrant): Promise<Reply | null> {
+  const scope = new Scope(grant);
   const isRequest = message.id !== undefined && message.id !== null;
 
   if (message.jsonrpc !== '2.0' || typeof message.method !== 'string') {
@@ -518,7 +644,7 @@ export async function handleMessage(message: Message): Promise<Reply | null> {
         protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'fumaweb', title: `${readSiteConfig().site.name} editor`, version: '1.0.0' },
-        instructions: instructions(),
+        instructions: instructions(scope),
       });
     }
 
@@ -526,10 +652,10 @@ export async function handleMessage(message: Message): Promise<Reply | null> {
       return reply(message.id, {});
 
     case 'tools/list':
-      return reply(message.id, { tools: TOOLS.map(describeTool) });
+      return reply(message.id, { tools: TOOLS.filter((tool) => offered(tool, scope)).map(describeTool) });
 
     case 'tools/call': {
-      const result = await callTool(message.params);
+      const result = await callTool(message.params, scope);
       return result
         ? reply(message.id, result)
         : failure(message.id, -32602, `Unknown tool "${String(message.params?.name)}".`);
@@ -540,4 +666,5 @@ export async function handleMessage(message: Message): Promise<Reply | null> {
   }
 }
 
-export const TOOL_NAMES = TOOLS.map((tool) => tool.name);
+/** Every tool and the permissions that offer it, for Settings to show what each permission unlocks. */
+export const TOOL_PERMISSIONS = TOOLS.map((tool) => ({ name: tool.name, needs: tool.needs }));
