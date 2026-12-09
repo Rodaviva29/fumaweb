@@ -2,6 +2,7 @@ import { RootProvider } from 'fumadocs-ui/provider/next';
 import './global.css';
 import type { Metadata, Viewport } from 'next';
 import { Plus_Jakarta_Sans } from 'next/font/google';
+import { FrameworkImage } from '@/components/site/framework-image';
 import { IntentPrefetch } from '@/components/site/intent-prefetch';
 import { LocalisedSearchDialog, SearchTextProvider } from '@/components/site/search-dialog';
 import { siteFumadocsDictionaries, siteFumadocsText } from '@/lib/interface-text';
@@ -120,6 +121,9 @@ export default function Layout({ children }: LayoutProps<'/'>) {
           <RootProvider
             i18n={{ translations: siteFumadocsText(i18n.defaultLocale) }}
             search={{ SearchDialog: LocalisedSearchDialog }}
+            // Fumadocs' own pictures, the image viewer's among them, without
+            // the `next/image` failures; see `framework-image.tsx`
+            components={{ Image: FrameworkImage }}
           >
             {children}
             <IntentPrefetch />

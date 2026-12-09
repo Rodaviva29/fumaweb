@@ -98,6 +98,14 @@ html > body[data-scroll-locked] {
   outline: none;
 }
 
+/* The image viewer's trigger is exactly as wide as its picture. An SVG
+   written without a width and a height has no width of its own, so inside
+   it the picture shrank to nothing; it takes the column instead, as it did
+   before pictures opened in a viewer. */
+[data-ramka-trigger]:has(img[src$='.svg' i], img[src*='.svg?' i]) {
+  width: auto;
+}
+
 /* Content that changes language in place -- the Settings texts, one
    language at a time -- arrives with a short fade and rise instead of the
    words being swapped under the reader. */

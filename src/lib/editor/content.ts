@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { requiredRoles } from '../access-rules';
-import { isLocaleCode, localeSuffix, splitLocale } from '../shared';
+import { fileTitle, isLocaleCode, localeSuffix, splitLocale } from '../shared';
 import { readSiteConfig } from '../site-config';
 import { invalidateContent } from '../source';
 import { ContentError } from './errors';
@@ -344,7 +344,8 @@ async function readDirectory(
         kind: 'folder',
         name: dirent.name,
         path: relative,
-        title: meta?.title ?? humanise(dirent.name),
+        // named as the site names it, which is not quite `humanise`
+        title: meta?.title ?? fileTitle(dirent.name),
         icon: typeof meta?.icon === 'string' && meta.icon ? meta.icon : undefined,
         description:
           typeof meta?.description === 'string' && meta.description ? meta.description : undefined,
@@ -368,7 +369,7 @@ async function readDirectory(
       kind: 'page',
       name: dirent.name,
       path: relative,
-      title: summary.title ?? humanise(language.key),
+      title: summary.title ?? fileTitle(language.key),
       url: pageUrl(relative, baseUrl, indexUrl),
       draft: summary.draft,
       roles: summary.roles,

@@ -20,8 +20,8 @@ import {
   viewerKey,
   type Viewer,
 } from './access-rules';
-import { remarkMarkStyle } from './mdx-plugins';
-import { docsRoute } from './shared';
+import { remarkLinkedImages, remarkMarkStyle } from './mdx-plugins';
+import { docsRoute, fileTitle, splitLocale } from './shared';
 import { docsBaseFor, docsIndexFor, readSiteConfig, type SiteConfig } from './site-config';
 
 /**
@@ -67,7 +67,8 @@ const docs = localMd({
   frontmatterSchema: docsPageSchema,
   metaSchema: docsMetaSchema,
   // GitBook's `<mark style="...">`, which React would refuse; see the plugin
-  mdxOptions: { remarkPlugins: [remarkMarkStyle] },
+  // and pictures inside links, which the image viewer leaves alone
+  mdxOptions: { remarkPlugins: [remarkMarkStyle, remarkLinkedImages] },
 });
 
 /**
@@ -164,6 +165,37 @@ function localizedMeta(defaultLocale: string): LoaderPlugin {
         // change: it is set once, on `meta.json`, for every language.
         const { roles: _own, ...translated } = file.data as Record<string, unknown>;
         storage.write(key, { ...file, data: { ...main, ...translated } });
+      }
+    },
+  };
+}
+
+/**
+ * A page with no `title` named after its file, as Fumadocs names one: a
+ * capital first letter and dashes as spaces, `getting-started` as "Getting
+ * started", and its language suffix left off.
+ *
+ * Fumadocs 16.20 made the title optional. `@fumadocs/local-md` fills it in
+ * with the bare file name instead -- `getting-started`, and for a
+ * translation `getting-started.pt-br` -- in the sidebar, the heading and the
+ * tab alike. The editor names untitled pages by the same rule
+ * (`fileTitle`), so both say the same thing.
+ */
+function untitledPages(locales: readonly string[], defaultLocale: string): LoaderPlugin {
+  return {
+    name: 'fumaweb:untitled',
+    transformStorage({ storage }) {
+      for (const key of storage.getFiles()) {
+        const file = storage.read(key);
+        if (file?.format !== 'page') continue;
+
+        const data = file.data as { title?: string; frontmatter?: { title?: unknown } };
+        const written = data.frontmatter?.title;
+        if (typeof written === 'string' && written.trim()) continue;
+
+        const name = path.basename(file.absolutePath ?? key);
+        const stem = name.slice(0, name.length - path.extname(name).length);
+        data.title = fileTitle(splitLocale(stem, locales, defaultLocale).key);
       }
     },
   };
@@ -354,6 +386,7 @@ function createLoader(languages: SiteConfig['i18n'], viewer: Viewer) {
     },
     plugins: [
       localizedMeta(languages.defaultLocale),
+      untitledPages(languages.enabled ? languages.locales : [], languages.defaultLocale),
       lucideIconsPlugin(),
       withoutDrafts(),
       // after the meta files are laid over each other: it reads their `roles`

@@ -93,6 +93,19 @@ export function splitLocale(
   return { key: stem, locale: defaultLocale };
 }
 
+/**
+ * What Fumadocs calls a page or a folder that has no title of its own: its
+ * name without extension or language suffix, the first letter a capital and
+ * dashes as spaces -- `getting-started` is "Getting started".
+ *
+ * The same rule as `pathToName` in fumadocs-core, which is not exported, so
+ * the editor names an untitled page as the published site will.
+ */
+export function fileTitle(name: string): string {
+  const [first = '', ...rest] = name;
+  return first.toLocaleUpperCase() + rest.join('').replaceAll('-', ' ');
+}
+
 /** The suffix a page in `locale` carries before its extension: none for the main language. */
 export function localeSuffix(locale: string, defaultLocale: string): string {
   return locale === defaultLocale ? '' : `.${locale}`;

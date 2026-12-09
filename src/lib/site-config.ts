@@ -291,6 +291,14 @@ export interface SiteConfig {
      */
     openFolders: boolean;
   };
+  /** Pictures in a docs page. */
+  images: {
+    /**
+     * A click opens the picture in a viewer, with zoom and the other
+     * pictures of the page beside it. A picture inside a link stays a link.
+     */
+    zoom: boolean;
+  };
   i18n: {
     /** Serve the site in more than one language. */
     enabled: boolean;
@@ -422,6 +430,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
   },
   pageActions: { copyMarkdown: true, viewOptions: true },
   sidebar: { openFolders: true },
+  images: { zoom: true },
   i18n: { enabled: false, defaultLocale: 'en', locales: ['en'], labels: {} },
   maintenance: {
     enabled: false,
@@ -745,6 +754,9 @@ export function normalise(input: unknown): SiteConfig {
     },
     sidebar: {
       openFolders: flag(record(root.sidebar).openFolders, DEFAULT_CONFIG.sidebar.openFolders),
+    },
+    images: {
+      zoom: flag(record(root.images).zoom, DEFAULT_CONFIG.images.zoom),
     },
     i18n,
     maintenance: {

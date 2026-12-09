@@ -9,7 +9,8 @@ import {
   // the page must come from the same layout family as `docs/layout.tsx`
 } from 'fumadocs-ui/layouts/notebook/page';
 import { notFound } from 'next/navigation';
-import { getMDXComponents } from '@/components/mdx';
+import { getMDXComponents, ZoomableImage } from '@/components/mdx';
+import { Lightbox } from 'fumadocs-ui/components/image-zoom';
 import type { Metadata } from 'next';
 import { createRelativeLink } from 'fumadocs-ui/mdx';
 import { AccessGate } from '@/components/site/access-gate';
@@ -120,10 +121,12 @@ export default async function Page(props: PageProps<'/[lang]/docs/[[...slug]]'>)
   // Compiled on demand and cached until the file is invalidated, so a page
   // that nobody edits is compiled once however often it is read.
   const { render } = await page.data.load();
+  const zoom = config.images.zoom;
   const { body, toc } = await render(
     getMDXComponents({
       // this allows you to link to other pages with relative file paths
       a: createRelativeLink(source, page),
+      ...(zoom ? { img: ZoomableImage } : {}),
     }),
   );
 
@@ -159,7 +162,8 @@ export default async function Page(props: PageProps<'/[lang]/docs/[[...slug]]'>)
           ) : null}
         </p>
       </div>
-      <DocsBody>{body}</DocsBody>
+      {/* one viewer for the page, so its pictures are browsed together */}
+      <DocsBody>{zoom ? <Lightbox>{body}</Lightbox> : body}</DocsBody>
     </DocsPage>
   );
 }

@@ -13,6 +13,7 @@ import { ImageDrop } from './image-drop';
 import { PageLink } from './page-link';
 import { MdxBlockNode, MdxInlineNode } from './raw-mdx';
 import { SlashMenu } from './slash-menu';
+import { SoftBreakNode } from './soft-break';
 import { StepNode, StepsNode } from './steps';
 import { TableCellNode, TableHeaderNode, TableNode, TableRowNode } from './table';
 import { TabItemNode, TabsNode } from './tabs';
@@ -43,6 +44,9 @@ export function createExtensions() {
     TextStyleAttributes,
 
     CodeBlockNode,
+    // a paragraph wrapped over lines in the source, which Markdown reads as
+    // one line: kept as the newline it is, never as a hard break
+    SoftBreakNode,
     TaskList,
     TaskItem.configure({ nested: true }),
 

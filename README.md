@@ -95,7 +95,11 @@ just that warning.
 - **Autosave**, 1.5 s after you stop typing, with a toggle in the status bar.
 - **MDX panel.** The exact file a save would write, live beside the canvas.
 - **Frontmatter and icons.** Title, description and the rest in a bar above
-  the page; the `icon` chosen from a searchable grid of Lucide icons.
+  the page; the `icon` chosen from a searchable grid of Lucide icons. The
+  title is optional: a page without one is named after its file, and the
+  editor shows that name where the title would be.
+- **Wrapped paragraphs stay wrapped.** A paragraph written over several lines
+  keeps its line breaks as they were, however much you type around them.
 - **History.** Every save keeps the version it replaced; any of them is shown
   as a diff and restored in one click.
 
@@ -111,6 +115,9 @@ just that warning.
   the public pages, `robots.txt`, `llms.txt`, `llms-full.txt` and a Markdown
   copy of every page, with *Copy Markdown* and *Open with* buttons under each
   title.
+- **Pictures in a viewer.** A click opens a picture with zoom, its caption and
+  the page's other pictures; a picture inside a link stays a link. One switch
+  in **Settings → Pages** turns it off.
 - **Yours to style.** Name, logo, favicon, accent colour, two dark palettes,
   navbar links and buttons, footer columns and credit, and custom CSS for the
   home, navbar, footer, 404 and maintenance pages, all from **Settings**.

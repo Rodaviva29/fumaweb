@@ -7,6 +7,7 @@ import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/lib/cn';
 import { requiredRoles } from '@/lib/access-rules';
+import { fileTitle } from '@/lib/shared';
 import { findEntry, useEditorStore } from '../store';
 import { useStrings } from '../strings';
 
@@ -38,7 +39,9 @@ export function FrontmatterBar() {
     <div className="border-b border-fd-border pt-6 pb-3">
       <input
         value={title}
-        placeholder={t.titlePlaceholder}
+        // A title is optional: without one the site names the page after its
+        // file, and says so here rather than offering a blank to fill in.
+        placeholder={entry?.kind === 'page' && entry.key ? t.untitled(fileTitle(entry.key)) : t.titlePlaceholder}
         onChange={(event) => setFrontmatter({ title: event.target.value })}
         className="w-full rounded-lg border border-transparent bg-transparent text-3xl font-bold tracking-tight outline-none hover:border-fd-border focus:border-fd-primary/40 placeholder:text-fd-muted-foreground/40"
       />
