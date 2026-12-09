@@ -17,11 +17,14 @@ export function Checkbox({
   checked,
   onChange,
   className,
+  disabled,
   'aria-label': ariaLabel,
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
   className?: string;
+  /** Shown as it is and not changeable: a box decided by another one. */
+  disabled?: boolean;
   'aria-label'?: string;
 }) {
   return (
@@ -29,9 +32,10 @@ export function Checkbox({
       <input
         type="checkbox"
         checked={checked}
+        disabled={disabled}
         aria-label={ariaLabel}
         onChange={(event) => onChange(event.target.checked)}
-        className="peer absolute inset-0 m-0 cursor-pointer opacity-0"
+        className="peer absolute inset-0 m-0 cursor-pointer opacity-0 disabled:cursor-not-allowed"
       />
       <span
         aria-hidden="true"

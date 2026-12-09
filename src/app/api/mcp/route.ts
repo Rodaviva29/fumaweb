@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
+import { ContentError } from '@/lib/editor/errors';
+import { authenticate, mcpEnabled, type McpCaller } from '@/lib/mcp/keys';
 import { handleMessage } from '@/lib/mcp/server';
-import { isAuthorised, mcpToken } from '@/lib/mcp/token';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +14,9 @@ export const dynamic = 'force-dynamic';
  *
  *     claude mcp add --transport http wiki https://wiki.example.com/api/mcp \
  *       --header "Authorization: Bearer <token>"
+ *
+ * The token names an API key from Settings, and the key decides which tools
+ * the client is offered and which folders they reach.
  */
 
 function denied(status: number, message: string) {
@@ -40,11 +44,19 @@ function crossOrigin(request: Request): boolean {
 export async function POST(request: Request) {
   if (crossOrigin(request)) return denied(403, 'Cross-origin requests are not accepted.');
 
-  if (!mcpToken().token) {
-    return denied(403, 'The MCP server is off. Generate a token in the editor: Settings > AI (MCP).');
+  let caller: McpCaller | null;
+  try {
+    if (!mcpEnabled()) {
+      return denied(403, 'The MCP server is off. Create an API key in the editor: Settings > AI (MCP).');
+    }
+    caller = authenticate(request.headers.get('authorization'));
+  } catch (error) {
+    // the keys file cannot be read: nobody gets in until it is fixed
+    console.error('[mcp]', error);
+    return denied(500, error instanceof ContentError ? error.message : 'Unexpected server error.');
   }
-  if (!isAuthorised(request.headers.get('authorization'))) {
-    return denied(401, 'Send the token from Settings > AI (MCP) as "Authorization: Bearer <token>".');
+  if (!caller) {
+    return denied(401, 'Send an API key from Settings > AI (MCP) as "Authorization: Bearer <token>".');
   }
 
   let body: unknown;
@@ -57,7 +69,7 @@ export async function POST(request: Request) {
   const messages = Array.isArray(body) ? body : [body];
   const replies = [];
   for (const message of messages) {
-    const answer = await handleMessage((message ?? {}) as Parameters<typeof handleMessage>[0]);
+    const answer = await handleMessage((message ?? {}) as Parameters<typeof handleMessage>[0], caller);
     if (answer) replies.push(answer);
   }
 
