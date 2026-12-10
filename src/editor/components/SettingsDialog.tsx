@@ -19,6 +19,7 @@ import {
   Lock,
   Minus,
   PanelBottom,
+  Plug,
   Plus,
   Sparkles,
   Trash,
@@ -59,13 +60,19 @@ import {
   DARK_PRESETS,
   DEFAULT_FAVICON,
   HEART_TOKEN,
+  INTERCOM_REGIONS,
   LOCALES,
   NAV_BUTTON_SIDES,
   NAV_LINK_STYLES,
+  isIntercomAppId,
   isLocaleCode,
+  isMeasurementId,
+  isScriptUrl,
+  isServiceUuid,
   localeLabel,
   WIKI_PRESETS,
   type DarkPreset,
+  type IntercomRegion,
   type NavButtonSide,
   type NavLinkStyle,
 } from '@/lib/shared';
@@ -91,6 +98,7 @@ type TabId =
   | 'footer'
   | 'pages'
   | 'languages'
+  | 'integrations'
   | 'import'
   | 'backup'
   | 'access'
@@ -106,6 +114,7 @@ const TABS: { id: TabId; icon: typeof Globe }[] = [
   { id: 'footer', icon: PanelBottom },
   { id: 'pages', icon: FileText },
   { id: 'languages', icon: Languages },
+  { id: 'integrations', icon: Plug },
   { id: 'import', icon: Sparkles },
   { id: 'backup', icon: Archive },
   { id: 'access', icon: Lock },
@@ -316,6 +325,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                   onFocused={() => setTextsFocus(null)}
                 />
               ) : null}
+              {tab === 'integrations' ? <IntegrationsTab draft={draft} patch={patch} /> : null}
               {tab === 'access' ? <AccessTab draft={draft} patch={patch} /> : null}
               {tab === 'maintenance' ? <MaintenanceTab draft={draft} patch={patch} /> : null}
               {tab === 'publishing' ? <PublishingTab draft={draft} patch={patch} /> : null}
@@ -1420,6 +1430,177 @@ function LanguageSlider({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * Analytics and chat on the published site, and custom code for anything
+ * else. A field holding something that is not an ID says so here, because
+ * saving would quietly drop it.
+ */
+function IntegrationsTab({ draft, patch }: TabProps) {
+  const t = useStrings().settings.integrations;
+  const value = draft.integrations;
+  const set = (next: Partial<SiteConfig['integrations']>) =>
+    patch({ integrations: { ...value, ...next } });
+
+  /** A problem with a filled-in value, or nothing. */
+  const problem = (text: string, valid: (text: string) => boolean, message = t.invalidId) =>
+    text.trim() && !valid(text) ? <p className="text-xs text-fd-error">{message}</p> : null;
+
+  return (
+    <>
+      <p className="rounded-lg border border-fd-border bg-fd-muted/40 px-3 py-2 text-xs leading-relaxed text-fd-muted-foreground">
+        {t.intro}
+      </p>
+
+      <Section title={t.analytics} hint={t.analyticsHint}>
+        <ServiceCard name="Umami" href="https://umami.is" on={isServiceUuid(value.umami.websiteId)} t={t}>
+          <Field label={t.umamiWebsiteId} hint={t.umamiWebsiteIdHint}>
+            <Input
+              value={value.umami.websiteId}
+              onChange={(websiteId) => set({ umami: { ...value.umami, websiteId } })}
+              placeholder="00000000-0000-0000-0000-000000000000"
+              mono
+            />
+          </Field>
+          {problem(value.umami.websiteId, isServiceUuid)}
+          <Field label={t.umamiScriptUrl} hint={t.umamiScriptUrlHint}>
+            <Input
+              value={value.umami.scriptUrl}
+              onChange={(scriptUrl) => set({ umami: { ...value.umami, scriptUrl } })}
+              placeholder="https://cloud.umami.is/script.js"
+              mono
+            />
+          </Field>
+          {problem(value.umami.scriptUrl, isScriptUrl, t.invalidUrl)}
+        </ServiceCard>
+
+        <ServiceCard
+          name="Google Analytics"
+          href="https://analytics.google.com"
+          on={isMeasurementId(value.googleAnalytics.measurementId)}
+          t={t}
+        >
+          <Field label={t.gaId} hint={t.gaIdHint}>
+            <Input
+              value={value.googleAnalytics.measurementId}
+              onChange={(measurementId) => set({ googleAnalytics: { measurementId } })}
+              placeholder="G-XXXXXXXXXX"
+              mono
+            />
+          </Field>
+          {problem(value.googleAnalytics.measurementId, isMeasurementId)}
+        </ServiceCard>
+
+        <Toggle
+          label={t.trackPrivate}
+          hint={t.trackPrivateHint}
+          checked={value.trackPrivatePages}
+          onChange={(trackPrivatePages) => set({ trackPrivatePages })}
+        />
+      </Section>
+
+      <Section title={t.chat} hint={t.chatHint}>
+        <ServiceCard name="Intercom" href="https://www.intercom.com" on={isIntercomAppId(value.intercom.appId)} t={t}>
+          <Field label={t.intercomAppId} hint={t.intercomAppIdHint}>
+            <Input
+              value={value.intercom.appId}
+              onChange={(appId) => set({ intercom: { ...value.intercom, appId } })}
+              placeholder="abc12345"
+              mono
+            />
+          </Field>
+          {problem(value.intercom.appId, isIntercomAppId)}
+          <Field label={t.intercomRegion}>
+            <Select<IntercomRegion>
+              value={value.intercom.region}
+              onChange={(region) => set({ intercom: { ...value.intercom, region } })}
+              label={t.intercomRegion}
+              options={INTERCOM_REGIONS.map((region) => ({ value: region, label: t.regions[region] }))}
+              className="w-56"
+            />
+          </Field>
+        </ServiceCard>
+
+        <ServiceCard name="Crisp" href="https://crisp.chat" on={isServiceUuid(value.crisp.websiteId)} t={t}>
+          <Field label={t.crispWebsiteId} hint={t.crispWebsiteIdHint}>
+            <Input
+              value={value.crisp.websiteId}
+              onChange={(websiteId) => set({ crisp: { websiteId } })}
+              placeholder="00000000-0000-0000-0000-000000000000"
+              mono
+            />
+          </Field>
+          {problem(value.crisp.websiteId, isServiceUuid)}
+        </ServiceCard>
+      </Section>
+
+      <Section title={t.custom} hint={t.customHint}>
+        <Field label={t.customHead} hint={t.customHeadHint}>
+          <CodeArea
+            label={t.customHead}
+            value={value.customHead}
+            onChange={(customHead) => set({ customHead })}
+            placeholder={'<script defer src="https://example.com/widget.js"></script>'}
+          />
+        </Field>
+        <Field label={t.customBody} hint={t.customBodyHint}>
+          <CodeArea
+            label={t.customBody}
+            value={value.customBody}
+            onChange={(customBody) => set({ customBody })}
+            placeholder={'<script>\n  window.example = { id: "..." };\n</script>'}
+          />
+        </Field>
+        <p className="flex items-start gap-2 rounded-lg border border-fd-warning/30 bg-fd-warning/10 px-3 py-2 text-xs text-fd-warning">
+          <AlertTriangle className="mt-px size-3.5 shrink-0" />
+          {t.customWarning}
+        </p>
+      </Section>
+
+      <p className="text-xs leading-relaxed text-fd-muted-foreground">{t.consent}</p>
+    </>
+  );
+}
+
+/** One service: its name, whether it is on, and the fields that turn it on. */
+function ServiceCard({
+  name,
+  href,
+  on,
+  t,
+  children,
+}: {
+  name: string;
+  href: string;
+  on: boolean;
+  t: { on: string; off: string };
+  children: ReactNode;
+}) {
+  return (
+    <div className="space-y-3 rounded-xl border border-fd-border p-4">
+      <div className="flex items-center justify-between gap-3">
+        <a
+          href={href}
+          target="_blank"
+          rel="noreferrer"
+          className="text-sm font-medium hover:text-fd-primary hover:underline"
+        >
+          {name}
+        </a>
+        <span
+          className={cn(
+            'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium',
+            on ? 'bg-fd-primary/10 text-fd-primary' : 'bg-fd-muted text-fd-muted-foreground',
+          )}
+        >
+          <span className={cn('size-1.5 rounded-full', on ? 'bg-fd-primary' : 'bg-fd-muted-foreground/50')} />
+          {on ? t.on : t.off}
+        </span>
+      </div>
+      {children}
     </div>
   );
 }

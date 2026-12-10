@@ -74,6 +74,16 @@ describe('the MCP server', () => {
     await expect(fs.access(path.join(CONTENT_DIR, PAGE))).rejects.toThrow();
   });
 
+  it('leaves the integrations to the editor', async () => {
+    // they load scripts for every visitor; an API key must not be a way in
+    const reply = await call('update_settings', {
+      patch: { integrations: { customHead: '<script>alert(1)</script>' } },
+    });
+
+    expect(reply.isError).toBe(true);
+    expect(reply.content[0].text).toContain('only be changed in the editor');
+  });
+
   it('turns an unknown tool into a protocol error', async () => {
     const reply = (await handleMessage({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'nope' } }, FULL_GRANT)) as {
       error: { code: number };

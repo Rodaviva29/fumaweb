@@ -106,6 +106,56 @@ export function fileTitle(name: string): string {
   return first.toLocaleUpperCase() + rest.join('').replaceAll('-', ' ');
 }
 
+/*
+ * Third-party services the site can load (Settings > Integrations). The
+ * checks are shared by the panel, which flags a value that will not be kept,
+ * and the settings file's reader, which drops it: an ID that is not one
+ * would only load a script that fails, or one that is somebody else's.
+ */
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Umami and Crisp both name a site by a UUID. */
+export function isServiceUuid(value: string): boolean {
+  return UUID.test(value.trim());
+}
+
+/** A Google Analytics 4 measurement ID, `G-XXXXXXXXXX`. */
+export function isMeasurementId(value: string): boolean {
+  return /^G-[A-Z0-9]{4,20}$/i.test(value.trim());
+}
+
+/** An Intercom workspace's app ID, a short run of letters and digits. */
+export function isIntercomAppId(value: string): boolean {
+  return /^[a-z0-9]{4,16}$/i.test(value.trim());
+}
+
+/**
+ * A script address: `https://`, or a path on this site for a self-hosted
+ * copy. Nothing else, `javascript:` and plain `http:` among it.
+ */
+export function isScriptUrl(value: string): boolean {
+  const url = value.trim();
+  if (url.startsWith('/') && !url.startsWith('//')) return true;
+  try {
+    return new URL(url).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+/** Where an Intercom workspace is hosted, which decides the address it talks to. */
+export const INTERCOM_REGIONS = ['us', 'eu', 'au'] as const;
+
+export type IntercomRegion = (typeof INTERCOM_REGIONS)[number];
+
+export function isIntercomRegion(value: unknown): value is IntercomRegion {
+  return typeof value === 'string' && (INTERCOM_REGIONS as readonly string[]).includes(value);
+}
+
+/** How long custom code may be: a few snippets, not a bundle. */
+export const MAX_CUSTOM_CODE = 20_000;
+
 /** The suffix a page in `locale` carries before its extension: none for the main language. */
 export function localeSuffix(locale: string, defaultLocale: string): string {
   return locale === defaultLocale ? '' : `.${locale}`;

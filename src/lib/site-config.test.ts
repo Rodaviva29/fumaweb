@@ -328,3 +328,44 @@ describe('page pictures', () => {
     expect(normalise({ images: { zoom: 'no' } }).images).toEqual({ zoom: true });
   });
 });
+
+describe('integrations', () => {
+  const UUID = '4f3c2a1b-9d8e-4f7a-b6c5-1a2b3c4d5e6f';
+
+  it('is off until an ID is filled in', () => {
+    const { integrations } = normalise({});
+    expect(integrations.umami.websiteId).toBe('');
+    expect(integrations.umami.scriptUrl).toBe('https://cloud.umami.is/script.js');
+    expect(integrations.trackPrivatePages).toBe(false);
+  });
+
+  it('keeps valid IDs and drops what is not one', () => {
+    const { integrations } = normalise({
+      integrations: {
+        umami: { websiteId: ` ${UUID} `, scriptUrl: 'javascript:alert(1)' },
+        googleAnalytics: { measurementId: 'g-abc123xyz' },
+        intercom: { appId: 'not an id!', region: 'mars' },
+        crisp: { websiteId: 'nope' },
+      },
+    });
+
+    expect(integrations.umami).toEqual({ websiteId: UUID, scriptUrl: 'https://cloud.umami.is/script.js' });
+    expect(integrations.googleAnalytics.measurementId).toBe('G-ABC123XYZ');
+    expect(integrations.intercom).toEqual({ appId: '', region: 'us' });
+    expect(integrations.crisp.websiteId).toBe('');
+  });
+
+  it('takes a self-hosted script, and custom code within its limit', () => {
+    const { integrations } = normalise({
+      integrations: {
+        umami: { scriptUrl: 'https://stats.example.com/script.js' },
+        customHead: '  <script src="/x.js"></script>  ',
+        customBody: 'x'.repeat(20_001),
+      },
+    });
+
+    expect(integrations.umami.scriptUrl).toBe('https://stats.example.com/script.js');
+    expect(integrations.customHead).toBe('<script src="/x.js"></script>');
+    expect(integrations.customBody).toBe('');
+  });
+});

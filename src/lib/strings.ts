@@ -533,6 +533,7 @@ const en = {
       footer: 'Footer',
       pages: 'Pages',
       languages: 'Languages',
+      integrations: 'Integrations',
       import: 'Magic Import',
       backup: 'Export & import',
       access: 'Access',
@@ -820,6 +821,44 @@ const en = {
       remove: (language: string) => `Remove ${language}`,
       removeHint:
         'Its pages stay on disk; they are simply no longer published until the language is added back.',
+    },
+
+    integrations: {
+      intro:
+        'Loaded on the published site only, never in the editor, so editing is not counted as a visit. Each service stays off until its ID is filled in.',
+      on: 'On',
+      off: 'Off',
+      invalidId: 'Not a valid ID, so it will not be saved.',
+      invalidUrl: 'Use an https:// address, or a path on this site.',
+      analytics: 'Analytics',
+      analyticsHint: 'A page view is sent when a page opens and after every navigation.',
+      umamiWebsiteId: 'Website ID',
+      umamiWebsiteIdHint: 'In Umami: Settings, Websites, Edit. The ID under the name.',
+      umamiScriptUrl: 'Tracker script',
+      umamiScriptUrlHint: 'Umami Cloud as it is. For a self-hosted Umami, its script.js.',
+      gaId: 'Measurement ID',
+      gaIdHint: 'In Google Analytics: Admin, Data streams. The ID that starts with G-.',
+      trackPrivate: 'Count restricted pages and drafts',
+      trackPrivateHint:
+        'Off, a page only some roles may read, or a draft being previewed, sends no page view, so its address stays on this site.',
+      chat: 'Chat',
+      chatHint: 'A support chat in the corner of every published page.',
+      intercomAppId: 'App ID',
+      intercomAppIdHint: 'In Intercom: Settings, Installation. The app_id in the snippet.',
+      intercomRegion: 'Data hosted in',
+      regions: { us: 'the United States', eu: 'Europe', au: 'Australia' },
+      crispWebsiteId: 'Website ID',
+      crispWebsiteIdHint: 'In Crisp: Settings, Website settings, Setup instructions. The website ID.',
+      custom: 'Custom code',
+      customHint: 'For a service not listed here: its snippet, as the service gives it.',
+      customHead: 'In <head>',
+      customHeadHint: 'Added once per visit, after the page has loaded. Scripts in it run.',
+      customBody: 'At the end of <body>',
+      customBodyHint: 'The same, at the end of the page.',
+      customWarning:
+        'This runs as JavaScript for every visitor, so paste only code from services you trust. An AI key cannot change it: only someone in this editor can.',
+      consent:
+        'Intercom, Crisp and Google Analytics set cookies, which in the EU usually call for a consent banner, and the site has none. Umami sets no cookies.',
     },
 
     ai: {
@@ -1520,6 +1559,7 @@ const ptBr: Strings = {
       footer: 'Rodapé',
       pages: 'Páginas',
       languages: 'Idiomas',
+      integrations: 'Integrações',
       import: 'Importação mágica',
       backup: 'Exportar e importar',
       access: 'Acesso',
@@ -1810,6 +1850,44 @@ const ptBr: Strings = {
       remove: (language: string) => `Remover ${language}`,
       removeHint:
         'As páginas dele ficam no disco; só deixam de ser publicadas até o idioma voltar a ser adicionado.',
+    },
+
+    integrations: {
+      intro:
+        'Carregados só no site publicado, nunca no editor, por isso editar não conta como visita. Cada serviço fica desligado até o seu ID ser preenchido.',
+      on: 'Ligado',
+      off: 'Desligado',
+      invalidId: 'Não é um ID válido, por isso não vai ser salvo.',
+      invalidUrl: 'Use um endereço https:// ou um caminho neste site.',
+      analytics: 'Analytics',
+      analyticsHint: 'Uma visualização é enviada quando a página abre e a cada navegação.',
+      umamiWebsiteId: 'ID do site',
+      umamiWebsiteIdHint: 'No Umami: Settings, Websites, Edit. O ID por baixo do nome.',
+      umamiScriptUrl: 'Script de rastreio',
+      umamiScriptUrlHint: 'O do Umami Cloud, tal como está. Para um Umami próprio, o script.js dele.',
+      gaId: 'ID de medição',
+      gaIdHint: 'No Google Analytics: Administrador, Streams de dados. O ID que começa por G-.',
+      trackPrivate: 'Contar páginas restritas e rascunhos',
+      trackPrivateHint:
+        'Desligado, uma página que só alguns cargos podem ler, ou um rascunho em pré-visualização, não envia visualização, e o seu endereço fica neste site.',
+      chat: 'Chat',
+      chatHint: 'Um chat de suporte no canto de cada página publicada.',
+      intercomAppId: 'App ID',
+      intercomAppIdHint: 'No Intercom: Settings, Installation. O app_id do snippet.',
+      intercomRegion: 'Dados alojados em',
+      regions: { us: 'Estados Unidos', eu: 'Europa', au: 'Austrália' },
+      crispWebsiteId: 'ID do site',
+      crispWebsiteIdHint: 'No Crisp: Settings, Website settings, Setup instructions. O website ID.',
+      custom: 'Código personalizado',
+      customHint: 'Para um serviço que não está aqui: o snippet dele, tal como o serviço o dá.',
+      customHead: 'No <head>',
+      customHeadHint: 'Adicionado uma vez por visita, depois de a página carregar. Os scripts nele correm.',
+      customBody: 'No fim do <body>',
+      customBodyHint: 'O mesmo, no fim da página.',
+      customWarning:
+        'Isto corre como JavaScript para cada visitante, por isso cole só código de serviços em que confia. Uma chave de IA não o pode mudar: só quem usa este editor.',
+      consent:
+        'O Intercom, o Crisp e o Google Analytics usam cookies, o que na UE costuma pedir um aviso de consentimento, e o site não tem nenhum. O Umami não usa cookies.',
     },
 
     ai: {

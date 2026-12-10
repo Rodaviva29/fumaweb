@@ -3,12 +3,19 @@ import 'server-only';
 import {
   DEFAULT_FAVICON,
   FALLBACK_LOCALE,
+  MAX_CUSTOM_CODE,
   docsRoute,
+  isIntercomAppId,
+  isIntercomRegion,
   isLocaleCode,
+  isMeasurementId,
   isDarkPreset,
   isNavButtonSide,
   isNavLinkStyle,
+  isScriptUrl,
+  isServiceUuid,
   type DarkPreset,
+  type IntercomRegion,
   type Locale,
   type NavButtonSide,
   type NavLinkStyle,
@@ -291,6 +298,30 @@ export interface SiteConfig {
      */
     openFolders: boolean;
   };
+  /**
+   * Third-party services loaded on the published site, never in the editor.
+   * Each is off until its ID is filled in; a value that is not a valid ID is
+   * dropped rather than loaded.
+   */
+  integrations: {
+    /** Umami analytics: the tracker script and the website's ID. */
+    umami: { scriptUrl: string; websiteId: string };
+    /** Google Analytics 4: the measurement ID, `G-...`. */
+    googleAnalytics: { measurementId: string };
+    /** Intercom's messenger: the workspace's app ID and where it is hosted. */
+    intercom: { appId: string; region: IntercomRegion };
+    /** Crisp's chat box: the website ID. */
+    crisp: { websiteId: string };
+    /**
+     * Page views of restricted pages and drafts go to the analytics too.
+     * Off, they are left out, and their addresses stay on this site.
+     */
+    trackPrivatePages: boolean;
+    /** HTML added to `<head>` on every published page, scripts included. */
+    customHead: string;
+    /** HTML added at the end of `<body>` on every published page. */
+    customBody: string;
+  };
   /** Pictures in a docs page. */
   images: {
     /**
@@ -431,6 +462,15 @@ export const DEFAULT_CONFIG: SiteConfig = {
   pageActions: { copyMarkdown: true, viewOptions: true },
   sidebar: { openFolders: true },
   images: { zoom: true },
+  integrations: {
+    umami: { scriptUrl: 'https://cloud.umami.is/script.js', websiteId: '' },
+    googleAnalytics: { measurementId: '' },
+    intercom: { appId: '', region: 'us' },
+    crisp: { websiteId: '' },
+    trackPrivatePages: false,
+    customHead: '',
+    customBody: '',
+  },
   i18n: { enabled: false, defaultLocale: 'en', locales: ['en'], labels: {} },
   maintenance: {
     enabled: false,
@@ -540,6 +580,44 @@ function homeRedirect(value: unknown): string {
 /** CSS is kept as typed -- only the outer whitespace goes. */
 function css(value: unknown): string {
   return typeof value === 'string' ? value.replace(/\r\n/g, '\n').trim() : '';
+}
+
+/** A value that passes `valid`, trimmed, or `''`. */
+function checked(value: unknown, valid: (value: string) => boolean): string {
+  const trimmed = typeof value === 'string' ? value.trim() : '';
+  return trimmed && valid(trimmed) ? trimmed : '';
+}
+
+/** Custom HTML, with its line endings settled and a ceiling on its size. */
+function customCode(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const code = value.replace(/\r\n/g, '\n').trim();
+  return code.length > MAX_CUSTOM_CODE ? '' : code;
+}
+
+function normaliseIntegrations(raw: Record<string, unknown>): SiteConfig['integrations'] {
+  const defaults = DEFAULT_CONFIG.integrations;
+  const umami = record(raw.umami);
+  const intercom = record(raw.intercom);
+
+  return {
+    umami: {
+      // the hosted tracker unless a self-hosted one is named
+      scriptUrl: checked(umami.scriptUrl, isScriptUrl) || defaults.umami.scriptUrl,
+      websiteId: checked(umami.websiteId, isServiceUuid),
+    },
+    googleAnalytics: {
+      measurementId: checked(record(raw.googleAnalytics).measurementId, isMeasurementId).toUpperCase(),
+    },
+    intercom: {
+      appId: checked(intercom.appId, isIntercomAppId),
+      region: isIntercomRegion(intercom.region) ? intercom.region : defaults.intercom.region,
+    },
+    crisp: { websiteId: checked(record(raw.crisp).websiteId, isServiceUuid) },
+    trackPrivatePages: flag(raw.trackPrivatePages, defaults.trackPrivatePages),
+    customHead: customCode(raw.customHead),
+    customBody: customCode(raw.customBody),
+  };
 }
 
 function flag(value: unknown, fallback: boolean): boolean {
@@ -758,6 +836,7 @@ export function normalise(input: unknown): SiteConfig {
     images: {
       zoom: flag(record(root.images).zoom, DEFAULT_CONFIG.images.zoom),
     },
+    integrations: normaliseIntegrations(record(root.integrations)),
     i18n,
     maintenance: {
       enabled: flag(maintenance.enabled, false),

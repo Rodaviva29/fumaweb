@@ -124,6 +124,11 @@ just that warning.
   home, navbar, footer, 404 and maintenance pages, all from **Settings**.
 - **Maintenance mode** that replaces the site with a notice in every language,
   while signed-in editors keep seeing the real pages.
+- **Analytics and chat.** Umami and Google Analytics, Intercom and Crisp, set
+  up with their IDs in **Settings → Integrations**, plus custom code for any
+  other service. They load on the published site only, never in the editor,
+  and leave restricted pages and drafts out of the counts unless told
+  otherwise.
 
 ### 🔐 Access
 
@@ -253,8 +258,14 @@ Copy `.env.example` to `.env`. Every variable is optional.
 
 Everything the published site shows lives in `docs.config.json`, and the
 editor's **Settings** panel writes it, in tabs: *Site*, *Home page*, *Navbar*,
-*Footer*, *Pages*, *Languages*, *Magic Import*, *Export & import*, *Access*,
-*Maintenance*, *Publishing* and *AI (MCP)*.
+*Footer*, *Pages*, *Languages*, *Integrations*, *Magic Import*, *Export &
+import*, *Access*, *Maintenance*, *Publishing* and *AI (MCP)*.
+
+**Integrations** load scripts for every visitor, custom code included, so
+they are the one part of the settings an AI key cannot change:
+`update_settings` refuses a patch that touches them. Intercom, Crisp and
+Google Analytics set cookies, which in the EU usually call for a consent
+banner the site does not have; Umami sets none.
 
 ```jsonc
 {

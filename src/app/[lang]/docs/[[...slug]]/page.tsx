@@ -14,8 +14,9 @@ import { Lightbox } from 'fumadocs-ui/components/image-zoom';
 import type { Metadata } from 'next';
 import { createRelativeLink } from 'fumadocs-ui/mdx';
 import { AccessGate } from '@/components/site/access-gate';
+import { PrivatePageMark } from '@/components/site/integrations';
 import { maintenanceHidesContent } from '@/components/site/maintenance';
-import { EVERYTHING } from '@/lib/access-rules';
+import { EVERYTHING, PUBLIC_VIEWER } from '@/lib/access-rules';
 import { currentViewer, getViewerSource } from '@/lib/auth/viewer';
 import { fileUpdatedAt, formatUpdatedAt } from '@/lib/page-meta';
 import { countWords, readingMinutes } from '@/lib/reading-time';
@@ -70,6 +71,17 @@ async function isRestricted(slug: string[] | undefined, lang?: string): Promise<
   return findPage(await getSource(EVERYTHING), slug, lang) !== undefined;
 }
 
+/**
+ * Whether this page's address should stay out of the analytics: a draft
+ * shown because drafts are being previewed, or a page an anonymous visitor
+ * could not open. See `SiteIntegrations`.
+ */
+async function isPrivatePage(page: { data: { frontmatter?: unknown } } | undefined, slug: string[] | undefined, lang?: string) {
+  if ((page?.data.frontmatter as { draft?: unknown } | undefined)?.draft === true) return true;
+  if (!hasRestrictedContent()) return false;
+  return findPage(await getSource(PUBLIC_VIEWER), slug, lang) === undefined;
+}
+
 export default async function Page(props: PageProps<'/[lang]/docs/[[...slug]]'>) {
   const params = await props.params;
   const lang = resolveLocale(params.lang);
@@ -91,6 +103,7 @@ export default async function Page(props: PageProps<'/[lang]/docs/[[...slug]]'>)
 
     return (
       <DocsPage full>
+        <PrivatePageMark />
         <AccessGate
           canSignIn={viewer.canSignIn && !viewer.user}
           problem={viewer.problem}
@@ -132,9 +145,11 @@ export default async function Page(props: PageProps<'/[lang]/docs/[[...slug]]'>)
 
   const minutes = readingMinutes(countWords(page.data.content));
   const updatedAt = fileUpdatedAt(page);
+  const hidden = await isPrivatePage(page, params.slug, sourceLocale(lang));
 
   return (
     <DocsPage toc={toc} full={page.data.frontmatter.full}>
+      {hidden ? <PrivatePageMark /> : null}
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription className="mb-0">{page.data.description}</DocsDescription>
       <div className="flex flex-row flex-wrap gap-x-3 gap-y-2 items-center border-b pb-6">

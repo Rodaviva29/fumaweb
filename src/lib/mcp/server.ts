@@ -619,7 +619,7 @@ const TOOLS: Tool[] = [
     name: 'update_settings',
     title: 'Change the site settings',
     description:
-      'Lay a patch over docs.config.json: objects merge, everything else (arrays too) replaces. The result is normalised as the Settings panel does, so an invalid value falls back to its default.',
+      'Lay a patch over docs.config.json: objects merge, everything else (arrays too) replaces. The result is normalised as the Settings panel does, so an invalid value falls back to its default. "integrations" (analytics, chat, custom code) is read-only here: only a person in the editor changes it.',
     inputSchema: schema(
       { patch: { type: 'object', description: 'e.g. { "i18n": { "locales": ["pt-br", "en", "es"], "labels": { "es": "Español" } } }' } },
       ['patch'],
@@ -628,7 +628,18 @@ const TOOLS: Tool[] = [
     needs: ['settings:edit'],
     run: async (args) => {
       if (!isPlainObject(args.patch)) throw new ContentError('"patch" must be an object.', 400);
-      const config = writeSiteConfig(merge(readSiteConfig() as unknown as Record<string, unknown>, args.patch));
+      // Integrations load scripts for every visitor, custom code among them:
+      // only a person in the editor changes them, never an API key.
+      if ('integrations' in args.patch) {
+        throw new ContentError(
+          '"integrations" (analytics, chat and custom code) can only be changed in the editor, in Settings > Integrations.',
+          403,
+        );
+      }
+      const current = readSiteConfig();
+      const merged = merge(current as unknown as Record<string, unknown>, args.patch);
+      merged.integrations = current.integrations;
+      const config = writeSiteConfig(merged);
       await invalidateContent();
       return config;
     },

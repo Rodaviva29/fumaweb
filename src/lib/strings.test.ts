@@ -39,6 +39,7 @@ describe('interface text', () => {
       'footer',
       'pages',
       'languages',
+      'integrations',
       'import',
       'backup',
       'access',
