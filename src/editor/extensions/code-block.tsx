@@ -10,7 +10,7 @@ import { editorStrings } from '../strings';
 const labels = () => editorStrings().nodes;
 
 
-/** Offered in the picker; any other Shiki language can still be typed in. */
+/** Offered in the picker; any other language Fumadocs highlights can still be typed in. */
 const LANGUAGES = [
   'ts',
   'tsx',

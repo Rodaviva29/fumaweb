@@ -6,7 +6,7 @@
 Write docs the way you would in GitBook or Mintlify, and keep them as plain MDX files you own.
 
 [![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
-[![Fumadocs 16](https://img.shields.io/badge/Fumadocs-16-f59e0b)](https://fumadocs.dev)
+[![Fumadocs 17](https://img.shields.io/badge/Fumadocs-17-f59e0b)](https://fumadocs.dev)
 [![React 19](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)](https://react.dev)
 [![Tiptap 3](https://img.shields.io/badge/Tiptap-3-1a1a1a)](https://tiptap.dev)
 [![Node ≥ 22.5](https://img.shields.io/badge/Node-%E2%89%A5%2022.5-5fa04e?logo=nodedotjs&logoColor=white)](https://nodejs.org)
@@ -478,9 +478,10 @@ it changes nothing. That is enforced rather than hoped for:
 
 Fumadocs is most of the site: the layout, the sidebar, search, the
 components, and `@fumadocs/local-md` reading the pages from disk. Its three
-packages are pinned and move together: `@fumadocs/base-ui`, installed as
-`fumadocs-ui` because that is the path Fumadocs pages import from, requires
-the `fumadocs-core` of its own version, exactly.
+packages are pinned and move together: `fumadocs-ui` requires the
+`fumadocs-core` of its own version, exactly. (Before Fumadocs 17, the Base UI
+version of the UI was a package of its own, `@fumadocs/base-ui`, installed
+under the name `fumadocs-ui`.)
 
 - **Every Monday**, [`fumadocs-update.yml`](.github/workflows/fumadocs-update.yml)
   asks npm for newer versions, updates all three on a `fumadocs/<version>`
@@ -488,15 +489,15 @@ the `fumadocs-core` of its own version, exactly.
   Run it from the Actions tab to check now. Where workflows may not open pull
   requests, it opens an issue with the link to open one instead.
 - **Dependabot** keeps every other dependency and the workflows' actions up
-  to date, one pull request a week. It leaves Fumadocs alone: it skips
-  aliased packages, and would update `fumadocs-core` without its UI.
+  to date, one pull request a week. It leaves Fumadocs alone, as it would
+  update `fumadocs-core` without its UI.
 - **[CI](.github/workflows/ci.yml)** runs the type check, the unit tests, the
   production build and the editor smoke test on every push and pull request.
 
 By hand, it is the same three packages at once:
 
 ```bash
-pnpm add fumadocs-core@16.x.y "fumadocs-ui@npm:@fumadocs/base-ui@16.x.y" "@fumadocs/local-md@^0.x.y"
+pnpm add fumadocs-core@17.x.y fumadocs-ui@17.x.y "@fumadocs/local-md@^0.x.y"
 pnpm types:check && pnpm test && pnpm build
 pnpm dev            # then, in another terminal: pnpm smoke
 ```
@@ -674,5 +675,5 @@ Editor UI open.
 
 [Fumadocs](https://fumadocs.dev) · [Next.js](https://nextjs.org) ·
 [Tiptap](https://tiptap.dev) · [Better Auth](https://better-auth.com) ·
-[unified / remark](https://unifiedjs.com) · [Shiki](https://shiki.style) ·
+[unified / remark](https://unifiedjs.com) · [Highlights](https://diffs.com/highlights) ·
 [Lucide](https://lucide.dev) · [Plus Jakarta Sans](https://fonts.google.com/specimen/Plus+Jakarta+Sans) (OFL)

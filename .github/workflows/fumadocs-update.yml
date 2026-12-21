@@ -1,13 +1,11 @@
 name: Fumadocs update
 
 # Fumadocs releases often, and its three packages move together:
-# @fumadocs/base-ui requires the fumadocs-core of its own version, exactly.
-# Dependabot cannot do this one. The UI package is installed under the alias
-# `fumadocs-ui`, the import path Fumadocs pages use, and Dependabot skips
-# aliased dependencies: it would bump fumadocs-core alone and break the
-# install. So once a week this workflow
+# fumadocs-ui requires the fumadocs-core of its own version, exactly, and
+# @fumadocs/local-md reads the pages with that core. Dependabot would update
+# them one at a time, so it leaves them to this workflow, which once a week
 #
-#   1. asks npm for the latest fumadocs-core, @fumadocs/base-ui and
+#   1. asks npm for the latest fumadocs-core, fumadocs-ui and
 #      @fumadocs/local-md
 #   2. updates all three together, on a branch `fumadocs/<version>`
 #   3. runs the CI checks (`ci.yml`) on that branch
@@ -38,6 +36,7 @@ jobs:
     outputs:
       branch: ${{ steps.bump.outputs.branch }}
       summary: ${{ steps.bump.outputs.summary }}
+      major: ${{ steps.bump.outputs.major }}
     steps:
       - uses: actions/checkout@v7
 
@@ -57,13 +56,13 @@ jobs:
           installed_core=$(node -p "require('./package.json').dependencies['fumadocs-core']")
           installed_md=$(node -p "require('./package.json').dependencies['@fumadocs/local-md'].replace(/^[\^~]/, '')")
           core=$(npm view fumadocs-core version)
-          ui=$(npm view @fumadocs/base-ui version)
+          ui=$(npm view fumadocs-ui version)
           md=$(npm view @fumadocs/local-md version)
           echo "installed: fumadocs-core $installed_core, @fumadocs/local-md $installed_md"
-          echo "on npm:    fumadocs-core $core, @fumadocs/base-ui $ui, @fumadocs/local-md $md"
+          echo "on npm:    fumadocs-core $core, fumadocs-ui $ui, @fumadocs/local-md $md"
 
           if [ "$core" != "$ui" ]; then
-            echo "::notice::fumadocs-core $core and @fumadocs/base-ui $ui are not out together yet; next week."
+            echo "::notice::fumadocs-core $core and fumadocs-ui $ui are not out together yet; next week."
             exit 0
           fi
           if [ "$core" = "$installed_core" ] && [ "$md" = "$installed_md" ]; then
@@ -78,7 +77,9 @@ jobs:
           fi
 
           pnpm install --frozen-lockfile
-          pnpm add "fumadocs-core@$core" "fumadocs-ui@npm:@fumadocs/base-ui@$core" "@fumadocs/local-md@^$md"
+          # fumadocs-ui itself: until Fumadocs 17 the Base UI version was a
+          # package of its own, @fumadocs/base-ui, installed under this name
+          pnpm add "fumadocs-core@$core" "fumadocs-ui@$core" "@fumadocs/local-md@^$md"
 
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -87,7 +88,10 @@ jobs:
           git push origin "$branch"
 
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
-          echo "summary=fumadocs-core and @fumadocs/base-ui $installed_core -> $core, @fumadocs/local-md $installed_md -> $md" >> "$GITHUB_OUTPUT"
+          echo "summary=fumadocs-core and fumadocs-ui $installed_core -> $core, @fumadocs/local-md $installed_md -> $md" >> "$GITHUB_OUTPUT"
+          if [ "${core%%.*}" != "${installed_core%%.*}" ]; then
+            echo "major=${core%%.*}" >> "$GITHUB_OUTPUT"
+          fi
 
   checks:
     name: Checks
@@ -112,6 +116,7 @@ jobs:
           BRANCH: ${{ needs.update.outputs.branch }}
           SUMMARY: ${{ needs.update.outputs.summary }}
           RESULT: ${{ needs.checks.result }}
+          MAJOR: ${{ needs.update.outputs.major }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           base=$(gh repo view "$GITHUB_REPOSITORY" --json defaultBranchRef --jq .defaultBranchRef.name)
@@ -121,6 +126,12 @@ jobs:
             verdict="The checks pass: types, unit tests, the production build and the editor smoke test."
           else
             verdict="The checks do not pass ($RESULT). The run says which one, and what to change before merging."
+          fi
+
+          if [ -n "$MAJOR" ]; then
+            verdict="$verdict
+
+          Fumadocs $MAJOR is a major release, with breaking changes: its release notes, https://github.com/fuma-nama/fumadocs/releases, say what to change."
           fi
 
           body="$SUMMARY
@@ -136,7 +147,7 @@ jobs:
           fi
 
           compare="${{ github.server_url }}/${{ github.repository }}/compare/$base...$BRANCH?expand=1"
-          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title is ready to merge" --body "$body
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title is out" --body "$body
 
           This repository does not let workflows open pull requests, so the pull request opens from here: $compare
 
