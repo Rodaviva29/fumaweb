@@ -1,0 +1,6 @@
+# LF everywhere, also in a Windows checkout. The editor and Settings write
+# pages and docs.config.json with LF, and the Docker image runs
+# docker-entrypoint.sh, which a CRLF line would break. Without this, Git for
+# Windows (core.autocrlf) checks text out as CRLF, and the first save of an
+# untouched page rewrites every line of it.
+* text=auto eol=lf
