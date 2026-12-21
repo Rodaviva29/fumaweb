@@ -2,9 +2,8 @@ version: 2
 
 updates:
   # Everything but Fumadocs, which `.github/workflows/fumadocs-update.yml`
-  # updates: its three packages move together, and Dependabot skips the
-  # alias `fumadocs-ui` is installed under, so it would bump fumadocs-core
-  # alone and break the install.
+  # updates: its three packages move together, and fumadocs-ui requires the
+  # fumadocs-core of its own version, so bumping one alone breaks the install.
   - package-ecosystem: npm
     directory: /
     schedule:
