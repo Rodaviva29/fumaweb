@@ -29,11 +29,11 @@
     "@tiptap/react": "3.35.3",
     "@tiptap/starter-kit": "3.35.3",
     "@tiptap/suggestion": "3.35.3",
-    "better-auth": "1.7.30",
+    "better-auth": "1.7.32",
     "cn": "^0.5.0",
     "fumadocs-core": "17.0.3",
     "fumadocs-ui": "17.0.3",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.96.0",
     "mdast-util-frontmatter": "^2.0.1",
     "mdast-util-gfm": "^3.1.0",
     "mdast-util-mdx": "^3.0.0",
@@ -46,12 +46,12 @@
     "remark-mdx": "^3.1.1",
     "remark-parse": "^11.0.0",
     "server-only": "^0.0.1",
-    "shiki": "^4.6.1",
+    "shiki": "^4.8.2",
     "sonner": "^2.0.8",
     "unified": "^11.0.5",
     "yaml": "^2.9.1",
     "zod": "4.6.7",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
